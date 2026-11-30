@@ -1,12 +1,20 @@
 using AsusTouchpad;
 using System.IO;
 using System.Text.Json;
+using System.Threading;
 using System.Windows;
 
 namespace Touchpad2Tablet.App;
 
 public partial class App : System.Windows.Application
 {
+    private const string InstanceMutexName = @"Local\\Touchpad2Tablet.Instance";
+    private const string ActivationEventName = @"Local\\Touchpad2Tablet.Activate";
+    private Mutex? _instanceMutex;
+    private EventWaitHandle? _activationEvent;
+    private Thread? _activationThread;
+    private bool _ownsMutex;
+
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
@@ -18,9 +26,79 @@ public partial class App : System.Windows.Application
             return;
         }
 
+        _activationEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ActivationEventName);
+        _instanceMutex = new Mutex(initiallyOwned: true, InstanceMutexName, out _ownsMutex);
+        if (!_ownsMutex)
+        {
+            try { _activationEvent.Set(); }
+            catch (ObjectDisposedException) { }
+            _activationEvent.Dispose();
+            _activationEvent = null;
+            _instanceMutex.Dispose();
+            _instanceMutex = null;
+            Shutdown();
+            return;
+        }
+
         var window = new MainWindow();
         MainWindow = window;
         window.Show();
+
+        _activationThread = new Thread(WaitForActivationRequests)
+        {
+            IsBackground = true,
+            Name = "Touchpad2Tablet single-instance activation"
+        };
+        _activationThread.Start();
+    }
+
+    private void WaitForActivationRequests()
+    {
+        while (true)
+        {
+            try
+            {
+                if (_activationEvent is null || !_activationEvent.WaitOne())
+                    return;
+
+                Dispatcher.Invoke(() =>
+                {
+                    if (MainWindow is not Window window)
+                        return;
+
+                    if (!window.IsVisible)
+                        window.Show();
+                    if (window.WindowState == WindowState.Minimized)
+                        window.WindowState = WindowState.Normal;
+                    window.Activate();
+                });
+            }
+            catch (ObjectDisposedException)
+            {
+                return;
+            }
+            catch (InvalidOperationException)
+            {
+                return;
+            }
+        }
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        _activationEvent?.Dispose();
+        _activationEvent = null;
+        _activationThread?.Join(500);
+
+        if (_ownsMutex)
+        {
+            try { _instanceMutex?.ReleaseMutex(); }
+            catch (ApplicationException) { }
+        }
+
+        _instanceMutex?.Dispose();
+        _instanceMutex = null;
+        base.OnExit(e);
     }
 
     private static void RunDeviceProbe()
