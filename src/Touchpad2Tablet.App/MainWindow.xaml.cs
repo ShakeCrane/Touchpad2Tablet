@@ -10,7 +10,7 @@ using System.Windows;
 using System.Windows.Controls;
 using MediaBrush = System.Windows.Media.Brush;
 using MediaBrushes = System.Windows.Media.Brushes;
-using System.Windows.Shapes;
+using Ellipse = System.Windows.Shapes.Ellipse;
 using Forms = System.Windows.Forms;
 
 namespace Touchpad2Tablet.App;
