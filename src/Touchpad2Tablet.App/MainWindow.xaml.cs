@@ -8,6 +8,7 @@ using System.Text;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Threading;
 using MediaBrush = System.Windows.Media.Brush;
 using MediaBrushes = System.Windows.Media.Brushes;
 using Ellipse = System.Windows.Shapes.Ellipse;
@@ -21,6 +22,11 @@ public partial class MainWindow : Window
     private List<TouchpadDevice> _devices = new();
     private TouchpadReceiver? _receiver;
     private Forms.NotifyIcon? _tray;
+    private readonly Dictionary<string, Forms.ToolStripMenuItem> _trayModeItems = new(StringComparer.OrdinalIgnoreCase);
+    private readonly DispatcherTimer _activationTimer = new() { Interval = TimeSpan.FromMilliseconds(400) };
+    private ForegroundApplication? _foregroundApplication;
+    private bool _serviceActive;
+    private bool _receiverStartFailed;
     private bool _loading = true;
     private bool _updatingRange;
     private bool _allowExit;
@@ -44,6 +50,7 @@ public partial class MainWindow : Window
         InitializeTray();
         LoadSettings();
         RefreshDevices();
+        _activationTimer.Tick += ActivationTimer_Tick;
         Loaded += MainWindow_Loaded;
         Closing += MainWindow_Closing;
     }
@@ -52,6 +59,14 @@ public partial class MainWindow : Window
     {
         var menu = new Forms.ContextMenuStrip();
         menu.Items.Add("打开 Touchpad2Tablet", null, (_, _) => Dispatcher.BeginInvoke(new Action(ShowFromTray)));
+
+        var modeMenu = new Forms.ToolStripMenuItem("运行模式");
+        AddTrayMode(modeMenu, ActivationPolicy.AlwaysOn, "总是开启");
+        AddTrayMode(modeMenu, ActivationPolicy.Whitelist, "程序白名单");
+        AddTrayMode(modeMenu, ActivationPolicy.Blacklist, "程序黑名单");
+        AddTrayMode(modeMenu, ActivationPolicy.AlwaysOff, "总是关闭");
+        menu.Items.Add(modeMenu);
+        menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add("退出", null, (_, _) => Dispatcher.BeginInvoke(new Action(ExitApplication)));
 
         _tray = new Forms.NotifyIcon
@@ -64,13 +79,35 @@ public partial class MainWindow : Window
         _tray.DoubleClick += (_, _) => Dispatcher.BeginInvoke(new Action(ShowFromTray));
     }
 
+    private void AddTrayMode(Forms.ToolStripMenuItem parent, string mode, string label)
+    {
+        var item = new Forms.ToolStripMenuItem(label);
+        item.Click += (_, _) => Dispatcher.BeginInvoke(new Action(() => SetActivationMode(mode)));
+        _trayModeItems[mode] = item;
+        parent.DropDownItems.Add(item);
+    }
+
+    private void UpdateTrayModeChecks()
+    {
+        foreach (var (mode, item) in _trayModeItems)
+            item.Checked = string.Equals(_settings.ActivationMode, mode, StringComparison.OrdinalIgnoreCase);
+    }
+
     private void LoadSettings()
     {
         _loading = true;
         StartupCheckBox.IsChecked = StartupManager.IsEnabled();
         _settings.StartWithWindows = StartupCheckBox.IsChecked == true;
+        _settings.CloseToTray = true;
+        _settings.WhitelistApplications ??= new List<string>();
+        _settings.BlacklistApplications ??= new List<string>();
+        if (!new[] { ActivationPolicy.AlwaysOn, ActivationPolicy.Whitelist, ActivationPolicy.Blacklist, ActivationPolicy.AlwaysOff }
+            .Contains(_settings.ActivationMode, StringComparer.OrdinalIgnoreCase))
+            _settings.ActivationMode = ActivationPolicy.AlwaysOn;
+        ActivationModeCombo.SelectedValue = _settings.ActivationMode;
+        UpdateApplicationLists();
+        UpdateTrayModeChecks();
         StartMinimizedCheckBox.IsChecked = _settings.StartMinimized;
-        CloseToTrayCheckBox.IsChecked = _settings.CloseToTray;
         InvertXCheckBox.IsChecked = _settings.InvertX;
         InvertYCheckBox.IsChecked = _settings.InvertY;
 
@@ -94,6 +131,184 @@ public partial class MainWindow : Window
             Hide();
             FooterStatus.Text = "Touchpad2Tablet 已在系统托盘运行。";
         }
+
+        _activationTimer.Start();
+        ActivationTimer_Tick(this, EventArgs.Empty);
+    }
+
+    private void ActivationTimer_Tick(object? sender, EventArgs e)
+    {
+        var foreground = ForegroundApplicationDetector.GetCurrent(out var isOwnProcess);
+        if (!isOwnProcess)
+            _foregroundApplication = foreground;
+
+        EvaluateActivationState();
+    }
+
+    private void EvaluateActivationState()
+    {
+        var shouldBeActive = ActivationPolicy.ShouldActivate(
+            _settings.ActivationMode,
+            _foregroundApplication,
+            _settings.WhitelistApplications,
+            _settings.BlacklistApplications);
+
+        if (shouldBeActive != _serviceActive)
+        {
+            _serviceActive = shouldBeActive;
+            _receiverStartFailed = false;
+            if (_serviceActive)
+                StartBackgroundCapture();
+            else
+                StopCapture();
+        }
+        else if (_serviceActive && _receiver is null && !_receiverStartFailed)
+        {
+            StartBackgroundCapture();
+        }
+
+        UpdateActivationStatus();
+    }
+
+    private void UpdateActivationStatus()
+    {
+        var mode = _settings.ActivationMode switch
+        {
+            ActivationPolicy.AlwaysOn => "总是开启",
+            ActivationPolicy.Whitelist => "程序白名单",
+            ActivationPolicy.Blacklist => "程序黑名单",
+            ActivationPolicy.AlwaysOff => "总是关闭",
+            _ => "未知模式"
+        };
+
+        CurrentForegroundText.Text = _foregroundApplication is null
+            ? "未识别到前台程序"
+            : $"{_foregroundApplication.DisplayName} · {_foregroundApplication.ExecutablePath ?? "路径不可读"}";
+
+        ActivationModeSummary.Text = $"当前模式：{mode}";
+        ActivationStateText.Text = _serviceActive
+            ? "当前状态：允许工作"
+            : "当前状态：暂停工作";
+
+        if (!_serviceActive)
+            ServiceStatusText.Text = "后台驻留正常，触摸板输入监听已暂停。";
+        else if (SelectedDevice is null)
+            ServiceStatusText.Text = "当前模式允许工作，但尚未选择可用的触摸板。";
+        else if (_receiver is not null)
+            ServiceStatusText.Text = "后台输入监听已启动（当前版本为只读预览）。";
+        else if (_receiverStartFailed)
+            ServiceStatusText.Text = "后台输入监听启动失败；请刷新设备或检查兼容性。";
+        else
+            ServiceStatusText.Text = "正在启动后台输入监听…";
+    }
+
+    private void ActivationMode_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading || ActivationModeCombo.SelectedValue is not string mode)
+            return;
+
+        SetActivationMode(mode);
+    }
+
+    private void SetActivationMode(string mode)
+    {
+        if (!new[] { ActivationPolicy.AlwaysOn, ActivationPolicy.Whitelist, ActivationPolicy.Blacklist, ActivationPolicy.AlwaysOff }
+            .Contains(mode, StringComparer.OrdinalIgnoreCase))
+            return;
+
+        _settings.ActivationMode = mode;
+        _loading = true;
+        ActivationModeCombo.SelectedValue = mode;
+        _loading = false;
+        SaveSettings();
+        UpdateTrayModeChecks();
+        EvaluateActivationState();
+    }
+
+    private void UpdateApplicationLists()
+    {
+        WhitelistListBox.ItemsSource = null;
+        WhitelistListBox.ItemsSource = _settings.WhitelistApplications;
+        BlacklistListBox.ItemsSource = null;
+        BlacklistListBox.ItemsSource = _settings.BlacklistApplications;
+    }
+
+    private void AddForegroundToWhitelist_Click(object sender, RoutedEventArgs e) =>
+        AddForegroundApplication(_settings.WhitelistApplications);
+
+    private void AddForegroundToBlacklist_Click(object sender, RoutedEventArgs e) =>
+        AddForegroundApplication(_settings.BlacklistApplications);
+
+    private void AddForegroundApplication(List<string> target)
+    {
+        if (_foregroundApplication is null)
+        {
+            FooterStatus.Text = "尚未识别上一个前台程序。请先打开目标程序，再切回 Touchpad2Tablet。";
+            return;
+        }
+
+        var executable = _foregroundApplication.ExecutablePath;
+        var entry = string.IsNullOrWhiteSpace(executable)
+            ? _foregroundApplication.ProcessName + ".exe"
+            : ActivationPolicy.NormalizePath(executable);
+
+        AddApplication(target, entry);
+    }
+
+    private void BrowseWhitelist_Click(object sender, RoutedEventArgs e) =>
+        BrowseApplications(_settings.WhitelistApplications);
+
+    private void BrowseBlacklist_Click(object sender, RoutedEventArgs e) =>
+        BrowseApplications(_settings.BlacklistApplications);
+
+    private void BrowseApplications(List<string> target)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "选择要加入规则的程序",
+            Filter = "Windows 程序 (*.exe)|*.exe",
+            Multiselect = true,
+            CheckFileExists = true
+        };
+
+        if (dialog.ShowDialog(this) != true)
+            return;
+
+        foreach (var path in dialog.FileNames)
+            AddApplication(target, path);
+    }
+
+    private void AddApplication(List<string> target, string path)
+    {
+        var entry = ActivationPolicy.NormalizePath(path);
+        if (target.Any(existing => string.Equals(existing, entry, StringComparison.OrdinalIgnoreCase)))
+        {
+            FooterStatus.Text = "该程序已经在列表中。";
+            return;
+        }
+
+        target.Add(entry);
+        SaveSettings();
+        UpdateApplicationLists();
+        EvaluateActivationState();
+        FooterStatus.Text = $"已添加程序：{Path.GetFileName(entry)}";
+    }
+
+    private void RemoveWhitelist_Click(object sender, RoutedEventArgs e) =>
+        RemoveApplication(_settings.WhitelistApplications, WhitelistListBox);
+
+    private void RemoveBlacklist_Click(object sender, RoutedEventArgs e) =>
+        RemoveApplication(_settings.BlacklistApplications, BlacklistListBox);
+
+    private void RemoveApplication(List<string> target, ListBox list)
+    {
+        if (list.SelectedItem is not string selected)
+            return;
+
+        target.Remove(selected);
+        SaveSettings();
+        UpdateApplicationLists();
+        EvaluateActivationState();
     }
 
     private void RefreshDevices_Click(object sender, RoutedEventArgs e) => RefreshDevices();
@@ -101,6 +316,7 @@ public partial class MainWindow : Window
     private void RefreshDevices()
     {
         StopCapture();
+        _receiverStartFailed = false;
         var oldPath = _settings.SelectedDevicePath;
         var oldSignature = _settings.SelectedDeviceSignature;
 
@@ -154,6 +370,7 @@ public partial class MainWindow : Window
         UpdateDeviceSummary();
         UpdateStatusBadge();
         SaveSettings();
+        EvaluateActivationState();
     }
 
     private void DeviceCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -167,9 +384,12 @@ public partial class MainWindow : Window
             _settings.SelectedDeviceSignature = selected.Signature;
         }
 
+        StopCapture();
+        _receiverStartFailed = false;
         SaveSettings();
         UpdateDeviceSummary();
         UpdateStatusBadge();
+        EvaluateActivationState();
     }
 
     private void UpdateDeviceSummary()
@@ -179,7 +399,6 @@ public partial class MainWindow : Window
             DeviceSummary.Text = _devices.Count == 0
                 ? "未发现兼容的 Precision Touchpad。设备可能使用了非标准 HID 描述符，或 Windows 未将其暴露为 Raw Input 触摸板。"
                 : $"发现 {_devices.Count} 个设备，但尚未选择。";
-            CaptureButton.IsEnabled = false;
             return;
         }
 
@@ -189,7 +408,6 @@ public partial class MainWindow : Window
             $"{device.Name}\nVID/PID：{device.Vendor:X4}:{device.Product:X4}\n"
             + $"物理尺寸：{width} × {height}\n"
             + $"输入报告长度：{device.InputLength} bytes · 坐标轴：{device.Axes.Count}";
-        CaptureButton.IsEnabled = true;
     }
 
     private void UpdateStatusBadge()
@@ -233,7 +451,6 @@ public partial class MainWindow : Window
             return;
 
         _settings.StartMinimized = StartMinimizedCheckBox.IsChecked == true;
-        _settings.CloseToTray = CloseToTrayCheckBox.IsChecked == true;
         _settings.InvertX = InvertXCheckBox.IsChecked == true;
         _settings.InvertY = InvertYCheckBox.IsChecked == true;
         SaveSettings();
@@ -273,37 +490,32 @@ public partial class MainWindow : Window
         }
     }
 
-    private void Capture_Click(object sender, RoutedEventArgs e)
+    private void StartBackgroundCapture()
     {
-        if (_receiver is not null)
-        {
-            StopCapture();
+        if (!_serviceActive || _receiver is not null || _receiverStartFailed)
             return;
-        }
 
         if (SelectedDevice is not { } device)
-        {
-            FooterStatus.Text = "请先选择一个触摸板设备。";
             return;
-        }
 
         try
         {
-            // Read-only capture: no mouse hook, pointer suppression, or OTD hotkey.
+            // The background service only reads Raw Input. It does not suppress or inject pointer input.
             _receiver = new TouchpadReceiver(device, integration: false, suppressRelative: false);
             _receiver.Frame += Receiver_Frame;
             _receiver.Error += Receiver_Error;
             _receiver.Removed += Receiver_Removed;
-            CaptureButton.Content = "停止输入测试";
-            InputPreviewText.Text = "正在监听。请单指触摸并移动触摸板。";
-            FooterStatus.Text = "只读输入测试已启动，不会拦截系统鼠标。";
+            InputPreviewText.Text = "后台只读监听已启动。";
+            FooterStatus.Text = "运行模式已允许工作，后台输入监听已启动。";
         }
         catch (Exception ex)
         {
             _receiver = null;
-            CaptureButton.Content = "开始输入测试";
-            FooterStatus.Text = "无法启动输入测试：" + ex.Message;
+            _receiverStartFailed = true;
+            FooterStatus.Text = "无法启动后台输入监听：" + ex.Message;
         }
+
+        UpdateActivationStatus();
     }
 
     private void Receiver_Frame(TouchFrame frame)
@@ -313,7 +525,7 @@ public partial class MainWindow : Window
 
         Dispatcher.BeginInvoke(new Action(() =>
         {
-            if (_receiver is null)
+            if (_receiver is null || !IsVisible || !DeviceTestTab.IsSelected)
                 return;
 
             UpdateTouchPreview(points, contactCount);
@@ -395,8 +607,10 @@ public partial class MainWindow : Window
         Dispatcher.BeginInvoke(new Action(() =>
         {
             StopCapture();
+            _receiverStartFailed = true;
             InputPreviewText.Text = "触摸板已断开，请刷新设备列表。";
-            FooterStatus.Text = "输入设备已断开，输入测试已停止。";
+            FooterStatus.Text = "输入设备已断开，后台监听已暂停。";
+            UpdateActivationStatus();
         }));
     }
 
@@ -413,10 +627,10 @@ public partial class MainWindow : Window
         }
 
         ClearTouchDots();
-        if (CaptureButton is not null)
-            CaptureButton.Content = "开始输入测试";
         if (wasCapturing && InputPreviewText is not null)
-            InputPreviewText.Text = "输入测试已停止。";
+            InputPreviewText.Text = "后台输入监听已停止。";
+        if (ServiceStatusText is not null && !_serviceActive)
+            ServiceStatusText.Text = "后台驻留正常，触摸板输入监听已暂停。";
     }
 
     private void GenerateReport_Click(object sender, RoutedEventArgs e)
@@ -489,14 +703,15 @@ public partial class MainWindow : Window
 
     private void MainWindow_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
-        if (!_allowExit && _settings.CloseToTray)
+        if (!_allowExit)
         {
             e.Cancel = true;
             Hide();
-            FooterStatus.Text = "程序仍在系统托盘运行。";
+            FooterStatus.Text = "程序仍在系统托盘运行。可从托盘菜单切换模式或完全退出。";
             return;
         }
 
+        _activationTimer.Stop();
         StopCapture();
         foreach (var device in _devices)
             device.Dispose();
@@ -518,6 +733,9 @@ internal sealed class AppSettings
     public bool StartWithWindows { get; set; }
     public bool StartMinimized { get; set; } = true;
     public bool CloseToTray { get; set; } = true;
+    public string ActivationMode { get; set; } = ActivationPolicy.AlwaysOn;
+    public List<string> WhitelistApplications { get; set; } = new();
+    public List<string> BlacklistApplications { get; set; } = new();
     public double AreaLeft { get; set; }
     public double AreaTop { get; set; }
     public double AreaWidth { get; set; } = 100;
