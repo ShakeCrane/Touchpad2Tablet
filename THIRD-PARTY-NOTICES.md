@@ -17,3 +17,20 @@ The app compiles these source files from the submodule:
 - upstream/OpenTabletDriver/Devices/AsusTouchpad/GenericTouchpad.cs
 
 The LGPL license text is retained in the submodule at upstream/LICENSE. The third-party backend is kept separate from the original Touchpad2Tablet application code. The rest of Touchpad2Tablet remains under the repository's MIT License.
+
+## HidSharp — HID device I/O
+
+- NuGet package: HidSharp 2.6.4
+- Upstream: https://github.com/IntergatedCircuits/HidSharp
+- Copyright: James F. Bellinger
+- License: Apache License 2.0
+- The license and upstream NOTICE are retained under `third_party/HidSharp/`.
+
+## VMulti driver package — downloaded on demand
+
+- Upstream binary release: https://github.com/X9VoiD/vmulti-bin/releases/tag/v1.0
+- The application does not bundle or mirror the driver binaries. It downloads the upstream archive only after the user explicitly selects driver installation.
+- The exact archive SHA-256 is pinned in `VMultiDriverManager.cs`; the downloaded archive is cached in the current user's LocalAppData directory.
+- Before installation, the application verifies the archive hash and the Microsoft Windows Hardware Compatibility Publisher signature on the driver catalog. Windows performs its own driver package validation during installation.
+- Installation is performed by the upstream package's DevCon utility after an explicit user action and Windows UAC approval. The application does not silently install drivers or trigger an automatic reboot.
+- Related driver source: https://github.com/djpnewton/vmulti (MIT-licensed source). The separately published binary archive is obtained from the upstream release and is not redistributed by this repository.
