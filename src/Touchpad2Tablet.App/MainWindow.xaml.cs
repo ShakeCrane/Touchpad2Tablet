@@ -22,6 +22,8 @@ public partial class MainWindow : Window
     private readonly AppSettings _settings = SettingsStore.Load();
     private List<TouchpadDevice> _devices = new();
     private TouchpadReceiver? _receiver;
+    private VMultiOutputDevice? _vmultiOutput;
+    private bool _vmultiReconnectRequired;
     private Forms.NotifyIcon? _tray;
     private readonly Dictionary<string, Forms.ToolStripMenuItem> _trayModeItems = new(StringComparer.OrdinalIgnoreCase);
     private readonly DispatcherTimer _activationTimer = new() { Interval = TimeSpan.FromMilliseconds(400) };
@@ -135,6 +137,7 @@ public partial class MainWindow : Window
             FooterStatus.Text = "Touchpad2Tablet 已在系统托盘运行。";
         }
 
+        RefreshVMultiStatus();
         _activationTimer.Start();
         ActivationTimer_Tick(this, EventArgs.Empty);
     }
@@ -203,8 +206,10 @@ public partial class MainWindow : Window
             ServiceStatusText.Text = "后台驻留正常，触摸板输入监听已暂停。";
         else if (SelectedDevice is null)
             ServiceStatusText.Text = "当前模式允许工作，但尚未选择可用的触摸板。";
+        else if (_receiver is not null && _vmultiOutput is not null)
+            ServiceStatusText.Text = "虚拟笔输出已连接：单指触摸=笔尖按下，离开或多指=抬笔。";
         else if (_receiver is not null)
-            ServiceStatusText.Text = "后台输入监听已启动（当前版本为只读预览）。";
+            ServiceStatusText.Text = "后台监听已启动，但未连接标准 VMulti；当前仅预览，不输出笔输入。";
         else if (_receiverStartFailed)
             ServiceStatusText.Text = "后台输入监听启动失败；请刷新设备或检查兼容性。";
         else
@@ -509,17 +514,39 @@ public partial class MainWindow : Window
 
         try
         {
-            // The background service only reads Raw Input. It does not suppress or inject pointer input.
-            _receiver = new TouchpadReceiver(device, integration: false, suppressRelative: false);
+            var outputMessage = "上一轮虚拟笔输出连接失败，请刷新驱动状态后重试。";
+            if (!_vmultiReconnectRequired)
+                VMultiOutputDevice.TryOpen(out _vmultiOutput, out outputMessage);
+
+            var outputEnabled = _vmultiOutput is not null;
+            // Only suppress the native relative mouse movement while a working absolute pen output is connected.
+            // The upstream receiver's Ctrl+Alt+F12 emergency toggle remains available.
+            _receiver = new TouchpadReceiver(device, integration: outputEnabled, suppressRelative: outputEnabled);
             _receiver.Frame += Receiver_Frame;
             _receiver.Error += Receiver_Error;
             _receiver.Removed += Receiver_Removed;
-            InputPreviewText.Text = "后台只读监听已启动。";
-            FooterStatus.Text = "运行模式已允许工作，后台输入监听已启动。";
+
+            if (outputEnabled)
+            {
+                VMultiStatusText.Text = "标准 VMulti 已连接";
+                VMultiDetailText.Text = outputMessage + " 触摸板单指接触将作为绝对坐标笔输入。当前触摸板不提供真实压感，按下时使用数字笔尖状态。";
+                InputPreviewText.Text = "虚拟笔输出已连接。单指移动控制笔尖，抬手时释放。";
+                FooterStatus.Text = "绝对坐标虚拟笔输出已启动。";
+            }
+            else
+            {
+                var status = VMultiDriverManager.GetStatus();
+                VMultiStatusText.Text = _vmultiReconnectRequired ? "虚拟笔输出需要重新连接" : status.Title;
+                VMultiDetailText.Text = _vmultiReconnectRequired ? outputMessage : status.Detail;
+                InputPreviewText.Text = "后台只读监听已启动；安装并连接标准 VMulti 后才会输出笔输入。";
+                FooterStatus.Text = "后台输入监听已启动，当前仅预览。";
+            }
         }
         catch (Exception ex)
         {
             _receiver = null;
+            try { _vmultiOutput?.Dispose(); } catch { }
+            _vmultiOutput = null;
             _receiverStartFailed = true;
             FooterStatus.Text = "无法启动后台输入监听：" + ex.Message;
         }
@@ -531,6 +558,30 @@ public partial class MainWindow : Window
     {
         var points = frame.Points.ToArray();
         var contactCount = frame.ContactCount;
+        var output = _vmultiOutput;
+
+        if (_serviceActive && output is not null)
+        {
+            try
+            {
+                if (TouchpadControl.Enabled && contactCount == 1 && points.Length == 1)
+                {
+                    var mapped = CoordinateMapper.Map(points[0], _settings);
+                    var x = (ushort)Math.Round(Math.Clamp(mapped.X, 0d, 1d) * 32767d);
+                    var y = (ushort)Math.Round(Math.Clamp(mapped.Y, 0d, 1d) * 32767d);
+                    output.SendPen(x, y);
+                    TouchpadControl.NotifyAbsoluteOutput();
+                }
+                else
+                {
+                    output.Release();
+                }
+            }
+            catch (Exception ex)
+            {
+                Dispatcher.BeginInvoke(new Action(() => HandleVMultiOutputFailure(ex)));
+            }
+        }
 
         Dispatcher.BeginInvoke(new Action(() =>
         {
@@ -539,6 +590,20 @@ public partial class MainWindow : Window
 
             UpdateTouchPreview(points, contactCount);
         }));
+    }
+
+    private void HandleVMultiOutputFailure(Exception exception)
+    {
+        if (_vmultiReconnectRequired)
+            return;
+
+        _vmultiReconnectRequired = true;
+        _receiverStartFailed = true;
+        StopCapture();
+        VMultiStatusText.Text = "虚拟笔输出发生错误";
+        VMultiDetailText.Text = exception.Message + " 已停止输入监听并释放笔状态；请检查驱动后手动刷新。";
+        FooterStatus.Text = "虚拟笔输出失败，已停止监听并恢复原生触摸板行为。";
+        UpdateActivationStatus();
     }
 
     private void UpdateTouchPreview(IReadOnlyList<TouchPoint> points, uint contactCount)
@@ -629,6 +694,11 @@ public partial class MainWindow : Window
         var wasCapturing = receiver is not null;
         _receiver = null;
 
+        try { _vmultiOutput?.Release(); } catch { }
+        try { _vmultiOutput?.Dispose(); } catch { }
+        _vmultiOutput = null;
+        TouchpadControl.Reset();
+
         if (receiver is not null)
         {
             try { receiver.Dispose(); }
@@ -640,6 +710,114 @@ public partial class MainWindow : Window
             InputPreviewText.Text = "后台输入监听已停止。";
         if (ServiceStatusText is not null && !_serviceActive)
             ServiceStatusText.Text = "后台驻留正常，触摸板输入监听已暂停。";
+    }
+
+    private void RefreshVMulti_Click(object sender, RoutedEventArgs e)
+    {
+        _vmultiReconnectRequired = false;
+        RefreshVMultiStatus();
+
+        if (_serviceActive)
+        {
+            StopCapture();
+            _receiverStartFailed = false;
+            StartBackgroundCapture();
+        }
+
+        UpdateActivationStatus();
+    }
+
+    private async void InstallVMulti_Click(object sender, RoutedEventArgs e)
+    {
+        var status = VMultiDriverManager.GetStatus();
+        var allowServiceConflict = false;
+
+        if (status.HasServiceConflict)
+        {
+            var answer = MessageBox.Show(
+                this,
+                status.Detail + Environment.NewLine + Environment.NewLine
+                + "继续安装可能替换现有 vmulti.sys，并影响该厂商的数位板或其他输入设备。"
+                + Environment.NewLine + "只有在你确认可以承担此影响时才继续。",
+                "VMulti 驱动冲突确认",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning);
+
+            if (answer != MessageBoxResult.Yes)
+                return;
+
+            allowServiceConflict = true;
+        }
+
+        InstallVMultiButton.IsEnabled = false;
+        RefreshVMultiButton.IsEnabled = false;
+        VMultiStatusText.Text = "正在准备 VMulti 驱动…";
+        VMultiDetailText.Text = "正在下载官方驱动包、校验 SHA-256 和 Microsoft 驱动目录签名。";
+        FooterStatus.Text = "正在准备 VMulti 驱动安装。";
+
+        try
+        {
+            var result = await VMultiDriverManager.DownloadAndInstallAsync(allowServiceConflict);
+            _vmultiReconnectRequired = false;
+            VMultiStatusText.Text = result.IsReady ? "标准 VMulti 已就绪" : "驱动已安装，等待 Windows 重新枚举";
+            VMultiDetailText.Text = result.Message;
+
+            if (result.RequiresReboot)
+            {
+                MessageBox.Show(this, result.Message, "VMulti 驱动安装", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            else if (_serviceActive)
+            {
+                StopCapture();
+                _receiverStartFailed = false;
+                StartBackgroundCapture();
+            }
+
+            FooterStatus.Text = result.Message;
+        }
+        catch (OperationCanceledException ex)
+        {
+            VMultiStatusText.Text = "已取消驱动安装";
+            VMultiDetailText.Text = ex.Message;
+            FooterStatus.Text = ex.Message;
+        }
+        catch (Exception ex)
+        {
+            VMultiStatusText.Text = "VMulti 驱动安装失败";
+            VMultiDetailText.Text = ex.Message;
+            FooterStatus.Text = "VMulti 驱动安装失败：" + ex.Message;
+        }
+        finally
+        {
+            RefreshVMultiStatus();
+            InstallVMultiButton.IsEnabled = !VMultiDriverManager.GetStatus().IsReady;
+            RefreshVMultiButton.IsEnabled = true;
+        }
+    }
+
+    private void RefreshVMultiStatus()
+    {
+        var status = VMultiDriverManager.GetStatus();
+        if (_vmultiOutput is not null)
+        {
+            VMultiStatusText.Text = "标准 VMulti 已连接";
+            VMultiDetailText.Text = "虚拟笔控制通道已打开。触摸板单指接触会发送绝对坐标笔输入；当前不模拟真实压感。";
+            InstallVMultiButton.IsEnabled = false;
+            return;
+        }
+
+        if (_vmultiReconnectRequired)
+        {
+            VMultiStatusText.Text = "虚拟笔输出需要重新连接";
+            VMultiDetailText.Text = "上一次输出发生错误。请检查驱动后点击“刷新并重连”。";
+        }
+        else
+        {
+            VMultiStatusText.Text = status.Title;
+            VMultiDetailText.Text = status.Detail;
+        }
+
+        InstallVMultiButton.IsEnabled = !status.IsReady;
     }
 
     private void GenerateReport_Click(object sender, RoutedEventArgs e)
