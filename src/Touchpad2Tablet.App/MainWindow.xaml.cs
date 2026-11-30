@@ -734,7 +734,7 @@ public partial class MainWindow : Window
 
         if (status.HasServiceConflict)
         {
-            var answer = MessageBox.Show(
+            var answer = System.Windows.MessageBox.Show(
                 this,
                 status.Detail + Environment.NewLine + Environment.NewLine
                 + "继续安装可能替换现有 vmulti.sys，并影响该厂商的数位板或其他输入设备。"
