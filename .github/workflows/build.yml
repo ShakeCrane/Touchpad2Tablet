@@ -19,3 +19,19 @@ jobs:
           dotnet-version: 10.0.x
       - name: Build WPF application
         run: dotnet build src/Touchpad2Tablet.App/Touchpad2Tablet.App.csproj -c Release
+      - name: Publish self-contained Windows x64 test build
+        run: dotnet publish src/Touchpad2Tablet.App/Touchpad2Tablet.App.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=None -p:DebugSymbols=false -o publish/win-x64
+      - name: Include notices
+        shell: pwsh
+        run: |
+          Copy-Item README.md publish/win-x64/
+          Copy-Item LICENSE publish/win-x64/
+          Copy-Item THIRD-PARTY-NOTICES.md publish/win-x64/
+          Copy-Item third_party/OTD-TouchPad-Support/upstream/LICENSE publish/win-x64/LICENSE-OpenTabletDriver-LGPL-3.0.txt
+      - name: Upload Windows x64 test build
+        uses: actions/upload-artifact@v4
+        with:
+          name: Touchpad2Tablet-dev-${{ github.sha }}
+          path: publish/win-x64/
+          if-no-files-found: error
+          retention-days: 14
