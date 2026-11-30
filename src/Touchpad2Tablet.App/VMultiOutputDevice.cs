@@ -13,9 +13,11 @@ internal sealed class VMultiOutputDevice : IDisposable
 {
     private const int VendorId = 0x00FF;
     private const int ProductId = 0xBACC;
-    private const int ControlReportLength = 65;
+    private const int ControlInputReportLength = 33;
+    private const int ControlOutputReportLength = 65;
     // Match the control HID collection by its PnP parent, not generic VID/PID.
-    private const string ExpectedRootHardwareId = @"pentablet\hid";
+    private static readonly string[] ExpectedRootHardwareIds =
+        { @"pentablet\hid", @"huion\tablethid" };
     private const byte ControlReportId = 0x40;
     private const byte DigitizerReportId = 0x05;
     private const byte TipSwitch = 0x01;
@@ -23,7 +25,7 @@ internal sealed class VMultiOutputDevice : IDisposable
 
     private readonly object _sync = new();
     private readonly HidStream _stream;
-    private readonly byte[] _report = new byte[ControlReportLength];
+    private readonly byte[] _report = new byte[ControlOutputReportLength];
     private bool _disposed;
     private bool _penDown;
     private bool _hasPosition;
@@ -39,8 +41,8 @@ internal sealed class VMultiOutputDevice : IDisposable
             var found = DeviceList.Local.GetHidDevices(VendorId, ProductId)
                 .Any(IsControlChannel);
             detail = found
-                ? "检测到标准 VMulti 虚拟 HID 控制通道。"
-                : "未检测到标准 VMulti 虚拟 HID 控制通道。";
+                ? "检测到兼容 VMulti 虚拟 HID 控制通道。"
+                : "未检测到兼容 VMulti 虚拟 HID 控制通道。";
             return found;
         }
         catch (Exception ex)
@@ -61,7 +63,7 @@ internal sealed class VMultiOutputDevice : IDisposable
 
             if (devices.Length == 0)
             {
-                detail = "未检测到标准 VMulti 设备（VID 00FF / PID BACC）。";
+                detail = "未检测到兼容 VMulti 设备（VID 00FF / PID BACC）。";
                 return false;
             }
 
@@ -72,7 +74,7 @@ internal sealed class VMultiOutputDevice : IDisposable
                     if (device.TryOpen(out var stream) && stream is not null)
                     {
                         output = new VMultiOutputDevice(stream);
-                        detail = "标准 VMulti 虚拟笔输出已连接。";
+                        detail = "兼容 VMulti 虚拟笔输出已连接。";
                         return true;
                     }
                 }
@@ -203,9 +205,7 @@ internal sealed class VMultiOutputDevice : IDisposable
                     @"SYSTEM\CurrentControlSet\Enum\" + parentId);
 
                 var hardwareIds = parentKey?.GetValue("HardwareID") as string[];
-                return hardwareIds?.Any(id => string.Equals(
-                    id, ExpectedRootHardwareId,
-                    StringComparison.OrdinalIgnoreCase)) == true;
+                return hardwareIds?.Any(id => ExpectedRootHardwareIds.Contains(id, StringComparer.OrdinalIgnoreCase)) == true;
             }
             finally
             {
@@ -224,8 +224,8 @@ internal sealed class VMultiOutputDevice : IDisposable
             return device.VendorID == VendorId
                 && device.ProductID == ProductId
                 && IsExpectedRootDevice(device)
-                && device.GetMaxInputReportLength() == ControlReportLength
-                && device.GetMaxOutputReportLength() == ControlReportLength;
+                && device.GetMaxInputReportLength() == ControlInputReportLength
+                && device.GetMaxOutputReportLength() == ControlOutputReportLength;
         }
         catch
         {

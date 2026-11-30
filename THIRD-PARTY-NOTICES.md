@@ -30,6 +30,7 @@ The LGPL license text is retained in the submodule at upstream/LICENSE. The thir
 
 - Upstream binary release: https://github.com/X9VoiD/vmulti-bin/releases/tag/v1.0
 - The application does not bundle or mirror the driver binaries. It downloads the upstream archive only after the user explicitly selects driver installation.
+- If a compatible Gaomon/HUION VMulti service is already installed, the application reuses that existing control channel and does not replace its vmulti.sys. Incompatible third-party vmulti services are never overwritten automatically.
 - The exact archive SHA-256 is pinned in `VMultiDriverManager.cs`; the downloaded archive is cached in the current user's LocalAppData directory.
 - Before installation, the application verifies the archive hash and the Microsoft Windows Hardware Compatibility Publisher signature on the driver catalog. Windows performs its own driver package validation during installation.
 - Installation is performed by the upstream package's DevCon utility after an explicit user action and Windows UAC approval. The application does not silently install drivers or trigger an automatic reboot.

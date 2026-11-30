@@ -27,6 +27,8 @@ internal static class VMultiDriverManager
     private const string PackageUrl = "https://github.com/X9VoiD/vmulti-bin/releases/download/v1.0/VMulti.Driver.zip";
     private const string PackageSha256 = "CC34F74A6BEE7F3D1FDC3C10AAE27118A359F56A51DE2F5965B7D0D3E353D3A1";
     private const string HardwareId = "pentablet\\hid";
+    private static readonly string[] CompatibleHardwareIds =
+        { HardwareId, "huion\\tablethid" };
     private const string ExpectedMicrosoftSigner = "Microsoft Windows Hardware Compatibility Publisher";
 
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromMinutes(2) };
@@ -40,7 +42,7 @@ internal static class VMultiDriverManager
         if (VMultiOutputDevice.TryOpen(out var output, out var deviceDetail))
         {
             output?.Dispose();
-            return new VMultiDriverStatus(true, true, false, null, "标准 VMulti 已就绪", deviceDetail + GetSecurityNote());
+            return new VMultiDriverStatus(true, true, false, null, "兼容 VMulti 已就绪", deviceDetail + GetSecurityNote());
         }
 
         var rootDevice = FindInstalledRootDevice();
@@ -51,7 +53,9 @@ internal static class VMultiDriverManager
             .LastOrDefault();
 
         var isStandardService = !string.IsNullOrWhiteSpace(displayName)
-            && displayName.Contains("VMulti HID", StringComparison.OrdinalIgnoreCase);
+            && (displayName.Contains("VMulti HID", StringComparison.OrdinalIgnoreCase)
+                || displayName.Contains("Pentablet HID", StringComparison.OrdinalIgnoreCase)
+                || displayName.Contains("HUION HID", StringComparison.OrdinalIgnoreCase));
         var hasConflict = service is not null && !isStandardService;
         var isInstalled = rootDevice is not null || isStandardService;
 
@@ -60,10 +64,10 @@ internal static class VMultiDriverManager
             return new VMultiDriverStatus(
                 false,
                 true,
-                false,
+                hasConflict,
                 displayName,
                 "VMulti 驱动已安装，但虚拟设备尚未就绪",
-                $"检测到标准 VMulti 驱动或根设备（{rootDevice ?? displayName}），但 HID 控制通道当前不可用。请尝试刷新；如果刚安装过，可能需要重启 Windows。不会重复安装同一个根设备。" + GetSecurityNote());
+                $"检测到兼容 VMulti 驱动或根设备（{rootDevice ?? displayName}），但 HID 控制通道当前不可用。请尝试刷新；如果刚安装过，可能需要重启 Windows。不会重复安装同一个根设备。" + GetSecurityNote());
         }
 
         if (hasConflict)
@@ -82,7 +86,7 @@ internal static class VMultiDriverManager
             false,
             false,
             displayName,
-            "尚未安装标准 VMulti",
+            "尚未安装兼容 VMulti",
             "安装后才能向 Windows 输出绝对坐标笔输入。驱动只在你点击安装并通过 Windows 管理员授权后安装。" + GetSecurityNote());
     }
 
@@ -98,7 +102,8 @@ internal static class VMultiDriverManager
             if (device?.GetValue("HardwareID") is not string[] hardwareIds)
                 continue;
 
-            if (hardwareIds.Any(id => id.Equals(HardwareId, StringComparison.OrdinalIgnoreCase)))
+            if (CompatibleHardwareIds.Any(compatibleId => hardwareIds.Any(id =>
+                    id.Equals(compatibleId, StringComparison.OrdinalIgnoreCase))))
                 return @"ROOT\HIDCLASS\" + instance;
         }
 
@@ -133,11 +138,16 @@ internal static class VMultiDriverManager
         if (status.IsReady)
             return new VMultiDriverInstallResult(true, false, "标准 VMulti 已经就绪，无需重复安装。");
 
+        if (status.HasServiceConflict)
+        {
+            var reason = allowServiceConflict
+                ? "即使确认，当前版本也不会覆盖现有第三方 vmulti 服务，以免破坏数位板驱动。"
+                : "为保护现有数位板驱动，当前版本不会自动覆盖第三方 vmulti 服务。";
+            throw new InvalidOperationException(status.Detail + " " + reason);
+        }
+
         if (status.IsInstalled)
             return new VMultiDriverInstallResult(false, true, status.Detail);
-
-        if (status.HasServiceConflict && !allowServiceConflict)
-            throw new InvalidOperationException(status.Detail);
 
         Directory.CreateDirectory(DriverRoot);
         var archivePath = Path.Combine(DriverRoot, "VMulti.Driver-v1.0.zip");

@@ -4,9 +4,9 @@
 
 Touchpad2Tablet 是一个面向 Windows 的小工具：读取 Precision Touchpad 触点，将其映射为 Windows 虚拟数位板的绝对坐标笔输入，并按前台程序自动启停。
 
-> **当前开发版本：v0.2.0（候选版）**
+> **当前开发版本：v0.2.1（候选版）**
 >
-> v0.2.0 已在 HONOR MagicBook Pro 16 / Windows 11 x64 完成标准 VMulti 驱动安装与 Windows Pen 输入链路验证：Windows 枚举到 VIRTUAL_DIGITIZER（PT_PEN），绝对坐标报告能够移动系统光标；osu! stable 前台白名单切换已验证。不同厂商机型覆盖，以及真实触摸板在游戏中的完整手感测试仍需继续验证。正式下载仍以 v0.1.0 Release 为准。
+> v0.2.1 已在 HONOR MagicBook Pro 16 / Windows 11 x64 完成标准 VMulti 驱动安装与 Windows Pen 输入链路验证：Windows 枚举到 VIRTUAL_DIGITIZER（PT_PEN），绝对坐标报告能够移动系统光标；osu! stable 前台白名单切换已验证。不同厂商机型覆盖，以及真实触摸板在游戏中的完整手感测试仍需继续验证。正式下载仍以 v0.1.0 Release 为准。
 
 [下载当前正式版 v0.1.0（Windows x64）](https://github.com/ShakeCrane/Touchpad2Tablet/releases/latest)
 
@@ -97,7 +97,7 @@ Touchpad2Tablet 是一个面向 Windows 的小工具：读取 Precision Touchpad
 
 ## 兼容性与问题反馈
 
-本项目面向 Windows 10/11 x64 Precision Touchpad 的 HID/Raw Input 路径，不绑定 HONOR 或某一台设备的 VID/PID、序列号或本机路径。VMulti 控制通道通过 SetupAPI 追溯 HID 集合的 PnP 父设备，并核对驱动硬件 ID，避免把复用相同 VID/PID 的 HUION 等厂商分支误认为标准 VMulti。已在 HONOR MagicBook Pro 16 / Windows 11 x64 完成虚拟笔输出链路验证；不同厂商机型仍需逐步扩大测试矩阵。
+本项目面向 Windows 10/11 x64 Precision Touchpad 的 HID/Raw Input 路径，不绑定 HONOR 或某一台设备的 VID/PID、序列号或本机路径。VMulti 控制通道通过 SetupAPI 追溯 HID 集合的 PnP 父设备，并核对驱动硬件 ID，避免把复用相同 VID/PID 的 HUION 等厂商分支误认为标准 VMulti。已在 HONOR MagicBook Pro 16 / Windows 11 x64 完成虚拟笔输出链路验证；已验证可复用现有 Gaomon/HUION VMulti 通道，不再强制替换其 vmulti.sys；不同厂商机型仍需逐步扩大测试矩阵。
 
 遇到设备无法识别、输入预览异常或坐标不正确时，请提交 [Device compatibility issue](https://github.com/ShakeCrane/Touchpad2Tablet/issues/new?template=device-compatibility.md)，并在确认内容后附上应用生成的诊断 JSON。
 

@@ -232,7 +232,7 @@ public partial class MainWindow : Window
         else if (_receiver is not null && _vmultiOutput is not null)
             ServiceStatusText.Text = "虚拟笔输出已连接：单指触摸=笔尖按下，离开或多指=抬笔。";
         else if (_receiver is not null)
-            ServiceStatusText.Text = "后台监听已启动，但未连接标准 VMulti；当前仅预览，不输出笔输入。";
+            ServiceStatusText.Text = "后台监听已启动，但未连接兼容 VMulti；当前仅预览，不输出笔输入。";
         else if (_receiverStartFailed)
             ServiceStatusText.Text = "后台输入监听启动失败；请刷新设备或检查兼容性。";
         else
@@ -551,7 +551,7 @@ public partial class MainWindow : Window
 
             if (outputEnabled)
             {
-                VMultiStatusText.Text = "标准 VMulti 已连接";
+                VMultiStatusText.Text = "兼容 VMulti 已连接";
                 VMultiDetailText.Text = outputMessage + " 触摸板单指接触将作为绝对坐标笔输入。当前触摸板不提供真实压感，按下时使用数字笔尖状态。";
                 InputPreviewText.Text = "虚拟笔输出已连接。单指移动控制笔尖，抬手时释放。";
                 FooterStatus.Text = "绝对坐标虚拟笔输出已启动。";
@@ -561,7 +561,7 @@ public partial class MainWindow : Window
                 var status = VMultiDriverManager.GetStatus();
                 VMultiStatusText.Text = _vmultiReconnectRequired ? "虚拟笔输出需要重新连接" : status.Title;
                 VMultiDetailText.Text = _vmultiReconnectRequired ? outputMessage : status.Detail;
-                InputPreviewText.Text = "后台只读监听已启动；安装并连接标准 VMulti 后才会输出笔输入。";
+                InputPreviewText.Text = "后台只读监听已启动；安装并连接兼容 VMulti 后才会输出笔输入。";
                 FooterStatus.Text = "后台输入监听已启动，当前仅预览。";
             }
         }
@@ -782,7 +782,7 @@ public partial class MainWindow : Window
         {
             var result = await VMultiDriverManager.DownloadAndInstallAsync(allowServiceConflict);
             _vmultiReconnectRequired = false;
-            VMultiStatusText.Text = result.IsReady ? "标准 VMulti 已就绪" : "驱动已安装，等待 Windows 重新枚举";
+            VMultiStatusText.Text = result.IsReady ? "兼容 VMulti 已就绪" : "驱动已安装，等待 Windows 重新枚举";
             VMultiDetailText.Text = result.Message;
 
             if (result.RequiresReboot)
@@ -823,7 +823,7 @@ public partial class MainWindow : Window
         var status = VMultiDriverManager.GetStatus();
         if (_vmultiOutput is not null)
         {
-            VMultiStatusText.Text = "标准 VMulti 已连接";
+            VMultiStatusText.Text = "兼容 VMulti 已连接";
             VMultiDetailText.Text = "虚拟笔控制通道已打开。触摸板单指接触会发送绝对坐标笔输入；当前不模拟真实压感。";
             InstallVMultiButton.IsEnabled = false;
             return;
@@ -942,7 +942,7 @@ internal sealed class AppSettings
 {
     public string SelectedDevicePath { get; set; } = "";
     public string SelectedDeviceSignature { get; set; } = "";
-    public bool StartWithWindows { get; set; }
+    public bool StartWithWindows { get; set; } = false;
     public bool StartMinimized { get; set; } = true;
     public bool CloseToTray { get; set; } = true;
     public string ActivationMode { get; set; } = ActivationPolicy.Whitelist;
