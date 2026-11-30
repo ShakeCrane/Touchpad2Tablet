@@ -10,6 +10,7 @@ namespace Touchpad2Tablet.App;
 
 internal sealed record VMultiDriverStatus(
     bool IsReady,
+    bool IsInstalled,
     bool HasServiceConflict,
     string? ExistingServiceDisplayName,
     string Title,
@@ -39,35 +40,89 @@ internal static class VMultiDriverManager
         if (VMultiOutputDevice.TryOpen(out var output, out var deviceDetail))
         {
             output?.Dispose();
-            return new VMultiDriverStatus(true, false, null, "标准 VMulti 已就绪", deviceDetail);
+            return new VMultiDriverStatus(true, true, false, null, "标准 VMulti 已就绪", deviceDetail + GetSecurityNote());
         }
 
+        var rootDevice = FindInstalledRootDevice();
         using var service = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\vmulti");
         var rawDisplayName = service?.GetValue("DisplayName") as string;
         var displayName = rawDisplayName?
             .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .LastOrDefault();
 
-        var hasConflict = service is not null
-            && !string.IsNullOrWhiteSpace(displayName)
-            && !displayName.Contains("VMulti HID", StringComparison.OrdinalIgnoreCase);
+        var isStandardService = !string.IsNullOrWhiteSpace(displayName)
+            && displayName.Contains("VMulti HID", StringComparison.OrdinalIgnoreCase);
+        var hasConflict = service is not null && !isStandardService;
+        var isInstalled = rootDevice is not null || isStandardService;
+
+        if (isInstalled)
+        {
+            return new VMultiDriverStatus(
+                false,
+                true,
+                false,
+                displayName,
+                "VMulti 驱动已安装，但虚拟设备尚未就绪",
+                $"检测到标准 VMulti 驱动或根设备（{rootDevice ?? displayName}），但 HID 控制通道当前不可用。请尝试刷新；如果刚安装过，可能需要重启 Windows。不会重复安装同一个根设备。" + GetSecurityNote());
+        }
 
         if (hasConflict)
         {
             return new VMultiDriverStatus(
                 false,
+                false,
                 true,
                 displayName,
                 "检测到同名第三方驱动",
-                $"系统已有 vmulti 服务：{displayName}。它不是标准 VMulti 虚拟笔设备。安装标准驱动可能替换该服务使用的 vmulti.sys，并影响对应厂商设备；需要先确认是否继续。");
+                $"系统已有 vmulti 服务：{displayName}。它不是标准 VMulti 虚拟笔设备。安装标准驱动可能替换该服务使用的 vmulti.sys，并影响对应厂商设备；需要先确认是否继续。" + GetSecurityNote());
         }
 
         return new VMultiDriverStatus(
             false,
             false,
+            false,
             displayName,
             "尚未安装标准 VMulti",
-            "安装后才能向 Windows 输出绝对坐标笔输入。驱动只在你点击安装并通过 Windows 管理员授权后安装。");
+            "安装后才能向 Windows 输出绝对坐标笔输入。驱动只在你点击安装并通过 Windows 管理员授权后安装。" + GetSecurityNote());
+    }
+
+    private static string? FindInstalledRootDevice()
+    {
+        using var root = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Enum\ROOT\HIDCLASS");
+        if (root is null)
+            return null;
+
+        foreach (var instance in root.GetSubKeyNames())
+        {
+            using var device = root.OpenSubKey(instance);
+            if (device?.GetValue("HardwareID") is not string[] hardwareIds)
+                continue;
+
+            if (hardwareIds.Any(id => id.Equals(HardwareId, StringComparison.OrdinalIgnoreCase)))
+                return @"ROOT\HIDCLASS\" + instance;
+        }
+
+        return null;
+    }
+
+    private static string GetSecurityNote()
+    {
+        using var hvci = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity");
+        using var ci = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\CI\Config");
+        var memoryIntegrity = Convert.ToInt32(hvci?.GetValue("Enabled") ?? 0) == 1;
+        var blocklist = Convert.ToInt32(ci?.GetValue("VulnerableDriverBlocklistEnable") ?? 0) == 1;
+
+        if (!memoryIntegrity && !blocklist)
+            return string.Empty;
+
+        var enabled = new List<string>();
+        if (memoryIntegrity)
+            enabled.Add("内存完整性");
+        if (blocklist)
+            enabled.Add("易受攻击驱动阻止列表");
+
+        return " 当前 Windows 已启用" + string.Join("和", enabled)
+            + "；驱动是否能加载由 Windows 安全策略决定，Touchpad2Tablet 不会要求关闭这些保护。";
     }
 
     public static async Task<VMultiDriverInstallResult> DownloadAndInstallAsync(
@@ -77,6 +132,9 @@ internal static class VMultiDriverManager
         var status = GetStatus();
         if (status.IsReady)
             return new VMultiDriverInstallResult(true, false, "标准 VMulti 已经就绪，无需重复安装。");
+
+        if (status.IsInstalled)
+            return new VMultiDriverInstallResult(false, true, status.Detail);
 
         if (status.HasServiceConflict && !allowServiceConflict)
             throw new InvalidOperationException(status.Detail);
@@ -188,7 +246,7 @@ internal static class VMultiDriverManager
             FileName = "powershell.exe",
             UseShellExecute = false,
             CreateNoWindow = true,
-            RedirectStandardError = true
+            RedirectStandardError = false
         };
         startInfo.ArgumentList.Add("-NoProfile");
         startInfo.ArgumentList.Add("-NonInteractive");
