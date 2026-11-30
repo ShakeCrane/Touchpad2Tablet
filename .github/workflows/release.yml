@@ -1,0 +1,49 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  publish-windows:
+    name: Publish Windows x64
+    runs-on: windows-latest
+    steps:
+      - name: Check out source and submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Publish self-contained application
+        shell: pwsh
+        run: dotnet publish src/Touchpad2Tablet.App/Touchpad2Tablet.App.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=None -p:DebugSymbols=false --output publish/win-x64
+
+      - name: Assemble release package
+        shell: pwsh
+        run: |
+          Copy-Item README.md publish/win-x64/
+          Copy-Item LICENSE publish/win-x64/
+          Copy-Item THIRD-PARTY-NOTICES.md publish/win-x64/
+          Copy-Item third_party/OTD-TouchPad-Support/upstream/LICENSE publish/win-x64/LICENSE-OpenTabletDriver-LGPL-3.0.txt
+          $version = "${{ github.ref_name }}"
+          $asset = "Touchpad2Tablet-$version-win-x64.zip"
+          Compress-Archive -Path publish/win-x64/* -DestinationPath $asset
+          Write-Host "Created $asset"
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "Touchpad2Tablet ${{ github.ref_name }}"
+          generate_release_notes: true
+          draft: false
+          prerelease: false
+          files: Touchpad2Tablet-*-win-x64.zip
