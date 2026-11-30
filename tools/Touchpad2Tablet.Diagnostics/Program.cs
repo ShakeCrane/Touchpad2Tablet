@@ -30,6 +30,7 @@ internal static class Program
                 "sysinfo" => SystemInfoProbe.Run(),
                 "vmulti-pen" => VMultiPenProbe.Run(args.Skip(1).ToArray()),
                 "pipeline-test" => PipelineTestProbe.Run(args.Skip(1).ToArray()),
+                "ptp-caps" => PtpCapsProbe.Run(args.Skip(1).ToArray()),
                 _ => Usage()
             };
         }
