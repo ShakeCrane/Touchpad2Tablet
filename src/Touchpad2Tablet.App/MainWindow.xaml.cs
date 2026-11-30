@@ -8,6 +8,8 @@ using System.Text;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Shapes;
 using Forms = System.Windows.Forms;
 
 namespace Touchpad2Tablet.App;
@@ -23,6 +25,12 @@ public partial class MainWindow : Window
     private bool _allowExit;
     private string? _reportPath;
     private string? _reportJson;
+    private readonly Dictionary<uint, Ellipse> _touchDots = new();
+    private static readonly Brush[] TouchBrushes =
+    {
+        Brushes.DeepSkyBlue, Brushes.MediumSpringGreen, Brushes.Gold,
+        Brushes.Violet, Brushes.Coral, Brushes.Cyan
+    };
 
     private TouchpadDevice? SelectedDevice =>
         DeviceCombo.SelectedIndex >= 0 && DeviceCombo.SelectedIndex < _devices.Count
@@ -304,27 +312,76 @@ public partial class MainWindow : Window
 
         Dispatcher.BeginInvoke(new Action(() =>
         {
-            if (points.Length == 1 && contactCount == 1)
-            {
-                var point = points[0];
-                var mapped = CoordinateMapper.Map(point, _settings);
-                InputPreviewText.Text =
-                    $"原始：{point.X}, {point.Y}    映射：{mapped.X * 100:F1}%, {mapped.Y * 100:F1}%";
+            if (_receiver is null)
+                return;
 
-                TouchDot.Visibility = Visibility.Visible;
-                var maxX = Math.Max(0, TouchCanvas.ActualWidth - TouchDot.Width);
-                var maxY = Math.Max(0, TouchCanvas.ActualHeight - TouchDot.Height);
-                Canvas.SetLeft(TouchDot, Math.Clamp(mapped.X * maxX, 0, maxX));
-                Canvas.SetTop(TouchDot, Math.Clamp(mapped.Y * maxY, 0, maxY));
-            }
-            else
-            {
-                TouchDot.Visibility = Visibility.Collapsed;
-                InputPreviewText.Text = contactCount > 1
-                    ? $"检测到 {contactCount} 个触点；当前预览阶段只映射单指输入。"
-                    : "当前无触点。";
-            }
+            UpdateTouchPreview(points, contactCount);
         }));
+    }
+
+    private void UpdateTouchPreview(IReadOnlyList<TouchPoint> points, uint contactCount)
+    {
+        var activeIds = points.Select(point => point.Id).ToHashSet();
+        foreach (var staleId in _touchDots.Keys.Where(id => !activeIds.Contains(id)).ToArray())
+        {
+            TouchCanvas.Children.Remove(_touchDots[staleId]);
+            _touchDots.Remove(staleId);
+        }
+
+        if (points.Count == 0)
+        {
+            InputPreviewText.Text = contactCount > 0
+                ? $"检测到 {contactCount} 个触点，但当前帧没有活动触点。"
+                : "当前无触点。";
+            return;
+        }
+
+        var details = new List<string>();
+        (TouchPoint Point, double X, double Y)? single = null;
+
+        foreach (var point in points)
+        {
+            if (!_touchDots.TryGetValue(point.Id, out var dot))
+            {
+                dot = new Ellipse
+                {
+                    Width = 18,
+                    Height = 18,
+                    Fill = TouchBrushes[(int)(point.Id % (uint)TouchBrushes.Length)],
+                    IsHitTestVisible = false
+                };
+                _touchDots.Add(point.Id, dot);
+                TouchCanvas.Children.Add(dot);
+            }
+
+            var mapped = CoordinateMapper.Map(point, _settings);
+            var maxX = Math.Max(0, TouchCanvas.ActualWidth - dot.Width);
+            var maxY = Math.Max(0, TouchCanvas.ActualHeight - dot.Height);
+            Canvas.SetLeft(dot, Math.Clamp(mapped.X * maxX, 0, maxX));
+            Canvas.SetTop(dot, Math.Clamp(mapped.Y * maxY, 0, maxY));
+
+            details.Add($"#{point.Id}: {mapped.X * 100:F1}%, {mapped.Y * 100:F1}%");
+            if (points.Count == 1)
+                single = (point, mapped.X, mapped.Y);
+        }
+
+        if (single is { } value && contactCount <= 1)
+        {
+            InputPreviewText.Text =
+                $"原始：{value.Point.X}, {value.Point.Y}    映射：{value.X * 100:F1}%, {value.Y * 100:F1}%";
+        }
+        else
+        {
+            InputPreviewText.Text =
+                $"活动触点：{points.Count} / {contactCount}    " + string.Join("  ·  ", details);
+        }
+    }
+
+    private void ClearTouchDots()
+    {
+        foreach (var dot in _touchDots.Values)
+            TouchCanvas.Children.Remove(dot);
+        _touchDots.Clear();
     }
 
     private void Receiver_Error(Exception exception)
@@ -336,15 +393,16 @@ public partial class MainWindow : Window
     {
         Dispatcher.BeginInvoke(new Action(() =>
         {
+            StopCapture();
             InputPreviewText.Text = "触摸板已断开，请刷新设备列表。";
-            FooterStatus.Text = "输入设备已断开。";
-            TouchDot.Visibility = Visibility.Collapsed;
+            FooterStatus.Text = "输入设备已断开，输入测试已停止。";
         }));
     }
 
     private void StopCapture()
     {
         var receiver = _receiver;
+        var wasCapturing = receiver is not null;
         _receiver = null;
 
         if (receiver is not null)
@@ -353,10 +411,11 @@ public partial class MainWindow : Window
             catch { }
         }
 
+        ClearTouchDots();
         if (CaptureButton is not null)
             CaptureButton.Content = "开始输入测试";
-        if (TouchDot is not null)
-            TouchDot.Visibility = Visibility.Collapsed;
+        if (wasCapturing && InputPreviewText is not null)
+            InputPreviewText.Text = "输入测试已停止。";
     }
 
     private void GenerateReport_Click(object sender, RoutedEventArgs e)
