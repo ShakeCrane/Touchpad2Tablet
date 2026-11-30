@@ -9,7 +9,7 @@ namespace Touchpad2Tablet.App;
 public partial class App : System.Windows.Application
 {
     private const string InstanceMutexName = @"Local\Touchpad2Tablet.Instance";
-    private const string ActivationEventName = @"Local\\Touchpad2Tablet.Activate";
+    private const string ActivationEventName = @"Local\Touchpad2Tablet.Activate";
     private Mutex? _instanceMutex;
     private EventWaitHandle? _activationEvent;
     private Thread? _activationThread;
