@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>Touchpad2Tablet</AssemblyName>
+    <RootNamespace>Touchpad2Tablet.App</RootNamespace>
+    <Version>0.1.0</Version>
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\third_party\OTD-TouchPad-Support\upstream\OpenTabletDriver\Devices\AsusTouchpad\TouchpadNative.cs"
+             Link="ThirdParty\OTD\TouchpadNative.cs" />
+    <Compile Include="..\..\third_party\OTD-TouchPad-Support\upstream\OpenTabletDriver\Devices\AsusTouchpad\GenericTouchpad.cs"
+             Link="ThirdParty\OTD\GenericTouchpad.cs" />
+  </ItemGroup>
+</Project>
