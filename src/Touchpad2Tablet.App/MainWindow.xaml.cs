@@ -26,7 +26,8 @@ public partial class MainWindow : Window
     private bool _vmultiReconnectRequired;
     private Forms.NotifyIcon? _tray;
     private readonly Dictionary<string, Forms.ToolStripMenuItem> _trayModeItems = new(StringComparer.OrdinalIgnoreCase);
-    private readonly DispatcherTimer _activationTimer = new() { Interval = TimeSpan.FromMilliseconds(400) };
+    private readonly DispatcherTimer _activationTimer = new() { Interval = TimeSpan.FromSeconds(1) };
+    private ForegroundApplicationMonitor? _foregroundMonitor;
     private ForegroundApplication? _foregroundApplication;
     private ForegroundApplication? _lastExternalForegroundApplication;
     private bool _foregroundIsSelf;
@@ -138,8 +139,30 @@ public partial class MainWindow : Window
         }
 
         RefreshVMultiStatus();
-        _activationTimer.Start();
-        ActivationTimer_Tick(this, EventArgs.Empty);
+        try
+        {
+            _foregroundMonitor = new ForegroundApplicationMonitor(ForegroundApplicationMonitor_Changed);
+        }
+        catch (Exception ex)
+        {
+            // Event hooks are normally available. Keep a low-frequency fallback on restricted systems.
+            FooterStatus.Text = "Windows 前台事件监听不可用，已启用低频备用检测：" + ex.Message;
+            _activationTimer.Start();
+            ActivationTimer_Tick(this, EventArgs.Empty);
+        }
+    }
+
+    private void ForegroundApplicationMonitor_Changed(ForegroundApplication? foreground, bool isOwnProcess)
+    {
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            _foregroundIsSelf = isOwnProcess;
+            _foregroundApplication = isOwnProcess ? null : foreground;
+            if (foreground is not null)
+                _lastExternalForegroundApplication = foreground;
+
+            EvaluateActivationState();
+        }));
     }
 
     private void ActivationTimer_Tick(object? sender, EventArgs e)
@@ -899,6 +922,8 @@ public partial class MainWindow : Window
         }
 
         _activationTimer.Stop();
+        _foregroundMonitor?.Dispose();
+        _foregroundMonitor = null;
         StopCapture();
         foreach (var device in _devices)
             device.Dispose();
