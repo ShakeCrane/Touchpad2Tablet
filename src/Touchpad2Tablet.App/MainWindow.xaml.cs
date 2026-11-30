@@ -790,7 +790,7 @@ public partial class MainWindow : Window
         finally
         {
             RefreshVMultiStatus();
-            InstallVMultiButton.IsEnabled = !VMultiDriverManager.GetStatus().IsReady;
+            InstallVMultiButton.IsEnabled = !VMultiDriverManager.GetStatus().IsInstalled;
             RefreshVMultiButton.IsEnabled = true;
         }
     }
@@ -817,7 +817,7 @@ public partial class MainWindow : Window
             VMultiDetailText.Text = status.Detail;
         }
 
-        InstallVMultiButton.IsEnabled = !status.IsReady;
+        InstallVMultiButton.IsEnabled = !status.IsInstalled;
     }
 
     private void GenerateReport_Click(object sender, RoutedEventArgs e)
