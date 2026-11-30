@@ -198,6 +198,18 @@
                             <Button x:Name="RefreshVMultiButton" Content="刷新并重连" Click="RefreshVMulti_Click" Margin="0,0,8,8"/>
                             <Button x:Name="InstallVMultiButton" Content="下载并安装 VMulti" Click="InstallVMulti_Click" Margin="0,0,8,8"/>
                         </WrapPanel>
+                        <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1"
+                                CornerRadius="10" Padding="14" Margin="0,4,0,0">
+                            <StackPanel>
+                                <TextBlock Text="笔输出行为" FontWeight="SemiBold" Foreground="#0F172A"/>
+                                <CheckBox x:Name="TipDownCheckBox" Content="单指接触时按下笔尖（取消勾选则只移动、不点击）"
+                                          Margin="0,10,0,0" Click="OutputOption_Changed"/>
+                                <CheckBox x:Name="SuppressNativeCheckBox" Content="过滤触摸板自身的相对鼠标移动（避免双重输入）"
+                                          Margin="0,8,0,0" Click="OutputOption_Changed"/>
+                                <TextBlock TextWrapping="Wrap" Foreground="#64748B" Margin="0,8,0,0"
+                                           Text="取消“按下笔尖”后，触摸板只驱动笔尖移动（悬停），适合用键盘击打、仅需定位的玩法。过滤原生鼠标移动只影响本软件处于工作状态时的单指触点，不会拦截实体鼠标或其他数位板。"/>
+                            </StackPanel>
+                        </Border>
                         <Border Background="#FFF7ED" BorderBrush="#FED7AA" BorderThickness="1"
                                 CornerRadius="10" Padding="14" Margin="0,12,0,0">
                             <StackPanel>

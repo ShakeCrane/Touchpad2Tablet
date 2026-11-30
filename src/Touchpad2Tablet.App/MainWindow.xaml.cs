@@ -9,6 +9,8 @@ using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
+using Touchpad2Tablet.Core.Input;
+using Touchpad2Tablet.Core.Mapping;
 using WpfListBox = System.Windows.Controls.ListBox;
 using MediaBrush = System.Windows.Media.Brush;
 using MediaBrushes = System.Windows.Media.Brushes;
@@ -23,6 +25,7 @@ public partial class MainWindow : Window
     private List<TouchpadDevice> _devices = new();
     private TouchpadReceiver? _receiver;
     private VMultiOutputDevice? _vmultiOutput;
+    private NativeMouseGate? _mouseGate;
     private bool _vmultiReconnectRequired;
     private Forms.NotifyIcon? _tray;
     private readonly Dictionary<string, Forms.ToolStripMenuItem> _trayModeItems = new(StringComparer.OrdinalIgnoreCase);
@@ -116,6 +119,8 @@ public partial class MainWindow : Window
         StartMinimizedCheckBox.IsChecked = _settings.StartMinimized;
         InvertXCheckBox.IsChecked = _settings.InvertX;
         InvertYCheckBox.IsChecked = _settings.InvertY;
+        TipDownCheckBox.IsChecked = _settings.TipDownOnContact;
+        SuppressNativeCheckBox.IsChecked = _settings.SuppressNativeMouseMove;
 
         AreaLeftSlider.Value = Math.Clamp(_settings.AreaLeft, 0, 95);
         AreaTopSlider.Value = Math.Clamp(_settings.AreaTop, 0, 95);
@@ -129,6 +134,8 @@ public partial class MainWindow : Window
 
     private void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
+        AppLog.Write($"started version={Assembly.GetExecutingAssembly().GetName().Version} "
+            + $"pid={Environment.ProcessId} session={Process.GetCurrentProcess().SessionId}");
         var minimized = Environment.GetCommandLineArgs().Any(arg =>
             arg.Equals("--minimized", StringComparison.OrdinalIgnoreCase));
 
@@ -475,8 +482,27 @@ public partial class MainWindow : Window
         AreaHeightValue.Text = $"{AreaHeightSlider.Value:F0}%";
     }
 
-    private void OptionChanged(object sender, RoutedEventArgs e)
+    /// <summary>Pen output options take effect immediately, including while a game is active.</summary>
+    private void OutputOption_Changed(object sender, RoutedEventArgs e)
     {
+        if (_loading)
+            return;
+
+        _settings.TipDownOnContact = TipDownCheckBox.IsChecked == true;
+        _settings.SuppressNativeMouseMove = SuppressNativeCheckBox.IsChecked == true;
+        SaveSettings();
+        AppLog.Write($"output options: tipDown={_settings.TipDownOnContact} "
+            + $"suppressNative={_settings.SuppressNativeMouseMove}");
+
+        if (_serviceActive)
+        {
+            StopCapture();
+            _receiverStartFailed = false;
+            StartBackgroundCapture();
+        }
+    }
+
+    private void OptionChanged(object sender, RoutedEventArgs e)    {
         if (_loading)
             return;
 
@@ -535,9 +561,22 @@ public partial class MainWindow : Window
                 VMultiOutputDevice.TryOpen(out _vmultiOutput, out outputMessage);
 
             var outputEnabled = _vmultiOutput is not null;
-            // Only suppress the native relative mouse movement while a working absolute pen output is connected.
-            // The upstream receiver's Ctrl+Alt+F12 emergency toggle remains available.
-            _receiver = new TouchpadReceiver(device, integration: outputEnabled, suppressRelative: outputEnabled);
+            AppLog.Write($"capture start: device={SelectedDevice?.Name} output={outputEnabled} "
+                + $"detail={outputMessage} mode={_settings.ActivationMode} tipDown={_settings.TipDownOnContact}");
+            if (outputEnabled && _settings.SuppressNativeMouseMove && _mouseGate is null)
+            {
+                _mouseGate = NativeMouseGate.TryInstall(out var gateError);
+                AppLog.Write(_mouseGate is null
+                    ? "mouse gate unavailable: " + gateError
+                    : "mouse gate installed");
+                if (_mouseGate is null)
+                    FooterStatus.Text = "鼠标来源过滤不可用，触摸板原生移动会与笔输入叠加：" + gateError;
+            }
+
+            // The receiver only reads Raw Input and owns the Ctrl+Alt+F12 emergency toggle.
+            // Relative-movement suppression is handled by NativeMouseGate: the upstream low-level
+            // hook cannot tell the virtual pen apart from a real mouse, which froze the cursor.
+            _receiver = new TouchpadReceiver(device, integration: true, suppressRelative: false);
             _receiver.Frame += Receiver_Frame;
             _receiver.Error += Receiver_Error;
             _receiver.Removed += Receiver_Removed;
@@ -585,12 +624,15 @@ public partial class MainWindow : Window
                     var mapped = CoordinateMapper.Map(points[0], _settings);
                     var x = (ushort)Math.Round(Math.Clamp(mapped.X, 0d, 1d) * 32767d);
                     var y = (ushort)Math.Round(Math.Clamp(mapped.Y, 0d, 1d) * 32767d);
-                    output.SendPen(x, y);
+                    var tipDown = _settings.TipDownOnContact;
+                    output.SendPen(x, y, tipDown, tipDown ? (ushort)_settings.PenPressure : (ushort)0);
                     TouchpadControl.NotifyAbsoluteOutput();
+                    UpdateGate(mapped, tipDown);
                 }
                 else
                 {
                     output.Release();
+                    _mouseGate?.UpdatePen(false, 0, 0, false);
                 }
             }
             catch (Exception ex)
@@ -608,14 +650,33 @@ public partial class MainWindow : Window
         }));
     }
 
-    private void HandleVMultiOutputFailure(Exception exception)
+    /// <summary>Keeps the source filter aligned with the exact pixel position the pen was sent to.</summary>
+    private void UpdateGate((double X, double Y) mapped, bool tipDown)
     {
+        var gate = _mouseGate;
+        if (gate is null)
+            return;
+
+        var (originX, originY, width, height) = PointerInterop.VirtualScreen();
+        var screenX = originX + (int)Math.Round(Math.Clamp(mapped.X, 0d, 1d) * Math.Max(1, width - 1));
+        var screenY = originY + (int)Math.Round(Math.Clamp(mapped.Y, 0d, 1d) * Math.Max(1, height - 1));
+        gate.UpdatePen(tipDown, screenX, screenY, wroteReport: true);
+    }
+
+    private void DisposeMouseGate()
+    {
+        try { _mouseGate?.Dispose(); } catch { }
+        _mouseGate = null;
+    }
+
+    private void HandleVMultiOutputFailure(Exception exception)    {
         if (_vmultiReconnectRequired)
             return;
 
         _vmultiReconnectRequired = true;
         _receiverStartFailed = true;
         StopCapture();
+        AppLog.Write("output failure: " + exception);
         VMultiStatusText.Text = "虚拟笔输出发生错误";
         VMultiDetailText.Text = exception.Message + " 已停止输入监听并释放笔状态；请检查驱动后手动刷新。";
         FooterStatus.Text = "虚拟笔输出失败，已停止监听并恢复原生触摸板行为。";
@@ -687,8 +748,7 @@ public partial class MainWindow : Window
         _touchDots.Clear();
     }
 
-    private void Receiver_Error(Exception exception)
-    {
+    private void Receiver_Error(Exception exception)    {
         Dispatcher.BeginInvoke(new Action(() => FooterStatus.Text = "输入读取异常：" + exception.Message));
     }
 
@@ -710,6 +770,8 @@ public partial class MainWindow : Window
         var wasCapturing = receiver is not null;
         _receiver = null;
 
+        // Order matters: stop filtering and release the pen before the raw input window goes away.
+        DisposeMouseGate();
         try { _vmultiOutput?.Release(); } catch { }
         try { _vmultiOutput?.Dispose(); } catch { }
         _vmultiOutput = null;
@@ -722,6 +784,8 @@ public partial class MainWindow : Window
         }
 
         ClearTouchDots();
+        if (wasCapturing)
+            AppLog.Write($"capture stop: suppressed={_mouseGate?.SuppressedCount} gateDisposed=true");
         if (wasCapturing && InputPreviewText is not null)
             InputPreviewText.Text = "后台输入监听已停止。";
         if (ServiceStatusText is not null && !_serviceActive)
@@ -947,6 +1011,14 @@ internal sealed class AppSettings
     public double AreaHeight { get; set; } = 100;
     public bool InvertX { get; set; }
     public bool InvertY { get; set; }
+    /// <summary>True = a single finger presses the pen tip; false = move-only (keyboard-tap play style).</summary>
+    public bool TipDownOnContact { get; set; } = true;
+    /// <summary>Digital pressure sent while the tip is down. The touchpad has no real pressure source.</summary>
+    public int PenPressure { get; set; } = 2048;
+    /// <summary>Filters the touchpad's own relative mouse movement while the virtual pen is active.</summary>
+    public bool SuppressNativeMouseMove { get; set; } = true;
+    /// <summary>Rotates the mapped area about its centre, in degrees.</summary>
+    public double RotationDegrees { get; set; }
 }
 
 internal static class SettingsStore
@@ -1015,19 +1087,15 @@ internal static class StartupManager
 
 internal static class CoordinateMapper
 {
-    public static (double X, double Y) Map(TouchPoint point, AppSettings settings)
-    {
-        var left = Math.Clamp(settings.AreaLeft, 0, 95) / 100d;
-        var top = Math.Clamp(settings.AreaTop, 0, 95) / 100d;
-        var width = Math.Clamp(settings.AreaWidth, 5, 100 - left * 100) / 100d;
-        var height = Math.Clamp(settings.AreaHeight, 5, 100 - top * 100) / 100d;
-
-        var x = Math.Clamp((point.X / 65535d - left) / width, 0, 1);
-        var y = Math.Clamp((point.Y / 65535d - top) / height, 0, 1);
-        if (settings.InvertX) x = 1 - x;
-        if (settings.InvertY) y = 1 - y;
-        return (x, y);
-    }
+    public static (double X, double Y) Map(TouchPoint point, AppSettings settings) =>
+        AreaMapper.Map(point.X / 65535d, point.Y / 65535d, new AreaMapping(
+            settings.AreaLeft / 100d,
+            settings.AreaTop / 100d,
+            settings.AreaWidth / 100d,
+            settings.AreaHeight / 100d,
+            settings.InvertX,
+            settings.InvertY,
+            settings.RotationDegrees));
 }
 
 internal static class DiagnosticReportService

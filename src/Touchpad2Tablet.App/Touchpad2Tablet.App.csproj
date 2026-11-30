@@ -9,11 +9,14 @@
     <Nullable>enable</Nullable>
     <AssemblyName>Touchpad2Tablet</AssemblyName>
     <RootNamespace>Touchpad2Tablet.App</RootNamespace>
-    <Version>0.2.1</Version>
+    <Version>0.3.0</Version>
     <NoWarn>$(NoWarn);CA1416</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="HidSharp" Version="2.6.4" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Touchpad2Tablet.Core\Touchpad2Tablet.Core.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Compile Include="..\..\third_party\OTD-TouchPad-Support\upstream\OpenTabletDriver\Devices\AsusTouchpad\TouchpadNative.cs"
