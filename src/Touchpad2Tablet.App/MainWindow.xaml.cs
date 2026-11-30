@@ -945,8 +945,8 @@ internal sealed class AppSettings
     public bool StartWithWindows { get; set; }
     public bool StartMinimized { get; set; } = true;
     public bool CloseToTray { get; set; } = true;
-    public string ActivationMode { get; set; } = ActivationPolicy.AlwaysOn;
-    public List<string> WhitelistApplications { get; set; } = new();
+    public string ActivationMode { get; set; } = ActivationPolicy.Whitelist;
+    public List<string> WhitelistApplications { get; set; } = new() { "osu!.exe", "osu!lazer.exe", "osu-lazer.exe" };
     public List<string> BlacklistApplications { get; set; } = new();
     public double AreaLeft { get; set; }
     public double AreaTop { get; set; }

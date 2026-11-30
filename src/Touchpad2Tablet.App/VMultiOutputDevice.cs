@@ -1,4 +1,7 @@
 using HidSharp;
+using Microsoft.Win32;
+using System.Runtime.InteropServices;
+using System.Text;
 
 namespace Touchpad2Tablet.App;
 
@@ -11,10 +14,8 @@ internal sealed class VMultiOutputDevice : IDisposable
     private const int VendorId = 0x00FF;
     private const int ProductId = 0xBACC;
     private const int ControlReportLength = 65;
-    // The driver package managed by this app installs the "pentablet\hid" root device.
-    // Do not mistake older vendor forks (for example HUION's "huion\tablethid")
-    // for the official VMulti control channel just because they reuse VID/PID/report sizes.
-    private const string ExpectedDevicePathToken = "PENTABLET";
+    // Match the control HID collection by its PnP parent, not generic VID/PID.
+    private const string ExpectedRootHardwareId = @"pentablet\hid";
     private const byte ControlReportId = 0x40;
     private const byte DigitizerReportId = 0x05;
     private const byte TipSwitch = 0x01;
@@ -91,13 +92,138 @@ internal sealed class VMultiOutputDevice : IDisposable
         }
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct SpDeviceInterfaceData
+    {
+        public int Size;
+        public Guid InterfaceClassGuid;
+        public int Flags;
+        public IntPtr Reserved;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct SpDevinfoData
+    {
+        public int Size;
+        public Guid ClassGuid;
+        public uint DevInst;
+        public IntPtr Reserved;
+    }
+
+    private static readonly Guid HidInterfaceClassGuid =
+        new("4d1e55b2-f16f-11cf-88cb-001111000030");
+
+    [DllImport("setupapi.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern IntPtr SetupDiGetClassDevs(
+        ref Guid classGuid, string? enumerator, IntPtr hwndParent, uint flags);
+
+    [DllImport("setupapi.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetupDiOpenDeviceInterface(
+        IntPtr deviceInfoSet, string devicePath, uint flags,
+        ref SpDeviceInterfaceData interfaceData);
+
+    [DllImport("setupapi.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetupDiGetDeviceInterfaceDetail(
+        IntPtr deviceInfoSet, ref SpDeviceInterfaceData interfaceData,
+        IntPtr detailData, uint detailDataSize, out uint requiredSize,
+        ref SpDevinfoData deviceInfoData);
+
+    [DllImport("setupapi.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetupDiDestroyDeviceInfoList(IntPtr deviceInfoSet);
+
+    [DllImport("cfgmgr32.dll")]
+    private static extern int CM_Get_Parent(
+        out uint parentDevInst, uint devInst, uint flags);
+
+    [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)]
+    private static extern int CM_Get_Device_ID(
+        uint devInst, StringBuilder buffer, int bufferLength, uint flags);
+
+    private static bool IsExpectedRootDevice(HidDevice device)
+    {
+        var classGuid = HidInterfaceClassGuid;
+        var deviceInfoSet = SetupDiGetClassDevs(
+            ref classGuid, null, IntPtr.Zero, 0x12); // PRESENT | DEVICEINTERFACE
+
+        if (deviceInfoSet == new IntPtr(-1))
+            return false;
+
+        try
+        {
+            var interfaceData = new SpDeviceInterfaceData
+            {
+                Size = Marshal.SizeOf<SpDeviceInterfaceData>()
+            };
+
+            if (!SetupDiOpenDeviceInterface(
+                    deviceInfoSet, device.DevicePath, 0, ref interfaceData))
+                return false;
+
+            var deviceInfoData = new SpDevinfoData
+            {
+                Size = Marshal.SizeOf<SpDevinfoData>()
+            };
+
+            _ = SetupDiGetDeviceInterfaceDetail(
+                deviceInfoSet, ref interfaceData, IntPtr.Zero, 0,
+                out var requiredSize, ref deviceInfoData);
+
+            if (requiredSize == 0)
+                return false;
+
+            var detailBuffer = Marshal.AllocHGlobal((int)requiredSize);
+            try
+            {
+                // SP_DEVICE_INTERFACE_DETAIL_DATA_W has a 6-byte x86 or
+                // 8-byte x64 cbSize, while DevicePath begins at byte offset 4.
+                Marshal.WriteInt32(detailBuffer, IntPtr.Size == 8 ? 8 : 6);
+                deviceInfoData = new SpDevinfoData
+                {
+                    Size = Marshal.SizeOf<SpDevinfoData>()
+                };
+
+                if (!SetupDiGetDeviceInterfaceDetail(
+                        deviceInfoSet, ref interfaceData, detailBuffer,
+                        requiredSize, out _, ref deviceInfoData))
+                    return false;
+
+                if (CM_Get_Parent(
+                        out var parentDevInst, deviceInfoData.DevInst, 0) != 0)
+                    return false;
+
+                var parentId = new StringBuilder(512);
+                if (CM_Get_Device_ID(
+                        parentDevInst, parentId, parentId.Capacity, 0) != 0)
+                    return false;
+
+                using var parentKey = Registry.LocalMachine.OpenSubKey(
+                    @"SYSTEM\CurrentControlSet\Enum\" + parentId);
+
+                var hardwareIds = parentKey?.GetValue("HardwareID") as string[];
+                return hardwareIds?.Any(id => string.Equals(
+                    id, ExpectedRootHardwareId,
+                    StringComparison.OrdinalIgnoreCase)) == true;
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(detailBuffer);
+            }
+        }
+        finally
+        {
+            SetupDiDestroyDeviceInfoList(deviceInfoSet);
+        }
+    }
     private static bool IsControlChannel(HidDevice device)
     {
         try
         {
             return device.VendorID == VendorId
                 && device.ProductID == ProductId
-                && device.DevicePath.Contains(ExpectedDevicePathToken, StringComparison.OrdinalIgnoreCase)
+                && IsExpectedRootDevice(device)
                 && device.GetMaxInputReportLength() == ControlReportLength
                 && device.GetMaxOutputReportLength() == ControlReportLength;
         }

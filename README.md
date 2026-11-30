@@ -4,22 +4,22 @@
 
 Touchpad2Tablet 是一个面向 Windows 的小工具：读取 Precision Touchpad 触点，将其映射为 Windows 虚拟数位板的绝对坐标笔输入，并按前台程序自动启停。
 
-> **最新正式版本：v0.1.0**
+> **当前开发版本：v0.2.0（候选版）**
 >
-> `v0.1.0` 是最后一个正式发布版本。`main` 开发版已加入 VMulti 绝对坐标笔输出和驱动管理代码，但仍在进行真实驱动/Windows Ink 硬件验证，尚未作为正式版发布。
+> v0.2.0 已在 HONOR MagicBook Pro 16 / Windows 11 x64 完成标准 VMulti 驱动安装与 Windows Pen 输入链路验证：Windows 枚举到 VIRTUAL_DIGITIZER（PT_PEN），绝对坐标报告能够移动系统光标；osu! stable 前台白名单切换已验证。不同厂商机型覆盖，以及真实触摸板在游戏中的完整手感测试仍需继续验证。正式下载仍以 v0.1.0 Release 为准。
 
-[下载 v0.1.0（Windows x64）](https://github.com/ShakeCrane/Touchpad2Tablet/releases/latest)
+[下载当前正式版 v0.1.0（Windows x64）](https://github.com/ShakeCrane/Touchpad2Tablet/releases/latest)
 
 ## 功能
 
 - **设备识别**：通过 Windows Raw Input 枚举 Precision Touchpad，读取 VID/PID、HID 坐标轴范围、报告长度和物理尺寸。
-- **绝对笔输出**：连接标准 VMulti 后，将单指触点映射为 Windows HID 绝对坐标笔输入；抬手或多指时释放笔尖（main 开发版，硬件验证中）。
+- **绝对笔输出**：连接标准 VMulti 后，将单指触点映射为 Windows HID 绝对坐标笔输入；抬手或多指时释放笔尖。已在开发机验证 Windows 将其识别为 Pen，并确认绝对坐标报告可驱动系统光标。
 - **输入预览**：显示单指或多指触点的映射位置。
 - **坐标映射**：调整映射区域的左边界、上边界、宽度和高度，并分别反转 X/Y 轴。
 - **设置持久化**：保存设备选择和映射参数。
 - **后台常驻**：关闭窗口时隐藏到系统托盘；可选择登录 Windows 后自动启动。
 - **按程序启停**：支持总是开启、程序白名单、程序黑名单、总是关闭四种模式；使用 Windows 前台窗口事件通知识别当前程序，空闲时不做高频轮询；事件钩子不可用时才启用 1 秒低频备用检测。
-- **驱动管理**：在软件内检测、下载、校验并安装 VMulti；需要用户主动点击和 Windows 管理员授权。
+- **驱动管理**：在软件内检测、下载、校验并安装 VMulti；需要用户主动点击和 Windows 管理员授权。已验证与旧 HUION vmulti 服务冲突时的识别、确认和新驱动安装。
 - **兼容性反馈**：主动生成本地 JSON 诊断报告，并打开预填的 GitHub Issue 页面供用户检查和提交。
 
 ## v0.1.0 的范围
@@ -37,9 +37,9 @@ Touchpad2Tablet 是一个面向 Windows 的小工具：读取 Precision Touchpad
 | 托盘菜单快速切换运行模式 | main 开发版已实现；尚未包含在 v0.1.0 |
 | 本地诊断报告 | 已实现 |
 | 多指手势识别与手势映射 | 尚未实现 |
-| VMulti 设备检测与驱动安装管理 | main 开发版已实现；需在无冲突设备上验证安装 |
-| VMulti 绝对坐标笔输出 | main 开发版已实现；真实 Windows 输入链路仍待硬件验证 |
-| 绘图软件、osu!、OpenTabletDriver 的实际兼容性 | 待真实设备验证 |
+| VMulti 设备检测与驱动安装管理 | 已在存在旧 HUION vmulti 服务的开发机上完成冲突检测与新驱动安装；更多机型待验证 |
+| VMulti 绝对坐标笔输出 | 已验证 Windows PT_PEN 枚举和绝对坐标报告驱动光标；完整游戏内触摸板体验仍待手动验证 |
+| osu! stable 前台白名单激活 | 已在开发机验证；实际谱面游玩与 osu! lazer 完整测试仍待补齐 |
 | 真实压力曲线 | Precision Touchpad 不提供笔压，当前以接触/离开模拟笔尖状态 |
 
 程序不会替换笔记本的物理触摸板驱动。VMulti 是独立的虚拟 HID 设备驱动；只有用户在“虚拟笔输出”页主动安装并通过 UAC 后才会安装。启用绝对笔输出时，软件只在单指接触期间抑制对应的原生相对鼠标移动。
@@ -73,7 +73,7 @@ Touchpad2Tablet 是一个面向 Windows 的小工具：读取 Precision Touchpad
 
 软件启动后会常驻系统托盘；重复启动程序会唤醒现有实例，不会再创建第二个后台服务。点击窗口关闭按钮只会隐藏窗口；需要完全退出时，使用托盘菜单中的“退出”。在“常规设置”中可选择登录当前 Windows 用户时自动启动，以及开机启动时最小化到托盘。
 
-在“运行模式”中可选择：
+首次运行默认使用**程序白名单**，并预置 osu!.exe、osu!lazer.exe、osu-lazer.exe；因此在 osu! 之外保持原生触摸板行为，进入 osu! 后才启动绝对坐标笔输出。你也可以在“运行模式”中自行选择：
 - **总是开启**：任何可识别的前台程序下都允许输入服务工作。
 - **程序白名单**：只有白名单中的前台程序允许工作；白名单为空时保持暂停。
 - **程序黑名单**：黑名单中的前台程序暂停，其他可识别程序允许工作；黑名单为空时对所有可识别的外部前台程序生效。
@@ -97,7 +97,7 @@ Touchpad2Tablet 是一个面向 Windows 的小工具：读取 Precision Touchpad
 
 ## 兼容性与问题反馈
 
-本项目目前针对 Windows Precision Touchpad 的 HID/Raw Input 路径开发。不同厂商、固件、驱动版本和设备报告格式可能存在差异；目前已在开发设备上验证了设备枚举和 HID 描述符解析，但尚未覆盖广泛的机型。
+本项目面向 Windows 10/11 x64 Precision Touchpad 的 HID/Raw Input 路径，不绑定 HONOR 或某一台设备的 VID/PID、序列号或本机路径。VMulti 控制通道通过 SetupAPI 追溯 HID 集合的 PnP 父设备，并核对驱动硬件 ID，避免把复用相同 VID/PID 的 HUION 等厂商分支误认为标准 VMulti。已在 HONOR MagicBook Pro 16 / Windows 11 x64 完成虚拟笔输出链路验证；不同厂商机型仍需逐步扩大测试矩阵。
 
 遇到设备无法识别、输入预览异常或坐标不正确时，请提交 [Device compatibility issue](https://github.com/ShakeCrane/Touchpad2Tablet/issues/new?template=device-compatibility.md)，并在确认内容后附上应用生成的诊断 JSON。
 
