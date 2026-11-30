@@ -4,7 +4,7 @@ Touchpad2Tablet does not run background telemetry and does not send diagnostic i
 
 ## When a report is created
 
-A report is created only after the user clicks “Generate diagnostic report”. The JSON file is saved locally under the current Windows user's LocalAppData directory.
+A report is created only after the user clicks “Generate diagnostic report”. The JSON file is saved locally under the current Windows user's LocalAppData directory. Foreground process detection is performed locally; application paths and whitelist/blacklist entries are stored in the local settings file and are never included in the diagnostic report.
 
 ## Included
 
@@ -14,7 +14,7 @@ A report is created only after the user clicks “Generate diagnostic report”.
 - HID vendor ID and product ID.
 - HID usage page and usage.
 - Input report length, coordinate-axis logical/physical ranges and reported physical dimensions.
-- The application's conversion-area and startup/tray settings.
+- The application's conversion-area, startup/tray settings and selected activation mode.
 
 ## Excluded
 
@@ -22,6 +22,7 @@ A report is created only after the user clicks “Generate diagnostic report”.
 - Device serial number.
 - Windows user name and computer name.
 - Raw HID input reports or touch-coordinate history.
+- Foreground application executable paths or the whitelist/blacklist contents.
 - IP address, network identifiers, browser data or files from the user's computer.
 
 ## Submission
