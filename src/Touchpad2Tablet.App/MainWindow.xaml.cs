@@ -1,6 +1,7 @@
 using AsusTouchpad;
 using Microsoft.Win32;
 using System.Diagnostics;
+using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -381,7 +382,7 @@ public partial class MainWindow : Window
 
         if (!string.IsNullOrWhiteSpace(_reportJson))
         {
-            Clipboard.SetText(_reportJson);
+            System.Windows.Clipboard.SetText(_reportJson);
             FooterStatus.Text = "诊断报告已复制到剪贴板。";
         }
     }
