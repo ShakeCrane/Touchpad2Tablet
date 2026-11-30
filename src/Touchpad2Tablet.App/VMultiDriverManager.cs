@@ -36,8 +36,11 @@ internal static class VMultiDriverManager
 
     public static VMultiDriverStatus GetStatus()
     {
-        if (VMultiOutputDevice.IsPresent(out var deviceDetail))
+        if (VMultiOutputDevice.TryOpen(out var output, out var deviceDetail))
+        {
+            output?.Dispose();
             return new VMultiDriverStatus(true, false, null, "标准 VMulti 已就绪", deviceDetail);
+        }
 
         using var service = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\vmulti");
         var rawDisplayName = service?.GetValue("DisplayName") as string;
