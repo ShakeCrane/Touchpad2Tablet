@@ -109,7 +109,20 @@ pointer 事件、也不移动光标（同一进程内 `SendInput` 绝对鼠标�
 游戏与依赖 HID 的路径都无法可靠覆盖。VMulti 是被 Microsoft WHCP 签名的真实虚拟 HID 设备，
 系统把它当作外接笔，路径更接近物理数位板，因此作为唯一输出后端。
 
-## 7. 仍未验证 / 已知边界
+## 7. 输入侧（触摸板）当前证据
+
+接收端使用 OTD 的 PTP 解析：每帧调用 `HidP_GetUsages(page 0x0D)` 要求包含 **Tip Switch 0x42** 与
+**Confidence 0x47**，再用 `HidP_GetUsageValue(page 0x01, 0x30/0x31)` 取 XY、`page 0x0D 0x51` 取 Contact ID。
+因此只要这三类 usage 在设备描述符里缺失，就会"有帧但没有触点"，与旧版的静默失败表现一致。
+
+本机 Goodix 触摸板（`27C6:0F9A`，PTP 集合 `0D/05`，输入报告 40 字节，6 个链接集合，16 个输入 Button Caps）的
+`ptp-caps` 原始 dump 中可见 `42 00 42 00`、`47 00 47 00` 这类 usage 记录，且既有诊断报告记录了 5 组触点
+的 X/Y（页 0x01，usage 0x30/0x31，报告 ID 4，逻辑范围 X 0..4680 / Y 0..3120）。据此判断解析所需字段齐备。
+
+`ptp-caps` 的 `HIDP_BUTTON_CAPS` 字段偏移仍在校准（本机步长 64 字节、usage 联合体在 +56），
+汇总行的 yes/no 暂不可信，以原始十六进制 dump 为准。**真实触点仍需真人验证**——这是本阶段唯一的剩余输入侧未知。
+
+## 8. 仍未验证 / 已知边界
 
 - **osu!lazer 内置 Tablet 设置**：lazer 把 OpenTabletDriver 作为库内嵌，设备配置表编译在内嵌资源里
   （363 条，按 VID/PID 精确匹配）。自有虚拟 HID 设备不会被 stock lazer 的 Tablet 小节识别，
