@@ -5,3 +5,6 @@
 *.user
 *.suo
 *.tmp
+/publish/
+/release-staging/
+*.zip
