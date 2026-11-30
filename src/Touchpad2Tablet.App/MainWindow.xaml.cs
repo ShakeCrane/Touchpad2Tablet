@@ -18,7 +18,7 @@ public partial class MainWindow : Window
     private List<TouchpadDevice> _devices = new();
     private TouchpadReceiver? _receiver;
     private Forms.NotifyIcon? _tray;
-    private bool _loading;
+    private bool _loading = true;
     private bool _updatingRange;
     private bool _allowExit;
     private string? _reportPath;
