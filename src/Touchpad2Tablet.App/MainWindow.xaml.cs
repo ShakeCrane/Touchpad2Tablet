@@ -1,0 +1,645 @@
+using AsusTouchpad;
+using Microsoft.Win32;
+using System.Diagnostics;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Controls;
+using Forms = System.Windows.Forms;
+
+namespace Touchpad2Tablet.App;
+
+public partial class MainWindow : Window
+{
+    private readonly AppSettings _settings = SettingsStore.Load();
+    private List<TouchpadDevice> _devices = new();
+    private TouchpadReceiver? _receiver;
+    private Forms.NotifyIcon? _tray;
+    private bool _loading;
+    private bool _updatingRange;
+    private bool _allowExit;
+    private string? _reportPath;
+    private string? _reportJson;
+
+    private TouchpadDevice? SelectedDevice =>
+        DeviceCombo.SelectedIndex >= 0 && DeviceCombo.SelectedIndex < _devices.Count
+            ? _devices[DeviceCombo.SelectedIndex]
+            : null;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        InitializeTray();
+        LoadSettings();
+        RefreshDevices();
+        Loaded += MainWindow_Loaded;
+        Closing += MainWindow_Closing;
+    }
+
+    private void InitializeTray()
+    {
+        var menu = new Forms.ContextMenuStrip();
+        menu.Items.Add("打开 Touchpad2Tablet", null, (_, _) => Dispatcher.BeginInvoke(new Action(ShowFromTray)));
+        menu.Items.Add("退出", null, (_, _) => Dispatcher.BeginInvoke(new Action(ExitApplication)));
+
+        _tray = new Forms.NotifyIcon
+        {
+            Text = "Touchpad2Tablet",
+            Icon = System.Drawing.SystemIcons.Application,
+            Visible = true,
+            ContextMenuStrip = menu
+        };
+        _tray.DoubleClick += (_, _) => Dispatcher.BeginInvoke(new Action(ShowFromTray));
+    }
+
+    private void LoadSettings()
+    {
+        _loading = true;
+        StartupCheckBox.IsChecked = StartupManager.IsEnabled();
+        _settings.StartWithWindows = StartupCheckBox.IsChecked == true;
+        StartMinimizedCheckBox.IsChecked = _settings.StartMinimized;
+        CloseToTrayCheckBox.IsChecked = _settings.CloseToTray;
+        InvertXCheckBox.IsChecked = _settings.InvertX;
+        InvertYCheckBox.IsChecked = _settings.InvertY;
+
+        AreaLeftSlider.Value = Math.Clamp(_settings.AreaLeft, 0, 95);
+        AreaTopSlider.Value = Math.Clamp(_settings.AreaTop, 0, 95);
+        AreaWidthSlider.Maximum = Math.Max(5, 100 - AreaLeftSlider.Value);
+        AreaHeightSlider.Maximum = Math.Max(5, 100 - AreaTopSlider.Value);
+        AreaWidthSlider.Value = Math.Clamp(_settings.AreaWidth, 5, AreaWidthSlider.Maximum);
+        AreaHeightSlider.Value = Math.Clamp(_settings.AreaHeight, 5, AreaHeightSlider.Maximum);
+        UpdateRangeLabels();
+        _loading = false;
+    }
+
+    private void MainWindow_Loaded(object sender, RoutedEventArgs e)
+    {
+        var minimized = Environment.GetCommandLineArgs().Any(arg =>
+            arg.Equals("--minimized", StringComparison.OrdinalIgnoreCase));
+
+        if (minimized && _settings.StartMinimized)
+        {
+            Hide();
+            FooterStatus.Text = "Touchpad2Tablet 已在系统托盘运行。";
+        }
+    }
+
+    private void RefreshDevices_Click(object sender, RoutedEventArgs e) => RefreshDevices();
+
+    private void RefreshDevices()
+    {
+        StopCapture();
+        var oldPath = _settings.SelectedDevicePath;
+        var oldSignature = _settings.SelectedDeviceSignature;
+
+        foreach (var device in _devices)
+            device.Dispose();
+        _devices.Clear();
+
+        try
+        {
+            _devices = TouchpadNative.Enumerate();
+        }
+        catch (Exception ex)
+        {
+            FooterStatus.Text = "设备枚举失败：" + ex.Message;
+        }
+
+        _loading = true;
+        DeviceCombo.ItemsSource = _devices.Select(device =>
+        {
+            var size = device.Width.HasValue && device.Height.HasValue
+                ? $"{device.Width.Value:F0} × {device.Height.Value:F0} mm"
+                : "尺寸未知";
+            return $"{device.Name} [{device.Vendor:X4}:{device.Product:X4}] · {size}";
+        }).ToArray();
+
+        var selectedIndex = _devices.FindIndex(device =>
+            string.Equals(device.Path, oldPath, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(device.Signature, oldSignature, StringComparison.OrdinalIgnoreCase));
+
+        if (selectedIndex < 0 && _devices.Count == 1)
+            selectedIndex = 0;
+
+        DeviceCombo.SelectedIndex = selectedIndex;
+        _loading = false;
+
+        if (SelectedDevice is { } selected)
+        {
+            _settings.SelectedDevicePath = selected.Path;
+            _settings.SelectedDeviceSignature = selected.Signature;
+            FooterStatus.Text = $"已识别触摸板：{selected.Name}。";
+        }
+        else if (_devices.Count == 0)
+        {
+            FooterStatus.Text = "未发现可读取的 Windows Precision Touchpad。可以生成诊断报告帮助定位问题。";
+        }
+        else
+        {
+            FooterStatus.Text = $"发现 {_devices.Count} 个触摸板，请选择要使用的设备。";
+        }
+
+        UpdateDeviceSummary();
+        UpdateStatusBadge();
+        SaveSettings();
+    }
+
+    private void DeviceCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading)
+            return;
+
+        if (SelectedDevice is { } selected)
+        {
+            _settings.SelectedDevicePath = selected.Path;
+            _settings.SelectedDeviceSignature = selected.Signature;
+        }
+
+        SaveSettings();
+        UpdateDeviceSummary();
+        UpdateStatusBadge();
+    }
+
+    private void UpdateDeviceSummary()
+    {
+        if (SelectedDevice is not { } device)
+        {
+            DeviceSummary.Text = _devices.Count == 0
+                ? "未发现兼容的 Precision Touchpad。设备可能使用了非标准 HID 描述符，或 Windows 未将其暴露为 Raw Input 触摸板。"
+                : $"发现 {_devices.Count} 个设备，但尚未选择。";
+            CaptureButton.IsEnabled = false;
+            return;
+        }
+
+        var width = device.Width.HasValue ? $"{device.Width.Value:F1} mm" : "未知";
+        var height = device.Height.HasValue ? $"{device.Height.Value:F1} mm" : "未知";
+        DeviceSummary.Text =
+            $"{device.Name}\nVID/PID：{device.Vendor:X4}:{device.Product:X4}\n"
+            + $"物理尺寸：{width} × {height}\n"
+            + $"输入报告长度：{device.InputLength} bytes · 坐标轴：{device.Axes.Count}";
+        CaptureButton.IsEnabled = true;
+    }
+
+    private void UpdateStatusBadge()
+    {
+        StatusBadge.Text = SelectedDevice is null ? "未检测到设备" : "设备已连接";
+    }
+
+    private void Range_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_loading || _updatingRange)
+            return;
+
+        _updatingRange = true;
+        AreaWidthSlider.Maximum = Math.Max(5, 100 - AreaLeftSlider.Value);
+        AreaHeightSlider.Maximum = Math.Max(5, 100 - AreaTopSlider.Value);
+        if (AreaWidthSlider.Value > AreaWidthSlider.Maximum)
+            AreaWidthSlider.Value = AreaWidthSlider.Maximum;
+        if (AreaHeightSlider.Value > AreaHeightSlider.Maximum)
+            AreaHeightSlider.Value = AreaHeightSlider.Maximum;
+        _updatingRange = false;
+
+        _settings.AreaLeft = AreaLeftSlider.Value;
+        _settings.AreaTop = AreaTopSlider.Value;
+        _settings.AreaWidth = AreaWidthSlider.Value;
+        _settings.AreaHeight = AreaHeightSlider.Value;
+        UpdateRangeLabels();
+        SaveSettings();
+    }
+
+    private void UpdateRangeLabels()
+    {
+        AreaLeftValue.Text = $"{AreaLeftSlider.Value:F0}%";
+        AreaTopValue.Text = $"{AreaTopSlider.Value:F0}%";
+        AreaWidthValue.Text = $"{AreaWidthSlider.Value:F0}%";
+        AreaHeightValue.Text = $"{AreaHeightSlider.Value:F0}%";
+    }
+
+    private void OptionChanged(object sender, RoutedEventArgs e)
+    {
+        if (_loading)
+            return;
+
+        _settings.StartMinimized = StartMinimizedCheckBox.IsChecked == true;
+        _settings.CloseToTray = CloseToTrayCheckBox.IsChecked == true;
+        _settings.InvertX = InvertXCheckBox.IsChecked == true;
+        _settings.InvertY = InvertYCheckBox.IsChecked == true;
+        SaveSettings();
+    }
+
+    private void StartupCheckBox_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading)
+            return;
+
+        var enabled = StartupCheckBox.IsChecked == true;
+        try
+        {
+            StartupManager.SetEnabled(enabled);
+            _settings.StartWithWindows = enabled;
+            SaveSettings();
+            FooterStatus.Text = enabled ? "已启用 Windows 开机自启动。" : "已关闭 Windows 开机自启动。";
+        }
+        catch (Exception ex)
+        {
+            _loading = true;
+            StartupCheckBox.IsChecked = !enabled;
+            _loading = false;
+            FooterStatus.Text = "修改开机自启动失败：" + ex.Message;
+        }
+    }
+
+    private void SaveSettings()
+    {
+        try
+        {
+            SettingsStore.Save(_settings);
+        }
+        catch (Exception ex)
+        {
+            FooterStatus.Text = "保存设置失败：" + ex.Message;
+        }
+    }
+
+    private void Capture_Click(object sender, RoutedEventArgs e)
+    {
+        if (_receiver is not null)
+        {
+            StopCapture();
+            return;
+        }
+
+        if (SelectedDevice is not { } device)
+        {
+            FooterStatus.Text = "请先选择一个触摸板设备。";
+            return;
+        }
+
+        try
+        {
+            // Read-only capture: no mouse hook, pointer suppression, or OTD hotkey.
+            _receiver = new TouchpadReceiver(device, integration: false, suppressRelative: false);
+            _receiver.Frame += Receiver_Frame;
+            _receiver.Error += Receiver_Error;
+            _receiver.Removed += Receiver_Removed;
+            CaptureButton.Content = "停止输入测试";
+            InputPreviewText.Text = "正在监听。请单指触摸并移动触摸板。";
+            FooterStatus.Text = "只读输入测试已启动，不会拦截系统鼠标。";
+        }
+        catch (Exception ex)
+        {
+            _receiver = null;
+            CaptureButton.Content = "开始输入测试";
+            FooterStatus.Text = "无法启动输入测试：" + ex.Message;
+        }
+    }
+
+    private void Receiver_Frame(TouchFrame frame)
+    {
+        var points = frame.Points.ToArray();
+        var contactCount = frame.ContactCount;
+
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            if (points.Length == 1 && contactCount == 1)
+            {
+                var point = points[0];
+                var mapped = CoordinateMapper.Map(point, _settings);
+                InputPreviewText.Text =
+                    $"原始：{point.X}, {point.Y}    映射：{mapped.X * 100:F1}%, {mapped.Y * 100:F1}%";
+
+                TouchDot.Visibility = Visibility.Visible;
+                var maxX = Math.Max(0, TouchCanvas.ActualWidth - TouchDot.Width);
+                var maxY = Math.Max(0, TouchCanvas.ActualHeight - TouchDot.Height);
+                Canvas.SetLeft(TouchDot, Math.Clamp(mapped.X * maxX, 0, maxX));
+                Canvas.SetTop(TouchDot, Math.Clamp(mapped.Y * maxY, 0, maxY));
+            }
+            else
+            {
+                TouchDot.Visibility = Visibility.Collapsed;
+                InputPreviewText.Text = contactCount > 1
+                    ? $"检测到 {contactCount} 个触点；当前预览阶段只映射单指输入。"
+                    : "当前无触点。";
+            }
+        }));
+    }
+
+    private void Receiver_Error(Exception exception)
+    {
+        Dispatcher.BeginInvoke(new Action(() => FooterStatus.Text = "输入读取异常：" + exception.Message));
+    }
+
+    private void Receiver_Removed()
+    {
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            InputPreviewText.Text = "触摸板已断开，请刷新设备列表。";
+            FooterStatus.Text = "输入设备已断开。";
+            TouchDot.Visibility = Visibility.Collapsed;
+        }));
+    }
+
+    private void StopCapture()
+    {
+        var receiver = _receiver;
+        _receiver = null;
+
+        if (receiver is not null)
+        {
+            try { receiver.Dispose(); }
+            catch { }
+        }
+
+        if (CaptureButton is not null)
+            CaptureButton.Content = "开始输入测试";
+        if (TouchDot is not null)
+            TouchDot.Visibility = Visibility.Collapsed;
+    }
+
+    private void GenerateReport_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var generated = DiagnosticReportService.Generate(_settings, _devices);
+            _reportJson = generated.Json;
+            _reportPath = generated.FilePath;
+            ReportPreview.Text = _reportJson;
+            FooterStatus.Text = "诊断报告已生成并保存在本地：" + _reportPath;
+        }
+        catch (Exception ex)
+        {
+            FooterStatus.Text = "生成诊断报告失败：" + ex.Message;
+        }
+    }
+
+    private void CopyReport_Click(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(_reportJson))
+            GenerateReport_Click(sender, e);
+
+        if (!string.IsNullOrWhiteSpace(_reportJson))
+        {
+            Clipboard.SetText(_reportJson);
+            FooterStatus.Text = "诊断报告已复制到剪贴板。";
+        }
+    }
+
+    private void SubmitReport_Click(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(_reportJson))
+            GenerateReport_Click(sender, e);
+
+        try
+        {
+            var url = ReportSubmissionService.BuildIssueUrl(_devices);
+            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+            FooterStatus.Text = "已打开 GitHub 报告页面。请检查内容，并手动附加本地 JSON 报告后提交。";
+        }
+        catch (Exception ex)
+        {
+            FooterStatus.Text = "无法打开 GitHub 报告页面：" + ex.Message;
+        }
+    }
+
+    private void OpenReportFolder_Click(object sender, RoutedEventArgs e)
+    {
+        var folder = _reportPath is not null
+            ? Path.GetDirectoryName(_reportPath)
+            : Path.Combine(SettingsStore.DirectoryPath, "Reports");
+
+        Directory.CreateDirectory(folder!);
+        Process.Start(new ProcessStartInfo(folder!) { UseShellExecute = true });
+    }
+
+    private void ShowFromTray()
+    {
+        Show();
+        WindowState = WindowState.Normal;
+        Activate();
+    }
+
+    private void ExitApplication()
+    {
+        _allowExit = true;
+        Close();
+    }
+
+    private void MainWindow_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
+    {
+        if (!_allowExit && _settings.CloseToTray)
+        {
+            e.Cancel = true;
+            Hide();
+            FooterStatus.Text = "程序仍在系统托盘运行。";
+            return;
+        }
+
+        StopCapture();
+        foreach (var device in _devices)
+            device.Dispose();
+        _devices.Clear();
+
+        if (_tray is not null)
+        {
+            _tray.Visible = false;
+            _tray.Dispose();
+            _tray = null;
+        }
+    }
+}
+
+internal sealed class AppSettings
+{
+    public string SelectedDevicePath { get; set; } = "";
+    public string SelectedDeviceSignature { get; set; } = "";
+    public bool StartWithWindows { get; set; }
+    public bool StartMinimized { get; set; } = true;
+    public bool CloseToTray { get; set; } = true;
+    public double AreaLeft { get; set; }
+    public double AreaTop { get; set; }
+    public double AreaWidth { get; set; } = 100;
+    public double AreaHeight { get; set; } = 100;
+    public bool InvertX { get; set; }
+    public bool InvertY { get; set; }
+}
+
+internal static class SettingsStore
+{
+    private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
+
+    public static string DirectoryPath =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Touchpad2Tablet");
+
+    private static string FilePath => Path.Combine(DirectoryPath, "settings.json");
+
+    public static AppSettings Load()
+    {
+        try
+        {
+            return File.Exists(FilePath)
+                ? JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath)) ?? new AppSettings()
+                : new AppSettings();
+        }
+        catch
+        {
+            return new AppSettings();
+        }
+    }
+
+    public static void Save(AppSettings settings)
+    {
+        Directory.CreateDirectory(DirectoryPath);
+        var temp = FilePath + ".tmp";
+        File.WriteAllText(temp, JsonSerializer.Serialize(settings, Options), new UTF8Encoding(false));
+        File.Move(temp, FilePath, true);
+    }
+}
+
+internal static class StartupManager
+{
+    private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    private const string ValueName = "Touchpad2Tablet";
+
+    public static bool IsEnabled()
+    {
+        using var key = Registry.CurrentUser.OpenSubKey(RunKey, writable: false);
+        var value = key?.GetValue(ValueName) as string;
+        var exe = Environment.ProcessPath ?? Process.GetCurrentProcess().MainModule?.FileName ?? "";
+        return !string.IsNullOrWhiteSpace(value) && value.Contains(exe, StringComparison.OrdinalIgnoreCase);
+    }
+
+    public static void SetEnabled(bool enabled)
+    {
+        using var key = Registry.CurrentUser.CreateSubKey(RunKey, writable: true)
+            ?? throw new InvalidOperationException("无法打开当前用户的 Windows 启动项。");
+
+        if (!enabled)
+        {
+            key.DeleteValue(ValueName, throwOnMissingValue: false);
+            return;
+        }
+
+        var exe = Environment.ProcessPath ?? Process.GetCurrentProcess().MainModule?.FileName;
+        if (string.IsNullOrWhiteSpace(exe))
+            throw new InvalidOperationException("无法确定程序路径。");
+
+        key.SetValue(ValueName, $"\"{exe}\" --minimized");
+    }
+}
+
+internal static class CoordinateMapper
+{
+    public static (double X, double Y) Map(TouchPoint point, AppSettings settings)
+    {
+        var left = Math.Clamp(settings.AreaLeft, 0, 95) / 100d;
+        var top = Math.Clamp(settings.AreaTop, 0, 95) / 100d;
+        var width = Math.Clamp(settings.AreaWidth, 5, 100 - left * 100) / 100d;
+        var height = Math.Clamp(settings.AreaHeight, 5, 100 - top * 100) / 100d;
+
+        var x = Math.Clamp((point.X / 65535d - left) / width, 0, 1);
+        var y = Math.Clamp((point.Y / 65535d - top) / height, 0, 1);
+        if (settings.InvertX) x = 1 - x;
+        if (settings.InvertY) y = 1 - y;
+        return (x, y);
+    }
+}
+
+internal static class DiagnosticReportService
+{
+    public static (string Json, string FilePath) Generate(AppSettings settings, IReadOnlyCollection<TouchpadDevice> devices)
+    {
+        var version = Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "0.1.0";
+        var report = new
+        {
+            schemaVersion = 1,
+            generatedAtUtc = DateTimeOffset.UtcNow,
+            application = new { name = "Touchpad2Tablet", version },
+            system = new
+            {
+                os = RuntimeInformation.OSDescription,
+                osVersion = Environment.OSVersion.Version.ToString(),
+                framework = RuntimeInformation.FrameworkDescription,
+                architecture = RuntimeInformation.OSArchitecture.ToString()
+            },
+            touchpads = devices.Select(device => new
+            {
+                name = device.Name,
+                vendorId = $"0x{device.Vendor:X4}",
+                productId = $"0x{device.Product:X4}",
+                usagePage = "0x000D",
+                usage = "0x0005",
+                inputReportLength = device.InputLength,
+                physicalWidthMm = device.Width,
+                physicalHeightMm = device.Height,
+                axes = device.Axes.Select(axis => new
+                {
+                    axis.Link,
+                    usage = $"0x{axis.Usage:X4}",
+                    axis.Min,
+                    axis.Max,
+                    axis.PhysicalMin,
+                    axis.PhysicalMax,
+                    axis.Units,
+                    axis.Exponent,
+                    axis.ReportId,
+                    axis.BitSize
+                }).ToArray()
+            }).ToArray(),
+            settings = new
+            {
+                settings.AreaLeft,
+                settings.AreaTop,
+                settings.AreaWidth,
+                settings.AreaHeight,
+                settings.InvertX,
+                settings.InvertY,
+                settings.StartWithWindows,
+                settings.StartMinimized,
+                settings.CloseToTray
+            },
+            privacy = new
+            {
+                devicePathsIncluded = false,
+                serialNumbersIncluded = false,
+                userNameIncluded = false,
+                machineNameIncluded = false,
+                rawInputReportsIncluded = false,
+                touchCoordinatesIncluded = false,
+                networkInformationIncluded = false
+            }
+        };
+
+        var json = JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true });
+        var reportDirectory = Path.Combine(SettingsStore.DirectoryPath, "Reports");
+        Directory.CreateDirectory(reportDirectory);
+        var fileName = $"Touchpad2Tablet-diagnostic-{DateTime.UtcNow:yyyyMMdd-HHmmss}.json";
+        var filePath = Path.Combine(reportDirectory, fileName);
+        File.WriteAllText(filePath, json, new UTF8Encoding(false));
+        return (json, filePath);
+    }
+}
+
+internal static class ReportSubmissionService
+{
+    public static string BuildIssueUrl(IReadOnlyCollection<TouchpadDevice> devices)
+    {
+        var device = devices.FirstOrDefault();
+        var title = device is null
+            ? "[Compatibility] No Precision Touchpad detected"
+            : $"[Compatibility] {device.Name} ({device.Vendor:X4}:{device.Product:X4})";
+        var version = Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "unknown";
+        var body =
+            "## What happened?\n\n<!-- Describe what does not work. -->\n\n"
+            + "## Expected behavior\n\n<!-- What did you expect? -->\n\n"
+            + "## Diagnostic report\n\nPlease attach the JSON diagnostic report generated by Touchpad2Tablet. "
+            + "The app does not upload it automatically; review the report locally and attach it yourself.\n\n"
+            + $"- App version: {version}\n- Detected Precision Touchpads: {devices.Count}\n";
+
+        return "https://github.com/ShakeCrane/Touchpad2Tablet/issues/new?title="
+            + Uri.EscapeDataString(title)
+            + "&body="
+            + Uri.EscapeDataString(body);
+    }
+}
