@@ -764,7 +764,7 @@ public partial class MainWindow : Window
 
             if (result.RequiresReboot)
             {
-                MessageBox.Show(this, result.Message, "VMulti 驱动安装", MessageBoxButton.OK, MessageBoxImage.Information);
+                System.Windows.MessageBox.Show(this, result.Message, "VMulti 驱动安装", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             else if (_serviceActive)
             {
