@@ -4,16 +4,28 @@
 
 Touchpad2Tablet 是一个面向 Windows 的小工具：读取 Precision Touchpad 触点，将其映射为 Windows 虚拟数位板的绝对坐标笔输入，并按前台程序自动启停。
 
-> **当前开发版本：v0.2.1（候选版）**
+> **当前开发版本：v0.3.0（候选版）**
 >
-> v0.2.1 已在 HONOR MagicBook Pro 16 / Windows 11 x64 完成标准 VMulti 驱动安装与 Windows Pen 输入链路验证：Windows 枚举到 VIRTUAL_DIGITIZER（PT_PEN），绝对坐标报告能够移动系统光标；osu! stable 前台白名单切换已验证。不同厂商机型覆盖，以及真实触摸板在游戏中的完整手感测试仍需继续验证。正式下载仍以 v0.1.0 Release 为准。
+> v0.3.0 修复了此前"驱动已连接、写入成功，但游戏里完全没有笔输入"的根本原因：软件发送的是 6 字节数字转换器报告，
+> 而被签名的 `vmulti.sys` 描述符声明的是 10 字节笔报告（报告 ID 5，含 Tip Pressure 与 X/Y Tilt）。修正后经独立
+> WM_POINTER 接收器实测：Windows 把输出识别为 **EXTERNAL_PEN**，四角/中心/重复点落点误差 ≤ 1.4px，压力值被系统接收
+> （2000 → 250/1024），并且传统窗口能收到提升后的鼠标消息、系统光标跟随笔位置。完整证据见
+> [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md)。
+>
+> 仍需真人手指验证：真实触摸板触点 → 笔输出的整条链路，以及 osu!stable / osu!lazer 在窗口、无边框、独占全屏下的实测。
+> 正式下载仍以 v0.1.0 Release 为准。
 
 [下载当前正式版 v0.1.0（Windows x64）](https://github.com/ShakeCrane/Touchpad2Tablet/releases/latest)
 
 ## 功能
 
 - **设备识别**：通过 Windows Raw Input 枚举 Precision Touchpad，读取 VID/PID、HID 坐标轴范围、报告长度和物理尺寸。
-- **绝对笔输出**：连接标准 VMulti 后，将单指触点映射为 Windows HID 绝对坐标笔输入；抬手或多指时释放笔尖。已在开发机验证 Windows 将其识别为 Pen，并确认绝对坐标报告可驱动系统光标。
+- **绝对笔输出**：连接标准 VMulti 后，将单指触点映射为 Windows HID 绝对坐标**笔**输入（报告 ID 5，10 字节，含 Tip Pressure 与 Tilt）。
+  实测 Windows 将其枚举为 `EXTERNAL_PEN`，`WM_POINTER` 的指针类型为 `PT_PEN`，落点与请求坐标误差 ≤ 1.4px，
+  同时系统光标跟随笔位置，因此读取光标位置的旧式程序（如 osu!stable）也能正确跟随。
+- **笔尖行为可配置**：可选择"单指接触即按下笔尖"，或只移动不点击（适合键盘击打、仅需定位的玩法）。
+- **双重输入过滤**：虚拟笔工作期间只过滤触摸板自身产生的相对鼠标移动；判断依据是"鼠标事件位置是否等于笔当前位置"，
+  因此不会吞掉虚拟笔自身的事件，也不会拦截实体鼠标与其他数位板；出现任何异常立即放行（fail-open）。
 - **输入预览**：显示单指或多指触点的映射位置。
 - **坐标映射**：调整映射区域的左边界、上边界、宽度和高度，并分别反转 X/Y 轴。
 - **设置持久化**：保存设备选择和映射参数。
@@ -97,9 +109,18 @@ Touchpad2Tablet 是一个面向 Windows 的小工具：读取 Precision Touchpad
 
 ## 兼容性与问题反馈
 
-本项目面向 Windows 10/11 x64 Precision Touchpad 的 HID/Raw Input 路径，不绑定 HONOR 或某一台设备的 VID/PID、序列号或本机路径。VMulti 控制通道通过 SetupAPI 追溯 HID 集合的 PnP 父设备，并核对驱动硬件 ID，避免把复用相同 VID/PID 的 HUION 等厂商分支误认为标准 VMulti。已在 HONOR MagicBook Pro 16 / Windows 11 x64 完成虚拟笔输出链路验证；已验证可复用现有 Gaomon/HUION VMulti 通道，不再强制替换其 vmulti.sys；不同厂商机型仍需逐步扩大测试矩阵。
+本项目面向 Windows 10/11 x64 Precision Touchpad 的 HID/Raw Input 路径，不绑定 HONOR 或某一台设备的 VID/PID、序列号或本机路径。虚拟笔通道按**真实 HID caps**（Usage Page `0xFF00`/Usage `0x01` 控制集合 + Usage Page `0x0D` 数字转换器集合）选择，不靠产品名或厂商 ID 猜测。
 
-遇到设备无法识别、输入预览异常或坐标不正确时，请提交 [Device compatibility issue](https://github.com/ShakeCrane/Touchpad2Tablet/issues/new?template=device-compatibility.md)，并在确认内容后附上应用生成的诊断 JSON。
+### osu! 两条输入链的实测结论
+
+| 客户端 | 实际消费路径 | 本项目状态 |
+|---|---|---|
+| osu!stable | `RawInput=0` 时读取**系统光标位置**；`MouseSpeed≠1` 会自动启用 Raw Input 并可能导致光标钉在左上角 | 已验证光标跟随路径（诊断工具中"传统光标提升"检查 PASS）；游戏内实测待做 |
+| osu!lazer | SDL3 把 `WM_POINTER` 的 `PT_PEN` 交给 `PenHandler`（绝对坐标 + 灵敏度滑条，无压力、无区域/旋转） | 输出侧已产生 `PT_PEN`；游戏内实测待做 |
+
+**lazer 内置 Tablet 小节的限制（重要）**：lazer 把 OpenTabletDriver 作为**库**内嵌，设备配置表编译在内嵌资源中（约 363 条，按 VID/PID 精确匹配），不读取任何外部配置。因此自有虚拟 HID 设备不会被 stock lazer 的"Tablet"小节识别，该小节的面积/偏移/旋转/压力阈值**无法作用于本项目设备**。要让它在 lazer 中出现，只能向 OTD 上游贡献设备配置并等待其随 lazer 更新分发，这是明确的产品发布依赖。本项目不会为了触发该小节而伪装任何真实厂商的 VID/PID。作为等价能力，映射区域、轴向反转与旋转在本软件内配置。
+
+遇到设备无法识别、输入预览异常或坐标不正确时，请提交 [Device compatibility issue](https://github.com/ShakeCrane/Touchpad2Tablet/issues/new?template=device-compatibility.md)，并在确认内容后附上应用生成的诊断 JSON 与 `%LOCALAPPDATA%\Touchpad2Tablet\logs` 下最近的日志。
 
 ## 诊断数据与隐私
 
