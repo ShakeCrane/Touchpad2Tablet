@@ -1,0 +1,167 @@
+<Window x:Class="Touchpad2Tablet.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Touchpad2Tablet"
+        Width="1020" Height="760"
+        MinWidth="900" MinHeight="660"
+        WindowStartupLocation="CenterScreen"
+        Background="#F3F5F9"
+        FontFamily="Segoe UI">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0" Background="#111827" Padding="26,22">
+            <DockPanel LastChildFill="True">
+                <StackPanel>
+                    <TextBlock Text="Touchpad2Tablet" FontSize="25" FontWeight="SemiBold" Foreground="White"/>
+                    <TextBlock Text="将 Windows Precision Touchpad 映射为绝对坐标输入"
+                               Margin="0,5,0,0" FontSize="12" Foreground="#AAB6C7"/>
+                </StackPanel>
+                <Border DockPanel.Dock="Right" Background="#243449" CornerRadius="12" Padding="12,7"
+                        VerticalAlignment="Center">
+                    <TextBlock x:Name="StatusBadge" Text="设备检测中" Foreground="#D7E6F8" FontSize="12"/>
+                </Border>
+            </DockPanel>
+        </Border>
+
+        <TabControl Grid.Row="1" Margin="18" Padding="8" Background="White">
+            <TabItem Header="转换范围">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="18">
+                        <TextBlock Text="输入设备" FontSize="18" FontWeight="SemiBold"/>
+                        <TextBlock Text="选择要读取的 Precision Touchpad。设备切换不会修改 Windows 原有触摸板驱动。"
+                                   Margin="0,5,0,12" Foreground="#64748B" TextWrapping="Wrap"/>
+                        <DockPanel LastChildFill="True">
+                            <Button DockPanel.Dock="Right" Content="刷新设备" Width="110" Margin="10,0,0,0"
+                                    Click="RefreshDevices_Click"/>
+                            <ComboBox x:Name="DeviceCombo" Height="34" VerticalContentAlignment="Center"
+                                      SelectionChanged="DeviceCombo_SelectionChanged"/>
+                        </DockPanel>
+
+                        <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1"
+                                CornerRadius="10" Padding="14" Margin="0,18,0,0">
+                            <StackPanel>
+                                <TextBlock Text="映射区域" FontSize="16" FontWeight="SemiBold"/>
+                                <TextBlock Text="范围以触摸板有效区域的百分比表示。左、上是起点，宽、高是保留区域的尺寸。"
+                                           Foreground="#64748B" Margin="0,4,0,14" TextWrapping="Wrap"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="130"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="65"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="42"/>
+                                        <RowDefinition Height="42"/>
+                                        <RowDefinition Height="42"/>
+                                        <RowDefinition Height="42"/>
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Grid.Row="0" Grid.Column="0" Text="左边界" VerticalAlignment="Center"/>
+                                    <Slider x:Name="AreaLeftSlider" Grid.Row="0" Grid.Column="1" Minimum="0" Maximum="95"
+                                            Value="0" VerticalAlignment="Center" ValueChanged="Range_ValueChanged"/>
+                                    <TextBlock x:Name="AreaLeftValue" Grid.Row="0" Grid.Column="2" Text="0%" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                                    <TextBlock Grid.Row="1" Grid.Column="0" Text="上边界" VerticalAlignment="Center"/>
+                                    <Slider x:Name="AreaTopSlider" Grid.Row="1" Grid.Column="1" Minimum="0" Maximum="95"
+                                            Value="0" VerticalAlignment="Center" ValueChanged="Range_ValueChanged"/>
+                                    <TextBlock x:Name="AreaTopValue" Grid.Row="1" Grid.Column="2" Text="0%" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                                    <TextBlock Grid.Row="2" Grid.Column="0" Text="区域宽度" VerticalAlignment="Center"/>
+                                    <Slider x:Name="AreaWidthSlider" Grid.Row="2" Grid.Column="1" Minimum="5" Maximum="100"
+                                            Value="100" VerticalAlignment="Center" ValueChanged="Range_ValueChanged"/>
+                                    <TextBlock x:Name="AreaWidthValue" Grid.Row="2" Grid.Column="2" Text="100%" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                                    <TextBlock Grid.Row="3" Grid.Column="0" Text="区域高度" VerticalAlignment="Center"/>
+                                    <Slider x:Name="AreaHeightSlider" Grid.Row="3" Grid.Column="1" Minimum="5" Maximum="100"
+                                            Value="100" VerticalAlignment="Center" ValueChanged="Range_ValueChanged"/>
+                                    <TextBlock x:Name="AreaHeightValue" Grid.Row="3" Grid.Column="2" Text="100%" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                                </Grid>
+                                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                    <CheckBox x:Name="InvertXCheckBox" Content="反转 X 轴" Margin="0,0,24,0"
+                                              Checked="OptionChanged" Unchecked="OptionChanged"/>
+                                    <CheckBox x:Name="InvertYCheckBox" Content="反转 Y 轴"
+                                              Checked="OptionChanged" Unchecked="OptionChanged"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Background="#FFF7ED" BorderBrush="#FED7AA" BorderThickness="1"
+                                CornerRadius="10" Padding="14" Margin="0,14,0,0">
+                            <TextBlock Foreground="#9A3412" TextWrapping="Wrap">
+                                当前版本已支持设备识别、单指原始输入读取和映射坐标预览。虚拟数位板输出引擎仍在接入中；目前不会改变系统鼠标行为，也不会向 osu! 等程序注入笔输入。
+                            </TextBlock>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Header="常规设置">
+                <StackPanel Margin="20">
+                    <TextBlock Text="启动与窗口行为" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,16"/>
+                    <CheckBox x:Name="StartupCheckBox" Content="登录 Windows 时自动启动"
+                              Margin="0,0,0,16" Checked="StartupCheckBox_Changed" Unchecked="StartupCheckBox_Changed"/>
+                    <CheckBox x:Name="StartMinimizedCheckBox" Content="通过开机启动时，最小化到系统托盘"
+                              Margin="0,0,0,16" Checked="OptionChanged" Unchecked="OptionChanged"/>
+                    <CheckBox x:Name="CloseToTrayCheckBox" Content="点击窗口关闭按钮时，最小化到系统托盘"
+                              Margin="0,0,0,16" Checked="OptionChanged" Unchecked="OptionChanged"/>
+                    <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1"
+                            CornerRadius="10" Padding="14" Margin="0,8,0,0">
+                        <TextBlock TextWrapping="Wrap" Foreground="#64748B">
+                            开机自启仅写入当前 Windows 用户的 Run 注册表项，不需要管理员权限。托盘菜单可以重新打开窗口或完全退出程序。
+                        </TextBlock>
+                    </Border>
+                </StackPanel>
+            </TabItem>
+
+            <TabItem Header="设备测试与反馈">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="18">
+                        <TextBlock Text="设备状态" FontSize="18" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="DeviceSummary" Text="尚未检测设备" Margin="0,7,0,10"
+                                   Foreground="#475569" TextWrapping="Wrap"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                            <Button x:Name="CaptureButton" Content="开始输入测试" Width="140" Click="Capture_Click"/>
+                            <TextBlock x:Name="InputPreviewText" Margin="14,0,0,0" VerticalAlignment="Center"
+                                       Foreground="#475569" Text="开始测试后，单指触摸触摸板以查看坐标。"/>
+                        </StackPanel>
+                        <Border Background="#0F172A" CornerRadius="10" Padding="10" HorizontalAlignment="Left">
+                            <Canvas x:Name="TouchCanvas" Width="560" Height="210" Background="#0F172A">
+                                <Ellipse x:Name="TouchDot" Width="18" Height="18" Fill="#38BDF8"
+                                         Visibility="Collapsed"/>
+                            </Canvas>
+                        </Border>
+
+                        <Border Background="#F0F9FF" BorderBrush="#BAE6FD" BorderThickness="1"
+                                CornerRadius="10" Padding="14" Margin="0,16,0,12">
+                            <StackPanel>
+                                <TextBlock Text="兼容性反馈" FontSize="16" FontWeight="SemiBold" Foreground="#075985"/>
+                                <TextBlock Text="如果设备未被识别、无法读取坐标或出现异常，可以生成诊断报告。报告会先保存在本地并显示在下方，不会在后台自动上传。"
+                                           Foreground="#075985" Margin="0,5,0,0" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Border>
+
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                            <Button Content="生成诊断报告" Click="GenerateReport_Click" Margin="0,0,8,0"/>
+                            <Button Content="复制报告" Click="CopyReport_Click" Margin="0,0,8,0"/>
+                            <Button Content="打开 GitHub 提交页" Click="SubmitReport_Click" Margin="0,0,8,0"/>
+                            <Button Content="打开报告目录" Click="OpenReportFolder_Click"/>
+                        </StackPanel>
+                        <TextBox x:Name="ReportPreview" Height="220" IsReadOnly="True"
+                                 FontFamily="Consolas" FontSize="11" TextWrapping="NoWrap"
+                                 VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                                 Background="#111827" Foreground="#D1D5DB" BorderThickness="0"
+                                 Padding="12"/>
+                        <TextBlock Text="隐私说明：报告包含应用版本、Windows 版本、触摸板型号/VID/PID、HID 轴范围和当前映射设置；不包含设备完整路径、序列号、用户名、计算机名、原始触摸轨迹或网络信息。提交前请自行检查报告。"
+                                   Foreground="#64748B" FontSize="11" Margin="0,10,0,0" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+
+        <Border Grid.Row="2" Background="#E8EDF5" Padding="12,8">
+            <TextBlock x:Name="FooterStatus" Foreground="#475569" FontSize="11"
+                       Text="就绪。所有设置保存在当前 Windows 用户的本地配置目录。"/>
+        </Border>
+    </Grid>
+</Window>
