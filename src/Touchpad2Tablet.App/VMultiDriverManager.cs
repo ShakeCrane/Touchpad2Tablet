@@ -26,7 +26,7 @@ internal static class VMultiDriverManager
     private const string PackageUrl = "https://github.com/X9VoiD/vmulti-bin/releases/download/v1.0/VMulti.Driver.zip";
     private const string PackageSha256 = "CC34F74A6BEE7F3D1FDC3C10AAE27118A359F56A51DE2F5965B7D0D3E353D3A1";
     private const string HardwareId = "pentablet\\hid";
-    private const string ExpectedCatalogSigner = "Microsoft Windows Hardware Compatibility Publisher";
+    private const string ExpectedMicrosoftSigner = "Microsoft Windows Hardware Compatibility Publisher";
 
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromMinutes(2) };
 
@@ -112,7 +112,8 @@ internal static class VMultiDriverManager
             || !inf.Contains(HardwareId, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("VMulti INF 内容与预期不符，已拒绝安装。");
 
-        await VerifyCatalogSignatureAsync(catalogPath, cancellationToken).ConfigureAwait(false);
+        await VerifyMicrosoftSignatureAsync(catalogPath, cancellationToken).ConfigureAwait(false);
+        await VerifyMicrosoftSignatureAsync(devconPath, cancellationToken).ConfigureAwait(false);
 
         var startInfo = new ProcessStartInfo
         {
@@ -176,11 +177,11 @@ internal static class VMultiDriverManager
         return hash.Equals(PackageSha256, StringComparison.OrdinalIgnoreCase);
     }
 
-    private static async Task VerifyCatalogSignatureAsync(string catalogPath, CancellationToken cancellationToken)
+    private static async Task VerifyMicrosoftSignatureAsync(string signedFilePath, CancellationToken cancellationToken)
     {
-        var escapedPath = catalogPath.Replace("'", "''", StringComparison.Ordinal);
+        var escapedPath = signedFilePath.Replace("'", "''", StringComparison.Ordinal);
         var script = $"$s = Get-AuthenticodeSignature -LiteralPath '{escapedPath}'; " +
-                     $"if ($s.Status -ne 'Valid' -or $s.SignerCertificate.Subject -notlike '*{ExpectedCatalogSigner}*') {{ exit 41 }}; exit 0";
+                     $"if ($s.Status -ne 'Valid' -or $s.SignerCertificate.Subject -notlike '*{ExpectedMicrosoftSigner}*') {{ exit 41 }}; exit 0";
 
         var startInfo = new ProcessStartInfo
         {
@@ -198,6 +199,6 @@ internal static class VMultiDriverManager
             ?? throw new InvalidOperationException("无法启动 Windows 驱动签名验证。");
         await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
         if (process.ExitCode != 0)
-            throw new InvalidDataException("VMulti 驱动目录签名无效或签名者不受信任，已拒绝安装。");
+            throw new InvalidDataException("驱动目录或 DevCon 安装工具的 Microsoft Authenticode 签名无效，已拒绝安装。");
     }
 }
