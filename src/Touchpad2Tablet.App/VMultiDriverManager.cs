@@ -143,10 +143,11 @@ internal static class VMultiDriverManager
         }
 
         await Task.Delay(1200, cancellationToken).ConfigureAwait(false);
-        var ready = VMultiOutputDevice.IsPresent(out var detail);
+        var ready = VMultiOutputDevice.TryOpen(out var output, out var detail);
+        output?.Dispose();
         return ready
             ? new VMultiDriverInstallResult(true, false, "VMulti 驱动安装成功，虚拟 HID 控制通道已就绪。")
-            : new VMultiDriverInstallResult(false, true, "安装程序已完成，但 Windows 尚未枚举出 VMulti 设备。可能需要重启 Windows 后再刷新驱动状态。 " + detail);
+            : new VMultiDriverInstallResult(false, true, "安装程序已完成，但 Windows 尚未提供可打开的 VMulti 控制通道。可能需要重启 Windows 后再刷新驱动状态。 " + detail);
     }
 
     private static async Task DownloadArchiveAsync(string archivePath, CancellationToken cancellationToken)
