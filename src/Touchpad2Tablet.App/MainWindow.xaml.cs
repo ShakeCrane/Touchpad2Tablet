@@ -885,11 +885,14 @@ internal static class DiagnosticReportService
                 settings.InvertY,
                 settings.StartWithWindows,
                 settings.StartMinimized,
-                settings.CloseToTray
+                settings.CloseToTray,
+                settings.ActivationMode
             },
             privacy = new
             {
                 devicePathsIncluded = false,
+                foregroundApplicationPathsIncluded = false,
+                applicationRuleListsIncluded = false,
                 serialNumbersIncluded = false,
                 userNameIncluded = false,
                 machineNameIncluded = false,
