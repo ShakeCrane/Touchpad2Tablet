@@ -11,6 +11,10 @@ internal sealed class VMultiOutputDevice : IDisposable
     private const int VendorId = 0x00FF;
     private const int ProductId = 0xBACC;
     private const int ControlReportLength = 65;
+    // The driver package managed by this app installs the "pentablet\hid" root device.
+    // Do not mistake older vendor forks (for example HUION's "huion\tablethid")
+    // for the official VMulti control channel just because they reuse VID/PID/report sizes.
+    private const string ExpectedDevicePathToken = "PENTABLET";
     private const byte ControlReportId = 0x40;
     private const byte DigitizerReportId = 0x05;
     private const byte TipSwitch = 0x01;
@@ -93,6 +97,7 @@ internal sealed class VMultiOutputDevice : IDisposable
         {
             return device.VendorID == VendorId
                 && device.ProductID == ProductId
+                && device.DevicePath.Contains(ExpectedDevicePathToken, StringComparison.OrdinalIgnoreCase)
                 && device.GetMaxInputReportLength() == ControlReportLength
                 && device.GetMaxOutputReportLength() == ControlReportLength;
         }
