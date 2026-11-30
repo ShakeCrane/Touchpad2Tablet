@@ -27,6 +27,14 @@ public partial class MainWindow : Window
     private VMultiOutputDevice? _vmultiOutput;
     private NativeMouseGate? _mouseGate;
     private bool _vmultiReconnectRequired;
+    // Session counters: a single finger touch must leave hard evidence in the log.
+    private long _frameCount;
+    private long _singleFrames;
+    private long _multiFrames;
+    private long _penWrites;
+    private readonly DispatcherTimer _statsTimer = new() { Interval = TimeSpan.FromSeconds(2) };
+    private long _lastStatsFrames;
+    private long _lastStatsPenWrites;
     private Forms.NotifyIcon? _tray;
     private readonly Dictionary<string, Forms.ToolStripMenuItem> _trayModeItems = new(StringComparer.OrdinalIgnoreCase);
     private readonly DispatcherTimer _activationTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };
@@ -60,6 +68,7 @@ public partial class MainWindow : Window
         LoadSettings();
         RefreshDevices();
         _activationTimer.Tick += ActivationTimer_Tick;
+        _statsTimer.Tick += StatsTimer_Tick;
         Loaded += MainWindow_Loaded;
         Closing += MainWindow_Closing;
     }
@@ -554,6 +563,14 @@ public partial class MainWindow : Window
         if (SelectedDevice is not { } device)
             return;
 
+        Interlocked.Exchange(ref _frameCount, 0);
+        Interlocked.Exchange(ref _singleFrames, 0);
+        Interlocked.Exchange(ref _multiFrames, 0);
+        Interlocked.Exchange(ref _penWrites, 0);
+        _lastStatsFrames = 0;
+        _lastStatsPenWrites = 0;
+        _statsTimer.Start();
+
         try
         {
             var outputMessage = "上一轮虚拟笔输出连接失败，请刷新驱动状态后重试。";
@@ -611,6 +628,7 @@ public partial class MainWindow : Window
 
     private void Receiver_Frame(TouchFrame frame)
     {
+        Interlocked.Increment(ref _frameCount);
         var points = frame.Points.ToArray();
         var contactCount = frame.ContactCount;
         var output = _vmultiOutput;
@@ -628,11 +646,15 @@ public partial class MainWindow : Window
                     output.SendPen(x, y, tipDown, tipDown ? (ushort)_settings.PenPressure : (ushort)0);
                     TouchpadControl.NotifyAbsoluteOutput();
                     UpdateGate(mapped, tipDown);
+                    Interlocked.Increment(ref _singleFrames);
+                    Interlocked.Increment(ref _penWrites);
                 }
                 else
                 {
                     output.Release();
                     _mouseGate?.UpdatePen(false, 0, 0, false);
+                    if (contactCount > 1)
+                        Interlocked.Increment(ref _multiFrames);
                 }
             }
             catch (Exception ex)
@@ -667,6 +689,28 @@ public partial class MainWindow : Window
     {
         try { _mouseGate?.Dispose(); } catch { }
         _mouseGate = null;
+    }
+
+    /// <summary>
+    /// Writes a compact session snapshot every couple of seconds while capture is running, so a
+    /// single real finger touch leaves provable evidence (frames parsed, pen reports written, how
+    /// many native mouse moves the filter kept out) without attaching a debugger.
+    /// </summary>
+    private void StatsTimer_Tick(object? sender, EventArgs e)
+    {
+        if (_receiver is null)
+            return;
+
+        var frames = Interlocked.Read(ref _frameCount);
+        var penWrites = Interlocked.Read(ref _penWrites);
+        if (frames == _lastStatsFrames && penWrites == _lastStatsPenWrites)
+            return;
+
+        _lastStatsFrames = frames;
+        _lastStatsPenWrites = penWrites;
+        AppLog.Write($"stats: frames={frames} single={Interlocked.Read(ref _singleFrames)} "
+            + $"multi={Interlocked.Read(ref _multiFrames)} penWrites={penWrites} "
+            + $"gateSuppressed={_mouseGate?.SuppressedCount} gatePassed={_mouseGate?.PassedCount}");
     }
 
     private void HandleVMultiOutputFailure(Exception exception)    {
@@ -771,6 +815,10 @@ public partial class MainWindow : Window
         _receiver = null;
 
         // Order matters: stop filtering and release the pen before the raw input window goes away.
+        var sessionSummary = $"capture stop: frames={Interlocked.Read(ref _frameCount)} "
+            + $"single={Interlocked.Read(ref _singleFrames)} multi={Interlocked.Read(ref _multiFrames)} "
+            + $"penWrites={Interlocked.Read(ref _penWrites)} "
+            + $"gateSuppressed={_mouseGate?.SuppressedCount} gatePassed={_mouseGate?.PassedCount}";
         DisposeMouseGate();
         try { _vmultiOutput?.Release(); } catch { }
         try { _vmultiOutput?.Dispose(); } catch { }
@@ -785,7 +833,7 @@ public partial class MainWindow : Window
 
         ClearTouchDots();
         if (wasCapturing)
-            AppLog.Write($"capture stop: suppressed={_mouseGate?.SuppressedCount} gateDisposed=true");
+            AppLog.Write(sessionSummary);
         if (wasCapturing && InputPreviewText is not null)
             InputPreviewText.Text = "后台输入监听已停止。";
         if (ServiceStatusText is not null && !_serviceActive)
@@ -978,6 +1026,7 @@ public partial class MainWindow : Window
             return;
         }
 
+        _statsTimer.Stop();
         _activationTimer.Stop();
         _foregroundMonitor?.Dispose();
         _foregroundMonitor = null;
