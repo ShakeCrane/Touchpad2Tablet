@@ -25,6 +25,8 @@ public partial class MainWindow : Window
     private readonly Dictionary<string, Forms.ToolStripMenuItem> _trayModeItems = new(StringComparer.OrdinalIgnoreCase);
     private readonly DispatcherTimer _activationTimer = new() { Interval = TimeSpan.FromMilliseconds(400) };
     private ForegroundApplication? _foregroundApplication;
+    private ForegroundApplication? _lastExternalForegroundApplication;
+    private bool _foregroundIsSelf;
     private bool _serviceActive;
     private bool _receiverStartFailed;
     private bool _loading = true;
@@ -139,8 +141,10 @@ public partial class MainWindow : Window
     private void ActivationTimer_Tick(object? sender, EventArgs e)
     {
         var foreground = ForegroundApplicationDetector.GetCurrent(out var isOwnProcess);
-        if (!isOwnProcess)
-            _foregroundApplication = foreground;
+        _foregroundIsSelf = isOwnProcess;
+        _foregroundApplication = isOwnProcess ? null : foreground;
+        if (foreground is not null)
+            _lastExternalForegroundApplication = foreground;
 
         EvaluateActivationState();
     }
@@ -181,9 +185,13 @@ public partial class MainWindow : Window
             _ => "未知模式"
         };
 
-        CurrentForegroundText.Text = _foregroundApplication is null
-            ? "未识别到前台程序"
-            : $"{_foregroundApplication.DisplayName} · {_foregroundApplication.ExecutablePath ?? "路径不可读"}";
+        CurrentForegroundText.Text = _foregroundIsSelf
+            ? _lastExternalForegroundApplication is null
+                ? "Touchpad2Tablet 设置窗口（当前不匹配任何应用规则）"
+                : $"Touchpad2Tablet 设置窗口 · 上一个程序：{_lastExternalForegroundApplication.DisplayName}"
+            : _foregroundApplication is null
+                ? "未识别到前台程序"
+                : $"{_foregroundApplication.DisplayName} · {_foregroundApplication.ExecutablePath ?? "路径不可读"}";
 
         ActivationModeSummary.Text = $"当前模式：{mode}";
         ActivationStateText.Text = _serviceActive
@@ -241,15 +249,15 @@ public partial class MainWindow : Window
 
     private void AddForegroundApplication(List<string> target)
     {
-        if (_foregroundApplication is null)
+        if (_lastExternalForegroundApplication is null)
         {
             FooterStatus.Text = "尚未识别上一个前台程序。请先打开目标程序，再切回 Touchpad2Tablet。";
             return;
         }
 
-        var executable = _foregroundApplication.ExecutablePath;
+        var executable = _lastExternalForegroundApplication.ExecutablePath;
         var entry = string.IsNullOrWhiteSpace(executable)
-            ? _foregroundApplication.ProcessName + ".exe"
+            ? _lastExternalForegroundApplication.ProcessName + ".exe"
             : ActivationPolicy.NormalizePath(executable);
 
         AddApplication(target, entry);
