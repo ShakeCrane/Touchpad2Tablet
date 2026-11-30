@@ -26,7 +26,7 @@ public partial class MainWindow : Window
     private bool _vmultiReconnectRequired;
     private Forms.NotifyIcon? _tray;
     private readonly Dictionary<string, Forms.ToolStripMenuItem> _trayModeItems = new(StringComparer.OrdinalIgnoreCase);
-    private readonly DispatcherTimer _activationTimer = new() { Interval = TimeSpan.FromSeconds(1) };
+    private readonly DispatcherTimer _activationTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };
     private ForegroundApplicationMonitor? _foregroundMonitor;
     private ForegroundApplication? _foregroundApplication;
     private ForegroundApplication? _lastExternalForegroundApplication;
@@ -147,22 +147,15 @@ public partial class MainWindow : Window
         {
             // Event hooks are normally available. Keep a low-frequency fallback on restricted systems.
             FooterStatus.Text = "Windows 前台事件监听不可用，已启用低频备用检测：" + ex.Message;
-            _activationTimer.Start();
-            ActivationTimer_Tick(this, EventArgs.Empty);
+            // Watchdog is started below even when the event hook succeeds.
         }
+        _activationTimer.Start();
+        ActivationTimer_Tick(this, EventArgs.Empty);
     }
 
     private void ForegroundApplicationMonitor_Changed(ForegroundApplication? foreground, bool isOwnProcess)
     {
-        Dispatcher.BeginInvoke(new Action(() =>
-        {
-            _foregroundIsSelf = isOwnProcess;
-            _foregroundApplication = isOwnProcess ? null : foreground;
-            if (foreground is not null)
-                _lastExternalForegroundApplication = foreground;
-
-            EvaluateActivationState();
-        }));
+        Dispatcher.BeginInvoke(new Action(() => ActivationTimer_Tick(this, EventArgs.Empty)));
     }
 
     private void ActivationTimer_Tick(object? sender, EventArgs e)
