@@ -89,7 +89,7 @@
                         <Border Background="#FFF7ED" BorderBrush="#FED7AA" BorderThickness="1"
                                 CornerRadius="10" Padding="14" Margin="0,14,0,0">
                             <TextBlock Foreground="#9A3412" TextWrapping="Wrap">
-                                当前开发版已支持多触点读取与映射位置预览。虚拟数位板输出引擎仍在接入中；目前不会改变系统鼠标行为，也不会向 osu! 等程序注入笔输入。
+                                已连接标准 VMulti 时，映射区域会作为 Windows 绝对坐标笔输出；单指接触为笔尖按下，抬手或多指为笔尖释放。没有标准 VMulti 驱动时，本页仍可预览触点，但不会注入笔输入。
                             </TextBlock>
                         </Border>
                     </StackPanel>
@@ -173,8 +173,42 @@
                         <Border Background="#FFF7ED" BorderBrush="#FED7AA" BorderThickness="1"
                                 CornerRadius="10" Padding="12" Margin="0,14,0,0">
                             <TextBlock Foreground="#9A3412" TextWrapping="Wrap">
-                                当前开发版已实现后台驻留、前台程序识别和四种模式的输入监听切换。虚拟数位板输出仍在开发中；现阶段只读取触摸板数据，不会屏蔽原有触摸板或注入笔输入。无法识别前台程序时，白名单和黑名单模式都会暂停，以避免误触发。
+                                四种模式控制虚拟笔输出与触摸板监听的启停。已连接标准 VMulti 时，允许工作的程序会获得绝对坐标笔输入；未连接驱动时仅做只读预览。无法识别前台程序时，白名单和黑名单模式都会暂停，以避免误触发。
                             </TextBlock>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Header="虚拟笔输出">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="20">
+                        <TextBlock Text="Windows 虚拟数位板驱动" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                        <TextBlock Text="Touchpad2Tablet 使用 VMulti 将触摸板坐标输出为 Windows HID 绝对笔输入。驱动由软件管理，不需要你手动寻找安装包。"
+                                   Foreground="#64748B" TextWrapping="Wrap" Margin="0,0,0,14"/>
+                        <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1"
+                                CornerRadius="10" Padding="14">
+                            <StackPanel>
+                                <TextBlock x:Name="VMultiStatusText" Text="正在检测 VMulti…" FontWeight="SemiBold" FontSize="16"/>
+                                <TextBlock x:Name="VMultiDetailText" Text="正在检查虚拟 HID 设备与现有驱动服务。"
+                                           Margin="0,8,0,0" Foreground="#475569" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Border>
+                        <WrapPanel Margin="0,14,0,0">
+                            <Button x:Name="RefreshVMultiButton" Content="刷新并重连" Click="RefreshVMulti_Click" Margin="0,0,8,8"/>
+                            <Button x:Name="InstallVMultiButton" Content="下载并安装 VMulti" Click="InstallVMulti_Click" Margin="0,0,8,8"/>
+                        </WrapPanel>
+                        <Border Background="#FFF7ED" BorderBrush="#FED7AA" BorderThickness="1"
+                                CornerRadius="10" Padding="14" Margin="0,12,0,0">
+                            <StackPanel>
+                                <TextBlock Text="输入行为与安全说明" FontWeight="SemiBold" Foreground="#9A3412"/>
+                                <TextBlock TextWrapping="Wrap" Foreground="#9A3412" Margin="0,6,0,0">
+                                    当前 Precision Touchpad 只提供触点坐标和接触状态，不提供真实笔压。因此单指接触会映射为笔尖按下，抬手或多指接触会释放笔尖；暂不模拟压力曲线。启用虚拟笔输出时，软件会在接触期间抑制对应的原生相对鼠标移动，避免鼠标与绝对笔输入重复移动。
+                                </TextBlock>
+                                <TextBlock TextWrapping="Wrap" Foreground="#9A3412" Margin="0,8,0,0">
+                                    驱动安装需要 Windows 管理员授权。软件会验证下载包 SHA-256 和 Microsoft 驱动目录签名，不会自动重启。若检测到已有 Huion 等厂商的同名 vmulti 服务，会先显示冲突警告，不会静默覆盖。
+                                </TextBlock>
+                            </StackPanel>
                         </Border>
                     </StackPanel>
                 </ScrollViewer>
