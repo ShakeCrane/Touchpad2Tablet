@@ -8,7 +8,8 @@ using System.Text;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Media;
+using MediaBrush = System.Windows.Media.Brush;
+using MediaBrushes = System.Windows.Media.Brushes;
 using System.Windows.Shapes;
 using Forms = System.Windows.Forms;
 
@@ -26,10 +27,10 @@ public partial class MainWindow : Window
     private string? _reportPath;
     private string? _reportJson;
     private readonly Dictionary<uint, Ellipse> _touchDots = new();
-    private static readonly Brush[] TouchBrushes =
+    private static readonly MediaBrush[] TouchBrushes =
     {
-        Brushes.DeepSkyBlue, Brushes.MediumSpringGreen, Brushes.Gold,
-        Brushes.Violet, Brushes.Coral, Brushes.Cyan
+        MediaBrushes.DeepSkyBlue, MediaBrushes.MediumSpringGreen, MediaBrushes.Gold,
+        MediaBrushes.Violet, MediaBrushes.Coral, MediaBrushes.Cyan
     };
 
     private TouchpadDevice? SelectedDevice =>
