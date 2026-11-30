@@ -9,6 +9,7 @@ using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
+using WpfListBox = System.Windows.Controls.ListBox;
 using MediaBrush = System.Windows.Media.Brush;
 using MediaBrushes = System.Windows.Media.Brushes;
 using Ellipse = System.Windows.Shapes.Ellipse;
@@ -271,7 +272,7 @@ public partial class MainWindow : Window
 
     private void BrowseApplications(List<string> target)
     {
-        var dialog = new OpenFileDialog
+        var dialog = new Microsoft.Win32.OpenFileDialog
         {
             Title = "选择要加入规则的程序",
             Filter = "Windows 程序 (*.exe)|*.exe",
@@ -308,7 +309,7 @@ public partial class MainWindow : Window
     private void RemoveBlacklist_Click(object sender, RoutedEventArgs e) =>
         RemoveApplication(_settings.BlacklistApplications, BlacklistListBox);
 
-    private void RemoveApplication(List<string> target, ListBox list)
+    private void RemoveApplication(List<string> target, WpfListBox list)
     {
         if (list.SelectedItem is not string selected)
             return;
