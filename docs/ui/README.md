@@ -11,6 +11,8 @@
 | `verify-by-agent-1..5.png` | 我在发布版上自己重截的五个页签 | 独立复核，不依赖 UI 委托方的自述 |
 | `verify-warning.png` | 「虚拟数位板 + 总是开启」的风险横幅 | 安全提示确实会出现在这个组合下 |
 | `stable-windowed-*.png` / `stable-fullscreen-*.png` | osu!stable 窗口模式与独占全屏下，虚拟笔点击返回按钮前后的画面 | 端到端证据：画面切换 + 按钮进入悬停态 |
+| `lazer-tablet-settings-*.jpg` | lazer 自己的设置页（Ctrl+O → 搜索 tablet）：设备未挂载时显示「未检测到数位板」，挂载后显示设备名与 5:3 区域框、重置/等比按钮、X 偏移 | 证明 OTD 把设备与区域参数交给了游戏内 UI |
+| `lazer-main-menu.jpg` | lazer 主菜单（F12 由游戏自己截图） | 用来说明 lazer 在菜单里不绘制光标，因此"像素差分找光标"不可作为判据 |
 | `CHANGES.md` | 控件改名/删除/新增的逐项映射表 | 供后续维护者对照旧 `x:Name` 与新 `x:Name` |
 
 判据说明：稳定版客户端在无鼠标移动时会淡出自己画的光标，歌曲列表页背景还有动画，所以**没有**用
