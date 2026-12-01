@@ -8,6 +8,8 @@
 
 **English documentation: [README.en.md](README.en.md)**
 
+**下载 / Download: [https://github.com/ShakeCrane/Touchpad2Tablet/releases/tag/v1.0.0](https://github.com/ShakeCrane/Touchpad2Tablet/releases/tag/v1.0.0)**
+
 ---
 
 ## 状态
