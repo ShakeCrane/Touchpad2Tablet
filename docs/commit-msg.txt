@@ -1,0 +1,10 @@
+docs: record the lazer tablet-detection evidence and a living acceptance table
+
+lazer's embedded OpenTabletDriver now reports:
+  Tablet detected (vid5935)
+  Initializing device 'Touchpad2Tablet Virtual Tablet'
+  Using report parser type 'Genius.GeniusReportParserV2'
+  Detect: Found tablet 'Waltop Slim Tablet 5.8 inch'
+so the Tablet settings section has a device behind it. Closing lazer also detaches the virtual
+device automatically (usbip port is empty afterwards), which is the safety property the product
+depends on. Everything still unverified is listed explicitly instead of being implied.
