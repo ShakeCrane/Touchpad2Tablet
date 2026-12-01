@@ -40,6 +40,9 @@ public partial class MainWindow : Window
     private long _multiFrames;
     private long _penWrites;
     private readonly DispatcherTimer _statsTimer = new() { Interval = TimeSpan.FromSeconds(2) };
+    private const int FrameLatencyMask = 255;
+    private readonly int[] _frameLatencyMicroseconds = new int[256];
+    private int _frameLatencyIndex;
     private long _lastStatsFrames;
     private long _lastStatsPenWrites;
     private bool _lastTouchpadEnabled = true;
@@ -1207,6 +1210,21 @@ public partial class MainWindow : Window
 
     private void Receiver_Frame(TouchFrame frame)
     {
+        var startedTicks = Stopwatch.GetTimestamp();
+        try
+        {
+            Receiver_FrameCore(frame);
+        }
+        finally
+        {
+            var elapsedUs = (Stopwatch.GetTimestamp() - startedTicks) * 1_000_000L / Stopwatch.Frequency;
+            _frameLatencyMicroseconds[Interlocked.Increment(ref _frameLatencyIndex) & FrameLatencyMask] =
+                (int)Math.Min(elapsedUs, int.MaxValue);
+        }
+    }
+
+    private void Receiver_FrameCore(TouchFrame frame)
+    {
         Interlocked.Increment(ref _frameCount);
         var points = frame.Points.ToArray();
         var contactCount = frame.ContactCount;
@@ -1297,6 +1315,24 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Keeps the source filter aligned with the exact pixel position the pen was sent to.</summary>
+    /// <summary>Percentile of the frame-handling time over the last 256 frames, in microseconds.</summary>
+    private int FrameLatencyPercentile(double fraction)
+    {
+        var values = new List<int>(256);
+        foreach (var value in _frameLatencyMicroseconds)
+        {
+            if (value > 0)
+                values.Add(value);
+        }
+
+        if (values.Count == 0)
+            return 0;
+
+        values.Sort();
+        var index = (int)Math.Round((values.Count - 1) * fraction);
+        return values[Math.Clamp(index, 0, values.Count - 1)];
+    }
+
     private void UpdateGate((double X, double Y) mapped)
     {
         var gate = _mouseGate;
@@ -1365,6 +1401,7 @@ public partial class MainWindow : Window
 
         _lastStatsFrames = frames;
         _lastStatsPenWrites = penWrites;
+        AppLog.Write($"latency: frame p50={FrameLatencyPercentile(0.50)}us p95={FrameLatencyPercentile(0.95)}us");
         AppLog.Write($"stats: frames={frames} single={Interlocked.Read(ref _singleFrames)} "
             + $"multi={Interlocked.Read(ref _multiFrames)} penWrites={penWrites} "
             + $"gateSuppressed={_mouseGate?.SuppressedCount} gatePassed={_mouseGate?.PassedCount} gatePromoted={_mouseGate?.PromotedCount}");
