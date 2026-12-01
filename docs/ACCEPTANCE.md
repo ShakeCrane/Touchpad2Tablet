@@ -31,6 +31,7 @@
 | osu!lazer：绝对笔输入可用 | **PASS（用户反馈）** | 用户在 2026-12-01 确认"lazer 可以了"（当时为 SDL3 Pen 路径） |
 | osu!lazer：Tablet 设置识别设备 | **PASS（游戏内 UI 截图）** | 用 `Ctrl+O` 打开设置、键盘输入 `tablet` 过滤：设备挂载前该区显示「未检测到数位板！」（`docs/ui/lazer-tablet-settings-empty.jpg`）；把虚拟数位板挂上后同一页面直接显示**设备名 `Waltop Slim Tablet 5.8"`**、5:3 区域框、「重置为全板映射」「与当前游戏宽高比一致」以及 `X 轴偏移量 63.5`（`docs/ui/lazer-tablet-settings-detected.jpg`），说明 OTD 不仅识别了设备，还把它的区域/偏移参数交给了游戏内设置 UI |
 | osu!lazer：Tablet handler 在输入管线里处于激活状态 | **PASS（游戏端）** | 游戏自己的 `%APPDATA%\osu\input.json` 里 `OpenTabletDriverHandler` 为 `"IsActive": true`，且带着 **`AreaSize` 99.65 × 59.67 mm（5:3，正是我们描述符声明的比例）**、`AreaOffset` 63.5 / 38.1、`Rotation` 0.0、`PressureThreshold` 0.0，`OutputAreaSize` 为整屏。这说明游戏内的区域/偏移/旋转/压力阈值确实是**针对我们的设备**保存并由 OTD handler 消费的（不是一条日志，而是游戏的持久配置） |
+| osu!lazer：笔点击被游戏处理 | **PASS（游戏端）** | lazer 主菜单按 `P` 会弹出工具栏与菜单浮层（`docs/ui/lazer-main-menu-overlay.jpg`，同时证明键盘输入可达）；此时用**虚拟数位板**点击一次（`game-click --tablet`）→ 浮层关闭、画面变化 41.8%。说明 lazer 确实在消费我们设备的报告（`OTD → MouseButtonInputFromPen → 菜单关闭`）。点击落点会按 lazer 自己的 Tablet 区域映射偏移，所以"要点到某个具体按钮"需要按该映射换算，这一项留给真人手感验证 |
 | osu!lazer：窗口 / 无边框 / 独占全屏 三态 | **NOT TESTED** | 未逐态实测 |
 | osu!stable：窗口模式，笔位置精确命中 UI 元素 | **PASS（游戏端）** | `game-click` 把笔停在客户区 fraction (0.026, 0.024)（左上返回按钮）并按下：画面变化 **15.1%**，after 截图里该按钮进入悬停态、背景由灰变彩（`docs/ui/stable-windowed-after-click.png`）。说明 stable 既收到绝对位置也收到提升左键 |
 | osu!stable：像素差分找光标 | 不可靠，已弃用作唯一判据 | stable 无鼠标移动时会淡出光标，且歌曲列表页背景有动画；探针已改为持续微抖悬停帧并支持导出中位数帧，但仍改用上面的 UI 反应作为判据 |
