@@ -44,7 +44,9 @@ Start-Process $probe -ArgumentList 'usbip-serve','3240','120'   # 另开窗口�
 
 - `usbip port` 显示 `Waltop International Corp. : Slim Tablet 5.8" (172f:0032)`；
 - HidSharp 视图 `maxIn=8`、`canOpen=True`；
-- `sysinfo` 里出现 `EXTERNAL_PEN "Touchpad2Tablet Virtual Tablet"`。
+- `sysinfo` 里出现 `EXTERNAL_PEN "Touchpad2Tablet Virtual Tablet"`。注意：Windows 只在设备**开始发送报告后**才登记这个指针设备，所以要用会持续发报告的服务器复现：
+  `Start-Process $probe -ArgumentList 'usbip-serve','3240','60','--sweep'`（会带动真实光标，几秒即可）。
+  只挂载不发报告时，`sysinfo` 里看不到它，但 PnP 节点「符合 HID 标准的手写笔」已经存在。
 
 收尾（务必执行，否则设备会留在系统里）：
 

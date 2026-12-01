@@ -18,7 +18,7 @@
 | 旧式应用收到提升鼠标（osu!stable 依赖） | **PASS（仪器）** | 不消费 WM_POINTER 的窗口收到提升 DOWN/UP（带 `0xFF5157xx` 标记），系统光标跟随 |
 | 指针感知窗口不收到提升鼠标 | **PASS（仪器）** | 消费 WM_POINTER 的窗口连续 3 轮 0 条提升消息 → 证明 lazer 的"拖拽"不是提升事件造成 |
 | 虚拟数位板 USB/IP 协议 | **PASS（仪器）** | `usbip-selftest` 29/29（devlist/import/描述符/类请求/中断报告/顺序/unlink/stall/重连） |
-| 虚拟数位板被 Windows 枚举 | **PASS（仪器）** | `USB\VID_172F&PID_0032\T2T-0001` 状态 OK；`HID\VID_172F&PID_0032\3&1EBC39A9&0&0000` ="符合 HID 标准的手写笔"；`GetPointerDevices` → `EXTERNAL_PEN "Touchpad2Tablet Virtual Tablet"` |
+| 虚拟数位板被 Windows 枚举 | **PASS（仪器）** | `USB\VID_172F&PID_0032\T2T-0001` 状态 OK；`HID\VID_172F&PID_0032\3&1EBC39A9&0&0000` ="符合 HID 标准的手写笔"；`GetPointerDevices` → `EXTERNAL_PEN "Touchpad2Tablet Virtual Tablet"`；补充实测：**只有设备开始发送报告后** Windows 才会把它登记为指针设备（未发报告时只有 PnP 节点「符合 HID 标准的手写笔」），所以用 `usbip-serve --sweep` 复现时才看到 `EXTERNAL_PEN "Touchpad2Tablet Virtual Tablet"` |
 | HidSharp 视图满足 OTD 匹配门槛 | **PASS（仪器）** | `maxIn=8`（= Waltop 配置要求）、`canOpen=True`（EXTERNAL_PEN 不被系统独占） |
 | **lazer 内嵌 OTD 识别虚拟数位板** | **PASS（游戏端）** | `%APPDATA%\osu\logs\1796139752.input.log`：`Tablet detected (vid5935)` → `Initializing device 'Touchpad2Tablet Virtual Tablet'` → `Using report parser type 'Genius.GeniusReportParserV2'` → **`Detect: Found tablet 'Waltop Slim Tablet 5.8"'`**（3 条 feature 初始化写入失败，符合预期且被 OTD 忽略） |
 | 激活时挂载 / 失活自动卸载 | **PASS（仪器）** | lazer 前台时 app 日志 `capture start … 已连接虚拟数位板（端口 1，172F:0032）`；关闭 lazer 后 `capture stop` 且 `usbip port` 为空 |
