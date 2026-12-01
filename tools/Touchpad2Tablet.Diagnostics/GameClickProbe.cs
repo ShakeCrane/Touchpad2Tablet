@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using Touchpad2Tablet.Core.Input;
 using Touchpad2Tablet.Core.Output;
+using Touchpad2Tablet.VirtualTablet;
 
 namespace Touchpad2Tablet.Diagnostics;
 
@@ -39,13 +40,41 @@ internal static class GameClickProbe
             return 1;
         }
 
-        if (!VMultiPenOutput.TryOpen(out var output, out var detail) || output is null)
+        var useTablet = args.Contains("--tablet", StringComparer.OrdinalIgnoreCase);
+        VMultiPenOutput? vmulti = null;
+        UsbIpServer? server = null;
+        string? usbip = null;
+        var attachedPort = 0;
+
+        if (useTablet)
+        {
+            usbip = FindUsbipClient();
+            if (usbip is null)
+            {
+                Console.WriteLine("usbip.exe not found; install the signed USB/IP client driver first");
+                return 1;
+            }
+
+            server = new UsbIpServer();
+            server.Start();
+            var attach = RunClient(usbip, "attach -r 127.0.0.1 -b 1-1 -t");
+            if (!TryParsePort(attach, out attachedPort))
+            {
+                Console.WriteLine("attach failed: " + attach.Trim());
+                server.StopAsync().GetAwaiter().GetResult();
+                return 1;
+            }
+
+            Console.WriteLine($"tablet attached on port {attachedPort}; waiting for the HID collection");
+            Thread.Sleep(1500);
+        }
+        else if (!VMultiPenOutput.TryOpen(out vmulti, out var detail) || vmulti is null)
         {
             Console.WriteLine("pen output unavailable: " + detail);
             return 1;
         }
 
-        using (output)
+        try
         {
             GetClientRect(target.MainWindowHandle, out var client);
             var origin = default(Point);
@@ -79,20 +108,39 @@ internal static class GameClickProbe
             double ny(double y) => Math.Clamp((y - screenY) / (double)Math.Max(1, screenHeight - 1), 0d, 1d);
 
             // Hover first so the game has the cursor there, then a short, real click.
+            void Send(bool tipDown)
+            {
+                if (server is not null)
+                {
+                    server.State.Publish(
+                        (ushort)Math.Round(nx(penX) * TabletPenReport.MaxX),
+                        (ushort)Math.Round(ny(penY) * TabletPenReport.MaxY),
+                        tipDown,
+                        tipDown ? (ushort)2048 : (ushort)0);
+                }
+                else
+                {
+                    vmulti!.SendPen(nx(penX), ny(penY), tipDown, tipDown ? (ushort)2048 : (ushort)0);
+                }
+            }
+
             for (var frame = 0; frame < 3; frame++)
             {
-                output.SendPen(nx(penX), ny(penY), tipDown: false, pressure: 0);
+                Send(tipDown: false);
                 Thread.Sleep(12);
             }
 
             Thread.Sleep(120);
             for (var frame = 0; frame < 3; frame++)
             {
-                output.SendPen(nx(penX), ny(penY), tipDown: true, pressure: 2048);
+                Send(tipDown: true);
                 Thread.Sleep(14);
             }
 
-            output.Release();
+            if (server is not null)
+                server.State.Publish(0, 0, tipDown: false, pressure: 0, inRange: false);
+            else
+                vmulti!.Release();
             Thread.Sleep(1600);
 
             var after = Capture(origin.X, origin.Y, width, height);
@@ -123,6 +171,59 @@ internal static class GameClickProbe
                 : "FAIL: the screen barely changed, so the game did not react at that position.");
             return pass ? 0 : 3;
         }
+        finally
+        {
+            vmulti?.Dispose();
+            if (server is not null)
+            {
+                if (usbip is { } client && attachedPort != 0)
+                    RunClient(client, $"detach -p {attachedPort}");
+                try { server.StopAsync().GetAwaiter().GetResult(); } catch { }
+                try { server.DisposeAsync().AsTask().GetAwaiter().GetResult(); } catch { }
+            }
+        }
+    }
+
+    private static string? FindUsbipClient()
+    {
+        var candidates = new[]
+        {
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "USBip", "usbip.exe"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "USBip", "usbip.exe")
+        };
+        return candidates.FirstOrDefault(File.Exists);
+    }
+
+    private static string RunClient(string client, string arguments)
+    {
+        using var process = new System.Diagnostics.Process
+        {
+            StartInfo = new System.Diagnostics.ProcessStartInfo(client, arguments)
+            {
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+                CreateNoWindow = true
+            }
+        };
+        process.Start();
+        var output = process.StandardOutput.ReadToEnd() + process.StandardError.ReadToEnd();
+        process.WaitForExit(20000);
+        return output;
+    }
+
+    private static bool TryParsePort(string output, out int port)
+    {
+        foreach (var line in output.Split('\n').Reverse())
+        {
+            var trimmed = line.Trim();
+            if (trimmed.Length is > 0 and <= 3 && trimmed.All(char.IsAsciiDigit)
+                && int.TryParse(trimmed, out port) && port > 0)
+                return true;
+        }
+
+        port = 0;
+        return false;
     }
 
     private static void SaveIfRequested(string label, byte[] bgra, int width, int height)

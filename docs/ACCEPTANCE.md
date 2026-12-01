@@ -41,7 +41,7 @@
 | 干净配置首启（无 settings.json） | **PASS（仪器）** | 把 `%LOCALAPPDATA%\Touchpad2Tablet` 改名后启动便携版：自动生成含安全默认值的 `settings.json`（白名单、仅移动、过滤开启、VMulti），无残留迁移日志 |
 | 便携版在含空格与中文的路径下运行 | **PASS（仪器）** | 复制到 `C:\Users\…\Desktop\测试 目录\子目录\` 后正常启动并写日志 |
 | osu!lazer：数位板热插拔识别 / 断开 | **PASS（游戏端）** | 探针运行期间 lazer 日志：`Found tablet 'Waltop Slim Tablet 5.8"'`；探针卸载后：`Device: Device disconnected` + `Remove: 1`，OTD 干净收尾 |
-| osu!lazer：报告消费的**可视化**证据 | **NOT TESTED** | 用 `game-screen-tablet`（探针自建 USB/IP 服务、直接驱动虚拟笔）测过三位置：A1→A2 稳定（3.7k 像素变化，目标区 0），但 lazer 菜单背景/列表本身在动画（control 区变化 4.8k–6.4k），差分无法把光标从噪声里分离。间接证据充分（OTD 用 `GeniusReportParserV2` 初始化了设备并持续读取），但"肉眼可见光标跟随"仍需真人或静态界面 |
+| osu!lazer：报告消费的可视化证据 | **部分证据（需真人收尾）** | 用 `game-screen-tablet`（探针自建 USB/IP 服务、直接驱动虚拟笔）测过三位置：A1→A2 稳定（3.7k 像素变化，目标区 0），但 lazer 菜单背景/列表本身在动画（control 区变化 4.8k–6.4k），差分无法把光标从噪声里分离。新增的 `game-click --tablet` 用虚拟数位板后端点击 lazer 主菜单 logo 得到 35.8% 画面变化，但该页背景本身在轮播，仍不足以单独定论。**已证实**：OTD 用 `GeniusReportParserV2` 初始化设备并在整段挂载期间持续持有；**待真人确认**：肉眼可见的光标跟随/点击生效 |
 | 游戏内映射（stable 的绝对输入设置 / lazer 的 OTD 区域） | **NOT TESTED** | lazer 的 Tablet 区域/旋转需真人手指操作后在游戏内观察 |
 
 ## C. 稳定性与共存
