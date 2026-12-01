@@ -54,6 +54,10 @@ public partial class MainWindow : Window
     /// <summary>Environment.TickCount64 of the last frame that produced a pen write.</summary>
     private long _lastPenWriteTick;
     private bool _penHeldStale;
+    /// <summary>When the tablet backend should be tried again (zero when no retry is pending).</summary>
+    private DateTime _tabletRetryAtUtc;
+    /// <summary>How many consecutive tablet retries were attempted for this activation.</summary>
+    private int _tabletRetryAttempts;
     private bool _receiverStartFailed;
     /// <summary>When the next capture-start attempt is allowed after a failure (5s cooldown).</summary>
     private DateTime _receiverRetryAfterUtc = DateTime.MinValue;
@@ -294,6 +298,8 @@ public partial class MainWindow : Window
             _receiverStartFailed = false;
             _receiverRetryAfterUtc = DateTime.MinValue;
             _lastReceiverError = null;
+            _tabletRetryAtUtc = DateTime.MinValue;
+            _tabletRetryAttempts = 0;
             if (_serviceActive)
                 StartBackgroundCapture();
             else
@@ -957,6 +963,16 @@ public partial class MainWindow : Window
                     _tablet.Dispose();
                     _tablet = null;
                     useTablet = false;
+
+                    // Keep trying for a while: the usual cause is transient (the port is still held by
+                    // a previous instance, or the driver is still starting), and the user explicitly
+                    // asked for this backend.
+                    if (_tabletRetryAttempts < 3)
+                    {
+                        _tabletRetryAttempts++;
+                        _tabletRetryAtUtc = DateTime.UtcNow.AddSeconds(5);
+                        AppLog.Write($"tablet backend retry {_tabletRetryAttempts}/3 scheduled in 5s");
+                    }
                 }
             }
 
@@ -1176,6 +1192,15 @@ public partial class MainWindow : Window
 
         CheckStaleContact();
         CheckTabletAttachment();
+
+        if (_tabletRetryAtUtc != DateTime.MinValue && DateTime.UtcNow >= _tabletRetryAtUtc)
+        {
+            _tabletRetryAtUtc = DateTime.MinValue;
+            AppLog.Write("retrying the virtual tablet backend");
+            StopCapture();
+            EvaluateActivationState();
+            return;
+        }
 
         var frames = Interlocked.Read(ref _frameCount);
         var penWrites = Interlocked.Read(ref _penWrites);
