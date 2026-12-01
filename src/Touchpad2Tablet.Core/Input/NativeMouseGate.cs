@@ -33,6 +33,11 @@ public sealed class NativeMouseGate : IDisposable
     private readonly object _state = new();
     private Thread? _thread;
     private IntPtr _hook;
+    /// <summary>
+    /// Kept in a field on purpose: SetWindowsHookEx stores only a function pointer, so an inline
+    /// delegate can be garbage collected and the next mouse message would jump into freed memory.
+    /// </summary>
+    private readonly HookDelegate _hookProc;
     private uint _threadId;
     private volatile bool _stop;
     private bool _disposed;
@@ -47,6 +52,13 @@ public sealed class NativeMouseGate : IDisposable
     private long _suppressed;
     private long _passed;
     private long _promoted;
+
+    private NativeMouseGate()
+    {
+        // Rooting the delegate here (rather than at the SetWindowsHookEx call site) is what keeps the
+        // unmanaged hook from jumping into collected memory after a garbage collection.
+        _hookProc = HookProc;
+    }
 
     public long SuppressedCount => Interlocked.Read(ref _suppressed);
     public long PassedCount => Interlocked.Read(ref _passed);
@@ -136,7 +148,7 @@ public sealed class NativeMouseGate : IDisposable
         try
         {
             _threadId = GetCurrentThreadId();
-            _hook = SetWindowsHookEx(WhMouseLl, HookProc, IntPtr.Zero, 0);
+            _hook = SetWindowsHookEx(WhMouseLl, _hookProc, IntPtr.Zero, 0);
             if (_hook == IntPtr.Zero)
                 LastError = "SetWindowsHookEx(WH_MOUSE_LL) 失败：" + new Win32Exception(Marshal.GetLastWin32Error()).Message;
         }
@@ -243,7 +255,16 @@ public sealed class NativeMouseGate : IDisposable
         _stop = true;
 
         if (_threadId != 0)
-            PostThreadMessage(_threadId, 0x0012 /* WM_QUIT */, UIntPtr.Zero, IntPtr.Zero);
+        {
+            // The thread signals _ready before GetMessage creates its queue, so this post can lose
+            // the race with ERROR_INVALID_THREAD_ID. Retry briefly instead of leaking a global hook.
+            for (var attempt = 0; attempt < 20; attempt++)
+            {
+                if (PostThreadMessage(_threadId, 0x0012 /* WM_QUIT */, UIntPtr.Zero, IntPtr.Zero))
+                    break;
+                Thread.Sleep(25);
+            }
+        }
 
         if (_thread is { } thread && Thread.CurrentThread != thread)
             thread.Join(TimeSpan.FromSeconds(2));

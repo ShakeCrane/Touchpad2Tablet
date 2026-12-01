@@ -116,7 +116,7 @@ public static class PointerInterop
         public int TiltY;
     }
 
-    [StructLayout(LayoutKind.Sequential)]
+    [StructLayout(LayoutKind.Sequential, Size = 152)]
     public struct PointerTypeInfo
     {
         public int Type;
