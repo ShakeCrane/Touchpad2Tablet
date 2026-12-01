@@ -2,7 +2,7 @@ name: Build
 
 on:
   push:
-    branches: [main]
+    branches: [main, "release/**"]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -19,14 +19,21 @@ jobs:
           dotnet-version: 10.0.x
       - name: Build WPF application
         run: dotnet build src/Touchpad2Tablet.App/Touchpad2Tablet.App.csproj -c Release
+      - name: Run unit tests
+        run: dotnet test tests/Touchpad2Tablet.Tests/Touchpad2Tablet.Tests.csproj -c Release --no-build
+      - name: Build diagnostics tool
+        run: dotnet build tools/Touchpad2Tablet.Diagnostics/Touchpad2Tablet.Diagnostics.csproj -c Release
       - name: Publish self-contained Windows x64 test build
         run: dotnet publish src/Touchpad2Tablet.App/Touchpad2Tablet.App.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=None -p:DebugSymbols=false -o publish/win-x64
       - name: Include notices
         shell: pwsh
         run: |
           Copy-Item README.md publish/win-x64/
+          Copy-Item README.en.md publish/win-x64/
           Copy-Item LICENSE publish/win-x64/
           Copy-Item THIRD-PARTY-NOTICES.md publish/win-x64/
+          New-Item -ItemType Directory -Force -Path publish/win-x64/tools | Out-Null
+          Copy-Item tools/install-virtual-tablet.ps1 publish/win-x64/tools/
           Copy-Item third_party/OTD-TouchPad-Support/upstream/LICENSE publish/win-x64/LICENSE-OpenTabletDriver-LGPL-3.0.txt
           Copy-Item third_party/HidSharp/LICENSE.txt publish/win-x64/LICENSE-HidSharp-Apache-2.0.txt
           Copy-Item third_party/HidSharp/NOTICE.txt publish/win-x64/NOTICE-HidSharp.txt
