@@ -122,6 +122,43 @@ pointer 事件、也不移动光标（同一进程内 `SendInput` 绝对鼠标�
 `ptp-caps` 的 `HIDP_BUTTON_CAPS` 字段偏移仍在校准（本机步长 64 字节、usage 联合体在 +56），
 汇总行的 yes/no 暂不可信，以原始十六进制 dump 为准。**真实触点仍需真人验证**——这是本阶段唯一的剩余输入侧未知。
 
+## 7.5 笔 → 旧式鼠标提升的真实规则（2026-12-01 实测）
+
+`pipeline-test` 现在同时统计两类窗口收到的"提升鼠标消息"，并用
+`GetMessageExtraInfo() & 0xFFFFFF00 == 0xFF515700` 判断一条鼠标消息是否由触摸/笔合成
+（低字节为标志位，普通鼠标为 0）：
+
+| 窗口类型 | WM_POINTER | 提升鼠标消息 | 结论 |
+|---|---|---|---|
+| 消费 WM_POINTER 的窗口（返回 0，不交给 DefWindowProc） | 收到 | **0**（连续 3 轮 0/0/0） | Windows 对"指针感知"窗口**不再**补发旧式鼠标事件 |
+| 不消费 WM_POINTER 的窗口（交给 DefWindowProc） | 收到 | 收到 DOWN/UP（带 0xFF5157xx 标记），系统光标跟随 | osu!stable 依赖的正是这条路径 |
+
+由此修正了此前的一个错误假设：**osu!lazer 的 SDL3 窗口自己处理 WM_POINTER，因此它根本收不到
+"提升的左键"**，"按下笔尖后变成拖拽鼠标"不是 Windows 补发旧式事件造成的。真实原因是本设备的
+物理性质：触摸板没有悬停态，手指一落下就是接触；旧版对每个接触帧都发"笔尖按下"，于是每次移动
+光标都是按住左键的拖拽（osu! 内可正常击打，菜单里会拖动滑块）。
+
+产品因此改为可配置的点击语义（`PenClickMode`）：
+
+| 模式 | 行为 | 适用 |
+|---|---|---|
+| `MoveOnly`（默认，settings schema 1） | 只发移动/悬停，永不按下笔尖 | osu! 用键盘击打、只要绝对定位；菜单里不会误拖 |
+| `ContactClicks` | 手指接触期间笔尖保持按下 | 想用笔尖点按的玩家；菜单里等于按住左键拖动 |
+
+旧配置在首次启动时由 schema 1 迁移为 `MoveOnly`，并在 `app-*.log` 里留一行记录，可用主界面的
+复选项改回。
+
+同时 `NativeMouseGate` 的判定被抽成纯函数 `MouseGatePolicy.ShouldSuppress`（有单元测试）：
+
+- 注入事件永不拦截；
+- 笔尖不在接触态时什么都不拦；
+- **真实鼠标按键永不吞掉**（它们没有 0xFF5157xx 标记），只有"笔提升出来的按键"且处于笔专用模式、
+  位置在笔尖处时才拦——这是给独占全屏等边界情况留的安全网；
+- 位置等于笔尖的移动永远放行，否则光标会冻住。
+
+`pipeline-test` 新增悬停检查，证明 `MoveOnly` 下光标仍跟随笔尖且没有任何提升按键：
+`hover move-only expected=(767,264) actual=(768,264) distance=1.0px promotedButtons=0 PASS`。
+
 ## 8. 仍未验证 / 已知边界
 
 - **osu!lazer 内置 Tablet 设置**：lazer 把 OpenTabletDriver 作为库内嵌，设备配置表编译在内嵌资源里
