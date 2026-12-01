@@ -7,9 +7,13 @@
     <AssemblyName>Touchpad2Tablet.Diagnostics</AssemblyName>
     <RootNamespace>Touchpad2Tablet.Diagnostics</RootNamespace>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
-    <NoWarn>$(NoWarn);CA1416</NoWarn>
+    <NoWarn>$(NoWarn);CA1416;CA2216</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Touchpad2Tablet.Core\Touchpad2Tablet.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\..\third_party\OTD-TouchPad-Support\upstream\OpenTabletDriver\Devices\AsusTouchpad\TouchpadNative.cs" Link="ThirdParty\TouchpadNative.cs" />
+    <Compile Include="..\..\third_party\OTD-TouchPad-Support\upstream\OpenTabletDriver\Devices\AsusTouchpad\GenericTouchpad.cs" Link="ThirdParty\GenericTouchpad.cs" />
   </ItemGroup>
 </Project>

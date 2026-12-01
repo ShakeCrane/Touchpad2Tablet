@@ -1,4 +1,4 @@
-using System.Runtime.InteropServices;
+﻿using System.Runtime.InteropServices;
 using System.Text;
 using Touchpad2Tablet.Core.Hid;
 
@@ -31,6 +31,7 @@ internal static class Program
                 "vmulti-pen" => VMultiPenProbe.Run(args.Skip(1).ToArray()),
                 "pipeline-test" => PipelineTestProbe.Run(args.Skip(1).ToArray()),
                 "ptp-caps" => PtpCapsProbe.Run(args.Skip(1).ToArray()),
+                "frame-pipeline" => FramePipelineProbe.Run(args.Skip(1).ToArray()),
                 _ => Usage()
             };
         }
@@ -45,7 +46,7 @@ internal static class Program
     {
         Console.WriteLine(
             """
-            Touchpad2Tablet.Diagnostics 閳?HID evidence probe
+            Touchpad2Tablet.Diagnostics 闁?HID evidence probe
 
               list [filter]        list every present HID collection with its real caps
               descriptor <filter>  hex dump the report descriptor of matching collections
@@ -195,6 +196,7 @@ internal static class Program
         return 0;
     }
 }
+
 
 
 
