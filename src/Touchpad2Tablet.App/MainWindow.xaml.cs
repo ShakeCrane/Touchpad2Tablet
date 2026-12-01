@@ -1144,25 +1144,17 @@ public partial class MainWindow : Window
         if (gate is null)
             return;
 
-        // Applications that read the pen stream themselves (osu!lazer) must not also see the
-        // promoted legacy button, which would arrive as a duplicate click.
-        gate.SetPenOnlyMode(IsPenAwareForeground());
+        // Pen-only mode is deliberately not guessed from the foreground process name: the
+        // measurement in docs/VIRTUAL-PEN-PROTOCOL.md shows a pointer-aware window receives zero
+        // promoted events in the first place, so the mode is unnecessary there, while a name
+        // heuristic could quietly swallow real clicks anywhere else. The capability stays in
+        // MouseGatePolicy (and its tests) for a future explicit setting.
+        gate.SetPenOnlyMode(false);
 
         var (originX, originY, width, height) = PointerInterop.VirtualScreen();
         var screenX = originX + (int)Math.Round(Math.Clamp(mapped.X, 0d, 1d) * Math.Max(1, width - 1));
         var screenY = originY + (int)Math.Round(Math.Clamp(mapped.Y, 0d, 1d) * Math.Max(1, height - 1));
         gate.UpdatePen(screenX, screenY, wroteReport: true);
-    }
-
-    /// <summary>True when the foreground application consumes WM_POINTER pen input itself.</summary>
-    private bool IsPenAwareForeground()
-    {
-        var name = _foregroundApplication?.ProcessName;
-        if (string.IsNullOrEmpty(name))
-            return false;
-
-        return name.Contains("lazer", StringComparison.OrdinalIgnoreCase)
-            || name.Equals("osu!lazer", StringComparison.OrdinalIgnoreCase);
     }
 
     private void DisposeMouseGate()
