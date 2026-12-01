@@ -55,6 +55,8 @@ public partial class MainWindow : Window
     /// <summary>Environment.TickCount64 of the last frame that produced a pen write.</summary>
     private long _lastPenWriteTick;
     private bool _penHeldStale;
+    /// <summary>Set when the touchpad reported its own removal; cleared by a device refresh.</summary>
+    private bool _deviceRemoved;
     /// <summary>When the tablet backend should be tried again (zero when no retry is pending).</summary>
     private DateTime _tabletRetryAtUtc;
     /// <summary>How many consecutive tablet retries were attempted for this activation.</summary>
@@ -351,8 +353,12 @@ public partial class MainWindow : Window
                 : $"{_foregroundApplication.DisplayName} · {_foregroundApplication.ExecutablePath ?? "路径不可读"}";
 
         var mappingPaused = _serviceActive && !TouchpadControl.Enabled;
-        StatusBadge.Text = !_serviceActive ? "已暂停" : mappingPaused ? "紧急暂停" : "工作中";
-        StatusDot.Fill = _serviceActive && !mappingPaused ? OkDotBrush : PauseDotBrush;
+        var hasOutput = _tablet is { IsRunning: true } || _vmultiOutput is not null;
+        StatusBadge.Text = !_serviceActive
+            ? "已暂停"
+            : mappingPaused ? "紧急暂停"
+            : hasOutput ? "工作中" : "仅预览";
+        StatusDot.Fill = _serviceActive && !mappingPaused && hasOutput ? OkDotBrush : PauseDotBrush;
         HeaderReasonText.Text = DescribeActivationReason();
 
         ActivationModeSummary.Text = $"当前模式：{mode}";
@@ -367,10 +373,11 @@ public partial class MainWindow : Window
             ServiceStatusText.Text = "已紧急暂停映射（Ctrl+Alt+F12 再按一次恢复）。";
         else if (SelectedDevice is null)
             ServiceStatusText.Text = "当前模式允许工作，但尚未选择可用的触摸板。";
-        else if (_receiver is not null && _tablet is { IsRunning: true })
-            ServiceStatusText.Text = "虚拟数位板已挂载：单指触摸=笔尖按下，离开或多指=抬笔。";
-        else if (_receiver is not null && _vmultiOutput is not null)
-            ServiceStatusText.Text = "虚拟笔输出已连接：单指触摸=笔尖按下，离开或多指=抬笔。";
+        else if (_receiver is not null && (_tablet is { IsRunning: true } || _vmultiOutput is not null))
+            ServiceStatusText.Text = (_tablet is { IsRunning: true } ? "虚拟数位板已挂载：" : "虚拟笔输出已连接：")
+                + (_settings.TipDownOnContact
+                    ? "单指触摸=笔尖按下，离开或多指=抬笔。"
+                    : "单指移动=笔尖位置，不按笔尖（仅移动）；需要点击请用键盘或打开“单指接触时按下笔尖”。");
         else if (_receiver is not null)
             ServiceStatusText.Text = "后台监听已启动，但未连接兼容 VMulti；当前仅预览，不输出笔输入。";
         else if (_receiverStartFailed)
@@ -536,6 +543,7 @@ public partial class MainWindow : Window
     {
         StopCapture();
         _receiverStartFailed = false;
+        _deviceRemoved = false;
         var oldPath = _settings.SelectedDevicePath;
         var oldSignature = _settings.SelectedDeviceSignature;
 
@@ -984,7 +992,7 @@ public partial class MainWindow : Window
         // _receiverStartFailed is deliberately not part of this guard: the cooldown timestamp set by
         // the failure path is what paces retries, otherwise one transient error disables input for
         // the rest of the session (which is exactly what happened in the field).
-        if (!_serviceActive || _receiver is not null)
+        if (!_serviceActive || _receiver is not null || _deviceRemoved)
             return;
 
         if (SelectedDevice is not { } device)
@@ -1392,6 +1400,9 @@ public partial class MainWindow : Window
     {
         Dispatcher.BeginInvoke(new Action(() =>
         {
+            // Keep the watchdog from re-opening the same dead handle: only a device refresh clears
+            // this, and that is exactly what the hint below asks for.
+            _deviceRemoved = true;
             StopCapture();
             _receiverStartFailed = true;
             InputPreviewText.Text = "触摸板已断开，请刷新设备列表。";
@@ -1434,6 +1445,11 @@ public partial class MainWindow : Window
             InputPreviewText.Text = "后台输入监听已停止。";
         if (ServiceStatusText is not null && !_serviceActive)
             ServiceStatusText.Text = "后台驻留正常，触摸板输入监听已暂停。";
+
+        // The card describes the mounted device, so it must follow the capture state; before this it
+        // only refreshed at startup and on the manual refresh button.
+        if (wasCapturing)
+            RefreshVMultiStatus();
     }
 
     private void RefreshVMulti_Click(object sender, RoutedEventArgs e)
@@ -1772,9 +1788,12 @@ internal static class SettingsStore
                 ? JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath)) ?? new AppSettings()
                 : new AppSettings();
         }
-        catch
+        catch (Exception ex)
         {
-            return new AppSettings { SchemaVersion = AppSettings.CurrentSchema };
+            // A corrupt profile must not look like a fresh install (that would also change first-run
+            // behaviour): say what happened and start from defaults.
+            AppLog.Write("settings could not be read, using defaults: " + ex);
+            return new AppSettings { SchemaVersion = AppSettings.CurrentSchema, WasCreated = true };
         }
 
         if (!storedProfileExisted)
@@ -1785,6 +1804,15 @@ internal static class SettingsStore
             settings.WasCreated = true;
             return settings;
         }
+
+        // Clamp whatever came out of the file to the ranges the UI offers, so a hand-edited or
+        // half-written profile cannot ask for a rotation the preview never shows.
+        settings.RotationDegrees = Math.Clamp(settings.RotationDegrees, -45, 45);
+        settings.PenPressure = Math.Clamp(settings.PenPressure, 1, 8191);
+        settings.AreaWidth = Math.Clamp(settings.AreaWidth, 1, 100);
+        settings.AreaHeight = Math.Clamp(settings.AreaHeight, 1, 100);
+        settings.AreaLeft = Math.Clamp(settings.AreaLeft, 0, 99);
+        settings.AreaTop = Math.Clamp(settings.AreaTop, 0, 99);
 
         var migration = SettingsMigration.Apply(settings.SchemaVersion, settings.TipDownOnContact);
         if (migration.Changed)

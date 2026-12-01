@@ -106,6 +106,14 @@ internal sealed class VirtualTabletBackend : IDisposable
 
         try
         {
+            if (_server is { } stale)
+            {
+                // A previous attempt left a listener behind; drop it before binding again.
+                try { stale.StopAsync().GetAwaiter().GetResult(); } catch { }
+                try { stale.DisposeAsync().AsTask().GetAwaiter().GetResult(); } catch { }
+                _server = null;
+            }
+
             var server = new UsbIpServer();
             server.Start();
             _server = server;
@@ -117,6 +125,9 @@ internal sealed class VirtualTabletBackend : IDisposable
                 client, $"attach -r 127.0.0.1 -b {BusId} -t", TimeSpan.FromSeconds(20));
             if (exitCode != 0 || !TryParseAttachedPort(output, out var port))
             {
+                // The CLI can have attached the device before failing or timing out, and then we do
+                // not know its port. Look it up by identity so no phantom pen stays in the system.
+                TryDetachOurDevice(client);
                 Detail = "attach 失败：" + (output.Trim() is { Length: > 0 } text ? text : $"exit {exitCode}");
                 Stop();
                 return false;
@@ -164,8 +175,19 @@ internal sealed class VirtualTabletBackend : IDisposable
             // Release through the captured reference: _server is already null, so calling Release()
             // here would silently publish nothing and leave a button pressed on a live device.
             server?.State.Publish(0, 0, tipDown: false, pressure: 0, inRange: false);
-            if (_port != 0 && ClientPath is { } client)
-                RunClient(client, $"detach -p {_port}", TimeSpan.FromSeconds(8));
+            if (ClientPath is { } client)
+            {
+                if (_port != 0)
+                {
+                    RunClient(client, $"detach -p {_port}", TimeSpan.FromSeconds(8));
+                }
+                else
+                {
+                    // The port was never recorded (attach failed or its output was unparseable), but
+                    // the driver may still hold our device: detach it by identity.
+                    TryDetachOurDevice(client);
+                }
+            }
         }
         catch
         {
@@ -192,6 +214,35 @@ internal sealed class VirtualTabletBackend : IDisposable
             {
                 // Ignore: nothing else references it.
             }
+        }
+    }
+
+    /// <summary>
+    /// Detaches every imported port that reports our virtual tablet identity. Used when the attached
+    /// port is unknown, so a failed attach can never leave the pen mounted behind a dead server.
+    /// </summary>
+    private static void TryDetachOurDevice(string client)
+    {
+        try
+        {
+            var (exitCode, output) = RunClient(client, "port", TimeSpan.FromSeconds(8));
+            if (exitCode != 0)
+                return;
+
+            var identity = $"{TabletDescriptors.VendorId:x4}:{TabletDescriptors.ProductId:x4}";
+            foreach (var block in output.Split("Port ", StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (!block.Contains(identity, StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                var digits = new string(block.TakeWhile(char.IsAsciiDigit).ToArray());
+                if (digits.Length is > 0 and <= 3 && int.TryParse(digits, out var port) && port > 0)
+                    RunClient(client, $"detach -p {port}", TimeSpan.FromSeconds(8));
+            }
+        }
+        catch
+        {
+            // Best effort: this runs on shutdown paths where throwing would hide the real failure.
         }
     }
 
