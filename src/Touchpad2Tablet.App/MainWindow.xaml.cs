@@ -1314,7 +1314,6 @@ public partial class MainWindow : Window
         AreaPreviewTouchDot.Visibility = Visibility.Visible;
     }
 
-    /// <summary>Keeps the source filter aligned with the exact pixel position the pen was sent to.</summary>
     /// <summary>Percentile of the frame-handling time over the last 256 frames, in microseconds.</summary>
     private int FrameLatencyPercentile(double fraction)
     {
@@ -1333,6 +1332,7 @@ public partial class MainWindow : Window
         return values[Math.Clamp(index, 0, values.Count - 1)];
     }
 
+    /// <summary>Keeps the source filter aligned with the exact pixel position the pen was sent to.</summary>
     private void UpdateGate((double X, double Y) mapped)
     {
         var gate = _mouseGate;
