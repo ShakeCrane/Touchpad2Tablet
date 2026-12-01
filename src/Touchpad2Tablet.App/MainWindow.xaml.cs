@@ -238,10 +238,11 @@ public partial class MainWindow : Window
             FooterStatus.Text = "Touchpad2Tablet 已在系统托盘运行。";
         }
 
-        // Enumerating from the constructor happens before the window exists; redo it once the window
-        // is real so the selection (and therefore the settings file) is always saved on a fresh
-        // profile.
-        RefreshDevices();
+        // The constructor already enumerated, but it ran before the window existed and before the
+        // first-run defaults were applied. Only repeat it when that first attempt could not settle on
+        // a device, so a normal start does not enumerate (and stop capture) twice.
+        if (SelectedDevice is null)
+            RefreshDevices();
 
         RefreshVMultiStatus();
         try
