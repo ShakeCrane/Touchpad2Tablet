@@ -21,7 +21,8 @@ public sealed record PointerSample(
     /// synthesized ("promoted") from touch or pen input. This is the only reliable way to tell a
     /// promoted event from a real mouse event; position and timing heuristics are not.
     /// </summary>
-    public const long PointerPromotionSignature = 0xFF515700;
+    /// <summary>Same signature the mouse gate uses; kept as an alias so both cannot drift apart.</summary>
+    public const long PointerPromotionSignature = Core.Input.MouseGatePolicy.PointerPromotionSignature;
 
     public bool IsPromotedPointerMessage => (ExtraInfo & 0xFFFFFF00L) == PointerPromotionSignature;
 
