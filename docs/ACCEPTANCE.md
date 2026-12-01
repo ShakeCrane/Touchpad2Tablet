@@ -52,8 +52,11 @@
 | 真实触摸板 → 笔输出链路（往返计数） | **PASS（仪器）** | 真实手指：`frames=940/single=929/penWrites=929`、`frames=1355/single=1342/penWrites=1342`，0 失败 |
 | 实体鼠标不被过滤 | **PASS（仪器）** | 单元测试 `RealMouseButtonsAreNeverSwallowed` + 过滤判据只拦 `0xFF5157xx` 提升事件 |
 | 高漫外接数位板共存 | **NOT TESTED** | 该板当前未连接 |
-| Alt+Tab / 锁屏 / 休眠 / 热插拔 / 崩溃无残留 | **NOT TESTED** | 未系统回归 |
-| 干净机安装/卸载/签名流程 | **NOT TESTED** | 无第二台机器/隔离 VM |
+| USB/IP 协议稳定性（重复运行） | **PASS（仪器）** | `usbip-selftest` 连跑 **12 次全过**（29 项 × 12 = 348 项检查，0 失败），无端口/句柄泄漏 |
+| 热插拔循环 | **PASS（仪器）** | 5 轮 `import → attach → detach` 全部成功且端口复用正常；结束后 `usbip port` 为空、无遗留 `VID_172F` 设备、无残留 usbip/探针进程 |
+| 干净机**构建**（CI） | **PASS（CI）** | GitHub Actions `windows-latest`：58/58 单测通过 → 自包含发布 → 打包上传（`Build` 与 `Release` 两个工作流均 success） |
+| Alt+Tab / 锁屏 / 休眠 / 崩溃无残留 | **NOT TESTED** | 锁屏/休眠需要人来解锁，未在无人值守时段执行 |
+| 干净机**运行**安装/卸载/签名流程 | **NOT TESTED** | 无第二台机器；本机已是"设备已发过一次"的状态 |
 
 ## D. 复现命令
 
