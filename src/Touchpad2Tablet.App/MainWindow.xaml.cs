@@ -48,6 +48,10 @@ public partial class MainWindow : Window
     private bool _foregroundIsSelf;
     private bool _serviceActive;
     private bool _receiverStartFailed;
+    /// <summary>When the next capture-start attempt is allowed after a failure (5s cooldown).</summary>
+    private DateTime _receiverRetryAfterUtc = DateTime.MinValue;
+    /// <summary>Last failure text, so a retry loop logs once per distinct cause instead of spamming.</summary>
+    private string? _lastReceiverError;
     private bool _loading = true;
     private bool _updatingRange;
     private bool _allowExit;
@@ -273,12 +277,14 @@ public partial class MainWindow : Window
         {
             _serviceActive = shouldBeActive;
             _receiverStartFailed = false;
+            _receiverRetryAfterUtc = DateTime.MinValue;
+            _lastReceiverError = null;
             if (_serviceActive)
                 StartBackgroundCapture();
             else
                 StopCapture();
         }
-        else if (_serviceActive && _receiver is null && !_receiverStartFailed)
+        else if (_serviceActive && _receiver is null && DateTime.UtcNow >= _receiverRetryAfterUtc)
         {
             StartBackgroundCapture();
         }
@@ -982,6 +988,17 @@ public partial class MainWindow : Window
             try { _vmultiOutput?.Dispose(); } catch { }
             _vmultiOutput = null;
             _receiverStartFailed = true;
+
+            // A transient failure - another process briefly holding the pen channel, for example -
+            // must not disable input until the user restarts the app. Log it once per distinct
+            // message and let the watchdog retry after a short cooldown.
+            if (!string.Equals(_lastReceiverError, ex.Message, StringComparison.Ordinal))
+            {
+                _lastReceiverError = ex.Message;
+                AppLog.Write("capture start failed: " + ex);
+            }
+
+            _receiverRetryAfterUtc = DateTime.UtcNow.AddSeconds(5);
             FooterStatus.Text = "无法启动后台输入监听：" + ex.Message;
         }
 
