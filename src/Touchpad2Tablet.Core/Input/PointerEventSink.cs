@@ -12,8 +12,18 @@ public sealed record PointerSample(
     int Y,
     uint Pressure,
     bool HasPressure,
-    long SourceDevice = 0)
+    long SourceDevice = 0,
+    long ExtraInfo = 0)
 {
+    /// <summary>
+    /// Magic value Windows stores in the message's extra info when a legacy mouse message was
+    /// synthesized ("promoted") from touch or pen input. This is the only reliable way to tell a
+    /// promoted event from a real mouse event; position and timing heuristics are not.
+    /// </summary>
+    public const long PointerPromotionSignature = 0xFF515700;
+
+    public bool IsPromotedPointerMessage => (ExtraInfo & 0xFFFFFF00L) == PointerPromotionSignature;
+
     public string TypeName => PointerType == 0
         ? "MOUSE"
         : PointerInterop.InputTypeName(PointerType);
@@ -21,7 +31,8 @@ public sealed record PointerSample(
     public override string ToString() =>
         $"{Message,-18} {TypeName,-8} id={PointerId} flags={PointerInterop.DescribeFlags(Flags)} "
         + $"({X},{Y})" + (HasPressure ? $" pressure={Pressure}" : string.Empty)
-        + (SourceDevice != 0 ? $" src=0x{SourceDevice:X}" : string.Empty);
+        + (SourceDevice != 0 ? $" src=0x{SourceDevice:X}" : string.Empty)
+        + (ExtraInfo != 0 ? $" extra=0x{ExtraInfo:X}" + (IsPromotedPointerMessage ? " (promoted)" : string.Empty) : string.Empty);
 }
 
 /// <summary>
@@ -227,7 +238,7 @@ public sealed class PointerEventSink : IDisposable
             _ => "WM_MOUSEMOVE"
         };
 
-        Sample?.Invoke(new PointerSample(name, 0, 0, 0, x, y, 0, false));
+        Sample?.Invoke(new PointerSample(name, 0, 0, 0, x, y, 0, false, 0, GetMessageExtraInfo()));
     }
 
     public void Stop()
@@ -327,4 +338,7 @@ public sealed class PointerEventSink : IDisposable
 
     [DllImport("user32.dll")]
     private static extern int GetMessagePos();
+
+    [DllImport("user32.dll")]
+    private static extern long GetMessageExtraInfo();
 }

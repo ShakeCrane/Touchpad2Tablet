@@ -22,6 +22,7 @@ namespace Touchpad2Tablet.App;
 public partial class MainWindow : Window
 {
     private readonly AppSettings _settings = SettingsStore.Load();
+    private readonly PenClickController _penClicks = new();
     private List<TouchpadDevice> _devices = new();
     private TouchpadReceiver? _receiver;
     private VMultiOutputDevice? _vmultiOutput;
@@ -121,7 +122,8 @@ public partial class MainWindow : Window
         _settings.BlacklistApplications ??= new List<string>();
         if (!new[] { ActivationPolicy.AlwaysOn, ActivationPolicy.Whitelist, ActivationPolicy.Blacklist, ActivationPolicy.AlwaysOff }
             .Contains(_settings.ActivationMode, StringComparer.OrdinalIgnoreCase))
-            _settings.ActivationMode = ActivationPolicy.AlwaysOn;
+            // Unknown/corrupt mode must fall back to the safe whitelist, never to always-on.
+            _settings.ActivationMode = ActivationPolicy.Whitelist;
         ActivationModeCombo.SelectedValue = _settings.ActivationMode;
         UpdateApplicationLists();
         UpdateTrayModeChecks();
@@ -130,6 +132,7 @@ public partial class MainWindow : Window
         InvertYCheckBox.IsChecked = _settings.InvertY;
         TipDownCheckBox.IsChecked = _settings.TipDownOnContact;
         SuppressNativeCheckBox.IsChecked = _settings.SuppressNativeMouseMove;
+        _penClicks.Mode = _settings.TipDownOnContact ? PenClickMode.ContactClicks : PenClickMode.MoveOnly;
 
         AreaLeftSlider.Value = Math.Clamp(_settings.AreaLeft, 0, 95);
         AreaTopSlider.Value = Math.Clamp(_settings.AreaTop, 0, 95);
@@ -499,6 +502,7 @@ public partial class MainWindow : Window
 
         _settings.TipDownOnContact = TipDownCheckBox.IsChecked == true;
         _settings.SuppressNativeMouseMove = SuppressNativeCheckBox.IsChecked == true;
+        _penClicks.Mode = _settings.TipDownOnContact ? PenClickMode.ContactClicks : PenClickMode.MoveOnly;
         SaveSettings();
         AppLog.Write($"output options: tipDown={_settings.TipDownOnContact} "
             + $"suppressNative={_settings.SuppressNativeMouseMove}");
@@ -642,7 +646,7 @@ public partial class MainWindow : Window
                     var mapped = CoordinateMapper.Map(points[0], _settings);
                     var x = (ushort)Math.Round(Math.Clamp(mapped.X, 0d, 1d) * 32767d);
                     var y = (ushort)Math.Round(Math.Clamp(mapped.Y, 0d, 1d) * 32767d);
-                    var tipDown = _settings.TipDownOnContact;
+                    var tipDown = _penClicks.OnFrame(mapped.X, mapped.Y, Environment.TickCount64);
                     output.SendPen(x, y, tipDown, tipDown ? (ushort)_settings.PenPressure : (ushort)0);
                     TouchpadControl.NotifyAbsoluteOutput();
                     UpdateGate(mapped, tipDown);
@@ -651,6 +655,7 @@ public partial class MainWindow : Window
                 }
                 else
                 {
+                    _penClicks.TryEndContact(out _, out _);
                     output.Release();
                     _mouseGate?.UpdatePen(false, 0, 0, false);
                     if (contactCount > 1)
@@ -679,10 +684,25 @@ public partial class MainWindow : Window
         if (gate is null)
             return;
 
+        // Applications with native pen support (osu!lazer) must not also receive the promoted
+        // legacy mouse button events, otherwise every pen-down stroke is interpreted as a drag.
+        gate.SetPenOnlyMode(IsPenAwareForeground());
+
         var (originX, originY, width, height) = PointerInterop.VirtualScreen();
         var screenX = originX + (int)Math.Round(Math.Clamp(mapped.X, 0d, 1d) * Math.Max(1, width - 1));
         var screenY = originY + (int)Math.Round(Math.Clamp(mapped.Y, 0d, 1d) * Math.Max(1, height - 1));
         gate.UpdatePen(tipDown, screenX, screenY, wroteReport: true);
+    }
+
+    /// <summary>True when the foreground application consumes WM_POINTER pen input itself.</summary>
+    private bool IsPenAwareForeground()
+    {
+        var name = _foregroundApplication?.ProcessName;
+        if (string.IsNullOrEmpty(name))
+            return false;
+
+        return name.Contains("lazer", StringComparison.OrdinalIgnoreCase)
+            || name.Equals("osu!lazer", StringComparison.OrdinalIgnoreCase);
     }
 
     private void DisposeMouseGate()
@@ -1046,6 +1066,10 @@ public partial class MainWindow : Window
 
 internal sealed class AppSettings
 {
+    /// <summary>Bumped whenever a stored value has to be reinterpreted; see <see cref="SettingsStore.Load"/>.</summary>
+    public const int CurrentSchema = 1;
+
+    public int SchemaVersion { get; set; }
     public string SelectedDevicePath { get; set; } = "";
     public string SelectedDeviceSignature { get; set; } = "";
     public bool StartWithWindows { get; set; } = false;
@@ -1060,8 +1084,12 @@ internal sealed class AppSettings
     public double AreaHeight { get; set; } = 100;
     public bool InvertX { get; set; }
     public bool InvertY { get; set; }
-    /// <summary>True = a single finger presses the pen tip; false = move-only (keyboard-tap play style).</summary>
-    public bool TipDownOnContact { get; set; } = true;
+    /// <summary>
+    /// True = a single finger presses the pen tip; false = move-only (keyboard-tap play style).
+    /// A precision touchpad has no hover, so pressing the tip for every contact turns every cursor
+    /// movement into a held-button drag; move-only is therefore the default.
+    /// </summary>
+    public bool TipDownOnContact { get; set; }
     /// <summary>Digital pressure sent while the tip is down. The touchpad has no real pressure source.</summary>
     public int PenPressure { get; set; } = 2048;
     /// <summary>Filters the touchpad's own relative mouse movement while the virtual pen is active.</summary>
@@ -1081,16 +1109,31 @@ internal static class SettingsStore
 
     public static AppSettings Load()
     {
+        AppSettings settings;
         try
         {
-            return File.Exists(FilePath)
+            settings = File.Exists(FilePath)
                 ? JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath)) ?? new AppSettings()
                 : new AppSettings();
         }
         catch
         {
-            return new AppSettings();
+            return new AppSettings { SchemaVersion = AppSettings.CurrentSchema };
         }
+
+        if (settings.SchemaVersion < 1)
+        {
+            // Schema 1: the pen tip used to be pressed for every contact. Because a precision
+            // touchpad has no hover state that made every cursor movement a held-button drag, so
+            // stored profiles switch to move-only; the toggle in the window switches it back.
+            var wasPressingTip = settings.TipDownOnContact;
+            settings.TipDownOnContact = false;
+            settings.SchemaVersion = AppSettings.CurrentSchema;
+            AppLog.Write($"settings migrated to schema 1: tipDown {wasPressingTip} -> False (move-only)");
+            try { Save(settings); } catch { }
+        }
+
+        return settings;
     }
 
     public static void Save(AppSettings settings)

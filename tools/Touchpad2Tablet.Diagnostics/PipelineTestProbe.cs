@@ -38,11 +38,14 @@ internal static class PipelineTestProbe
             };
 
             var samples = new List<PointerSample>();
+            var promotedWhileConsuming = 0;
             using var sink = new PointerEventSink();
             sink.Sample += sample =>
             {
                 lock (samples)
                     samples.Add(sample);
+                if (sample.PointerType == 0 && sample.IsPromotedPointerMessage)
+                    Interlocked.Increment(ref promotedWhileConsuming);
             };
 
             var left = screenX + (int)(screenWidth * 0.05);
@@ -105,6 +108,7 @@ internal static class PipelineTestProbe
                     + $"distance={distance:F1}px " + (pass ? "PASS" : "FAIL"));
             }
 
+            Console.WriteLine($"  pointer-aware window: legacy mouse messages alongside WM_POINTER = {promotedWhileConsuming}");
             sink.Dispose();
             Thread.Sleep(200);
 
@@ -136,14 +140,45 @@ internal static class PipelineTestProbe
 
             int mouseCount;
             lock (promoteSamples)
-                mouseCount = promoteSamples.Count(s => s.PointerType == 0);
+                mouseCount = promoteSamples.Count(s => s.PointerType == 0 && s.IsPromotedPointerMessage);
 
             Console.WriteLine($"  legacy cursor   expected=({promoteX},{promoteY}) actual=({actualCursorX},{actualCursorY}) "
                 + $"distance={cursorDistance:F1}px promotedMouseMessages={mouseCount} "
                 + (cursorPass ? "PASS" : "FAIL"));
 
+            // Hover check: move-only mode never presses the tip, so the cursor must still follow the
+            // pen and no promoted button may be produced. This is the path the "move only, click
+            // with the keyboard" play style depends on.
+            lock (promoteSamples)
+                promoteSamples.Clear();
+            var hoverX = left + width / 2;
+            var hoverY = top + height / 4;
+            for (var frame = 0; frame < 3; frame++)
+            {
+                output.SendPen(
+                    hoverX / (double)(screenWidth - 1),
+                    hoverY / (double)(screenHeight - 1), false, 0);
+                Thread.Sleep(10);
+            }
+
+            Thread.Sleep(140);
+            var (hoverCursorX, hoverCursorY) = PointerProbe.Cursor();
+            var hoverDistance = Math.Sqrt(
+                Math.Pow(hoverCursorX - hoverX, 2) + Math.Pow(hoverCursorY - hoverY, 2));
+            int hoverButtons;
+            lock (promoteSamples)
+                hoverButtons = promoteSamples.Count(s =>
+                    s.PointerType == 0 && s.IsPromotedPointerMessage && s.Message != "WM_MOUSEMOVE");
+            var hoverPass = hoverDistance <= 4 && hoverButtons == 0;
+            if (!hoverPass)
+                failures++;
+
+            Console.WriteLine($"  hover move-only expected=({hoverX},{hoverY}) actual=({hoverCursorX},{hoverCursorY}) "
+                + $"distance={hoverDistance:F1}px promotedButtons={hoverButtons} "
+                + (hoverPass ? "PASS" : "FAIL"));
+
             Console.WriteLine(failures == 0
-                ? $"PASS: {cases.Length + 1} checks landed within 4px of the requested absolute position."
+                ? $"PASS: {cases.Length + 2} checks landed within 4px of the requested absolute position."
                 : $"FAIL: {failures} check(s) did not land where requested.");
             return failures == 0 ? 0 : 3;
         }

@@ -19,6 +19,8 @@ public sealed class NativeMouseGate : IDisposable
 {
     private const int WhMouseLl = 14;
     private const uint WmMouseMove = 0x0200;
+    private const uint WmLButtonDown = 0x0201;
+    private const uint WmLButtonUp = 0x0202;
     private const int LlmhfInjected = 0x00000001;
 
     // Position tolerance (pixels) when deciding whether an event belongs to the virtual pen.
@@ -34,6 +36,7 @@ public sealed class NativeMouseGate : IDisposable
 
     private volatile bool _enabled;
     private volatile bool _penInContact;
+    private volatile bool _penOnlyMode;
     private int _penX;
     private int _penY;
     private long _lastPenOutputTicks;
@@ -91,6 +94,16 @@ public sealed class NativeMouseGate : IDisposable
             Interlocked.Exchange(ref _lastPenOutputTicks, Environment.TickCount64);
     }
 
+    /// <summary>
+    /// Pen-only mode for applications that consume WM_POINTER pens natively (osu!lazer): Windows
+    /// additionally promotes pen contact to legacy left-button mouse input, which makes every
+    /// pen-down stroke look like a click-drag. In this mode the promoted button events that
+    /// originate at the pen position are swallowed, so the application only sees the pen stream.
+    /// Legacy-only applications (osu!stable) must keep this disabled because their clicks come
+    /// from exactly those promoted events.
+    /// </summary>
+    public void SetPenOnlyMode(bool enabled) => _penOnlyMode = enabled;
+
     private void Run()
     {
         try
@@ -129,20 +142,26 @@ public sealed class NativeMouseGate : IDisposable
 
     private IntPtr HookProc(int code, IntPtr wParam, IntPtr lParam)
     {
-        if (code < 0 || wParam.ToInt64() != WmMouseMove || !_enabled)
+        if (code < 0 || !_enabled)
+            return CallNextHookEx(_hook, code, wParam, lParam);
+
+        var kind = wParam.ToInt64() switch
+        {
+            WmMouseMove => MouseGateMessage.Move,
+            WmLButtonDown => MouseGateMessage.LeftButtonDown,
+            WmLButtonUp => MouseGateMessage.LeftButtonUp,
+            _ => MouseGateMessage.Other
+        };
+
+        if (kind == MouseGateMessage.Other || (kind != MouseGateMessage.Move && !_penOnlyMode))
             return CallNextHookEx(_hook, code, wParam, lParam);
 
         try
         {
+            // MSLLHOOKSTRUCT (x64): pt(8) mouseData(4) flags(4) time(4) pad(4) dwExtraInfo(8).
             var flags = Marshal.ReadInt32(lParam, 12);
-            if ((flags & LlmhfInjected) != 0)
-                return CallNextHookEx(_hook, code, wParam, lParam);
+            var extraInfo = Marshal.ReadInt64(lParam, 24);
 
-            if (!_penInContact)
-                return CallNextHookEx(_hook, code, wParam, lParam);
-
-            var x = Marshal.ReadInt32(lParam, 0);
-            var y = Marshal.ReadInt32(lParam, 4);
             int penX, penY;
             lock (_state)
             {
@@ -150,11 +169,22 @@ public sealed class NativeMouseGate : IDisposable
                 penY = _penY;
             }
 
-            // The virtual pen's own promoted pointer event lands exactly on the pen position:
-            // never swallow it, otherwise the cursor would freeze.
-            if (Math.Abs(x - penX) <= PenPositionTolerance && Math.Abs(y - penY) <= PenPositionTolerance)
+            var input = new MouseGateInput(
+                kind,
+                Marshal.ReadInt32(lParam, 0),
+                Marshal.ReadInt32(lParam, 4),
+                extraInfo,
+                Injected: (flags & LlmhfInjected) != 0,
+                PenInContact: _penInContact,
+                PenX: penX,
+                PenY: penY,
+                PenOnlyMode: _penOnlyMode,
+                PositionTolerance: PenPositionTolerance);
+
+            if (!MouseGatePolicy.ShouldSuppress(in input))
             {
-                Interlocked.Increment(ref _passed);
+                if (kind == MouseGateMessage.Move)
+                    Interlocked.Increment(ref _passed);
                 return CallNextHookEx(_hook, code, wParam, lParam);
             }
 
