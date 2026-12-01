@@ -32,6 +32,7 @@ internal static class Program
                 "pipeline-test" => PipelineTestProbe.Run(args.Skip(1).ToArray()),
                 "ptp-caps" => PtpCapsProbe.Run(args.Skip(1).ToArray()),
                 "frame-pipeline" => FramePipelineProbe.Run(args.Skip(1).ToArray()),
+                "game-screen" => GameScreenProbe.Run(args.Skip(1).ToArray()),
                 _ => Usage()
             };
         }
@@ -196,6 +197,7 @@ internal static class Program
         return 0;
     }
 }
+
 
 
 
