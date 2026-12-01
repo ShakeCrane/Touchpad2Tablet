@@ -105,7 +105,7 @@
 
 ## 7. 验收清单结果
 
-- [x] `dotnet build src/Touchpad2Tablet.App/Touchpad2Tablet.App.csproj -c Release`：0 error、0 warning。
+- [x] `dotnet build src/Touchpad2Tablet.App/Touchpad2Tablet.App.csproj -c Release`：0 error。全量编译时会出现 2 条既有警告（`WFO0003` 来自 `app.manifest` 的高 DPI 设置与 WinForms 目标，`CA2216` 来自 `third_party/OTD-.../TouchpadNative.cs`），两者都与本次 UI 改动无关，也未新增警告。
 - [ ] `dotnet test`：**57/58**。失败项是 `TabletDescriptorTests.ReportDescriptorDeclaresTheEightBytePenReport`，与本次 UI 无关：测试期望报告 ID `0x02`，而 `VirtualTablet` 的描述符声明 `0x01`。把本次 UI 改动全部暂存后重跑，结果仍是同一条失败；本轮未修改 `VirtualTablet` 或该测试。
 - [x] 五个页签 200% DPI 截图：`new-1..5-*.png`，2200×1680，无裁切、无重叠；文字在 200% 下清晰。
 - [ ] 100% DPI：无法验证，见 §8。
