@@ -60,6 +60,11 @@ public partial class MainWindow : Window
     private bool _deviceRemoved;
     /// <summary>True while the virtual tablet backend is being started on the thread pool.</summary>
     private bool _tabletStartInFlight;
+    /// <summary>
+    /// Bumped whenever a capture session ends or a new tablet start begins, so an older asynchronous
+    /// start cannot install a backend into a newer session.
+    /// </summary>
+    private int _sessionGeneration;
     /// <summary>Why the last asynchronous tablet start failed, for the status card.</summary>
     private string? _lastTabletStartFailure;
     /// <summary>When the tablet backend should be tried again (zero when no retry is pending).</summary>
@@ -1028,6 +1033,7 @@ public partial class MainWindow : Window
     private void StartTabletBackendAsync()
     {
         _tabletStartInFlight = true;
+        var generation = Interlocked.Increment(ref _sessionGeneration);
         var backend = new VirtualTabletBackend();
         AppLog.Write("tablet backend: starting on a background thread");
 
@@ -1048,10 +1054,16 @@ public partial class MainWindow : Window
             {
                 _tabletStartInFlight = false;
 
-                if (!_serviceActive)
+                // Drop the result when the session moved on (stopped, restarted, or the user switched
+                // back to VMulti while we were attaching): installing it here would mount a device the
+                // user no longer asked for, and the frame path prefers the tablet over VMulti.
+                var stillWanted = string.Equals(_settings.OutputBackend, "tablet", StringComparison.OrdinalIgnoreCase);
+                if (!_serviceActive || generation != Volatile.Read(ref _sessionGeneration) || !stillWanted)
                 {
-                    // The user moved away while we were attaching; do not leave a device mounted.
                     try { backend.Dispose(); } catch { }
+                    AppLog.Write("tablet backend: result discarded (session changed or backend switched)");
+                    if (_serviceActive)
+                        StartBackgroundCaptureCore();
                     return;
                 }
 
@@ -1519,6 +1531,7 @@ public partial class MainWindow : Window
     private void StopCapture()
     {
         _tabletStartInFlight = false;
+        Interlocked.Increment(ref _sessionGeneration);
         var receiver = _receiver;
         var wasCapturing = receiver is not null;
         _receiver = null;
