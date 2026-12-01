@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
@@ -221,11 +222,26 @@ public partial class MainWindow : Window
         var minimized = Environment.GetCommandLineArgs().Any(arg =>
             arg.Equals("--minimized", StringComparison.OrdinalIgnoreCase));
 
+        if (_settings.WasCreated)
+        {
+            // First launch: never hide behind the tray. The user has not seen the window yet and no
+            // touchpad has been chosen, so a hidden window would look like a broken program.
+            _settings.StartMinimized = false;
+            StartMinimizedCheckBox.IsChecked = false;
+            SaveSettings();
+            AppLog.Write("first run: showing the window and selecting the touchpad");
+        }
+
         if (minimized && _settings.StartMinimized)
         {
             Hide();
             FooterStatus.Text = "Touchpad2Tablet 已在系统托盘运行。";
         }
+
+        // Enumerating from the constructor happens before the window exists; redo it once the window
+        // is real so the selection (and therefore the settings file) is always saved on a fresh
+        // profile.
+        RefreshDevices();
 
         RefreshVMultiStatus();
         try
@@ -547,17 +563,25 @@ public partial class MainWindow : Window
             string.Equals(device.Path, oldPath, StringComparison.OrdinalIgnoreCase)
             && string.Equals(device.Signature, oldSignature, StringComparison.OrdinalIgnoreCase));
 
-        if (selectedIndex < 0 && _devices.Count == 1)
-            selectedIndex = 0;
+        // First run (or a device that is no longer present): pick a sensible default instead of
+        // leaving the list unselected - a fresh user would otherwise see "choose a touchpad" and get
+        // no input at all. The largest physical surface is almost always the laptop. panel; the list
+        // is still there to switch, and the choice is logged.
+        if (selectedIndex < 0 && _devices.Count > 0)
+            selectedIndex = PickDefaultDeviceIndex();
 
         DeviceCombo.SelectedIndex = selectedIndex;
         _loading = false;
+
+        AppLog.Write($"devices: found={_devices.Count} selectedIndex={DeviceCombo.SelectedIndex} "
+            + $"savedPath={(string.IsNullOrEmpty(_settings.SelectedDevicePath) ? "<none>" : _settings.SelectedDevicePath)}");
 
         if (SelectedDevice is { } selected)
         {
             _settings.SelectedDevicePath = selected.Path;
             _settings.SelectedDeviceSignature = selected.Signature;
             FooterStatus.Text = $"已识别触摸板：{selected.Name}。";
+            AppLog.Write($"devices: using '{selected.Name}' {selected.Vendor:X4}:{selected.Product:X4}");
         }
         else if (_devices.Count == 0)
         {
@@ -572,6 +596,33 @@ public partial class MainWindow : Window
         UpdateStatusBadge();
         SaveSettings();
         EvaluateActivationState();
+    }
+
+    /// <summary>
+    /// Default device for a first run: the largest physical touchpad surface, falling back to the
+    /// longest input report and then to the first entry. On this machine two collections claim to be
+    /// a "HID-compliant touch pad" (a 117 x 75.5 mm one and the 124 x 80 mm built-in panel), and the
+    /// bigger surface is the one the user means.
+    /// </summary>
+    private int PickDefaultDeviceIndex()
+    {
+        var best = 0;
+        var bestArea = -1d;
+        var bestReport = -1;
+        for (var i = 0; i < _devices.Count; i++)
+        {
+            var device = _devices[i];
+            var area = device.Width is { } w && device.Height is { } h ? w * h : -1d;
+            var longerReport = device.InputLength > bestReport;
+            if (area > bestArea || (Math.Abs(area - bestArea) < 0.001 && longerReport))
+            {
+                best = i;
+                bestArea = area;
+                bestReport = device.InputLength;
+            }
+        }
+
+        return best;
     }
 
     private void DeviceCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -1665,6 +1716,10 @@ internal sealed class AppSettings
     /// <summary>Bumped whenever a stored value has to be reinterpreted; see <see cref="SettingsStore.Load"/>.</summary>
     public const int CurrentSchema = 1;
 
+    /// <summary>True when this launch had no stored profile and created the defaults.</summary>
+    [JsonIgnore]
+    public bool WasCreated { get; set; }
+
     public int SchemaVersion { get; set; }
     public string SelectedDevicePath { get; set; } = "";
     public string SelectedDeviceSignature { get; set; } = "";
@@ -1725,6 +1780,7 @@ internal static class SettingsStore
             // A fresh profile already has the current defaults; recording a migration for it would
             // only add noise to the log and write the file before the user changed anything.
             settings.SchemaVersion = AppSettings.CurrentSchema;
+            settings.WasCreated = true;
             return settings;
         }
 
