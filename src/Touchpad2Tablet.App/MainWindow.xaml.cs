@@ -12,6 +12,7 @@ using System.Windows.Controls;
 using System.Windows.Threading;
 using Touchpad2Tablet.Core.Input;
 using Touchpad2Tablet.Core.Mapping;
+using Touchpad2Tablet.Core.Output;
 using Touchpad2Tablet.Core.Settings;
 using Touchpad2Tablet.VirtualTablet;
 using WpfListBox = System.Windows.Controls.ListBox;
@@ -1129,11 +1130,14 @@ public partial class MainWindow : Window
                     var tipDown = _penClicks.OnFrame(mapped.X, mapped.Y);
                     if (_tablet is { IsRunning: true } tablet)
                     {
+                        // The stored pressure is 15-bit (the VMulti pen's range). The tablet report is
+                        // 10-bit, so the same number has to be scaled instead of cast, otherwise a
+                        // threshold tuned on one backend means something else on the other.
                         tablet.Publish(
                             (ushort)Math.Round(Math.Clamp(mapped.X, 0d, 1d) * TabletPenReport.MaxX),
                             (ushort)Math.Round(Math.Clamp(mapped.Y, 0d, 1d) * TabletPenReport.MaxY),
                             tipDown,
-                            tipDown ? (ushort)_settings.PenPressure : (ushort)0);
+                            tipDown ? PressureScale.ToTarget(_settings.PenPressure, TabletPenReport.MaxPressure) : (ushort)0);
                     }
                     else
                     {
