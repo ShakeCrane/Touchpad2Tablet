@@ -33,6 +33,7 @@ internal static class Program
                 "ptp-caps" => PtpCapsProbe.Run(args.Skip(1).ToArray()),
                 "frame-pipeline" => FramePipelineProbe.Run(args.Skip(1).ToArray()),
                 "game-screen" => GameScreenProbe.Run(args.Skip(1).ToArray()),
+                "game-click" => GameClickProbe.Run(args.Skip(1).ToArray()),
                 "usbip-selftest" => UsbIpSelfTestProbe.Run(),
                 "usbip-serve" => UsbIpServeProbe.Run(args.Skip(1).ToArray()),
                 "hidsharp" => HidSharpProbe.Run(args.Skip(1).ToArray()),
