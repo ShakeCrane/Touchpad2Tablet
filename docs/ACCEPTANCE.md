@@ -31,9 +31,10 @@
 | osu!lazer：绝对笔输入可用 | **PASS（用户反馈）** | 用户在 2026-12-01 确认"lazer 可以了"（当时为 SDL3 Pen 路径） |
 | osu!lazer：Tablet 设置识别设备 | **PASS（游戏端）** | 见 A 表最后一行 |
 | osu!lazer：窗口 / 无边框 / 独占全屏 三态 | **NOT TESTED** | 未逐态实测 |
-| osu!stable：绝对定位（同点重复落点一致） | **NOT TESTED** | 需要在 stable 前台用真人手指 / 或合成笔注入配合屏幕差分 |
-| osu!stable：窗口 / 无边框 / 独占全屏 三态 | **NOT TESTED** | 同上；独占全屏下桌面截图不可用，需要游戏内截图或状态变化作为证据 |
-| 游戏内映射（stable 的绝对输入设置 / lazer 的 OTD 区域） | **NOT TESTED** | 同上 |
+| osu!stable：窗口模式，笔位置精确命中 UI 元素 | **PASS（游戏端）** | `game-click` 把笔停在客户区 fraction (0.026, 0.024)（左上返回按钮）并按下：画面变化 **15.1%**，after 截图里该按钮进入悬停态、背景由灰变彩（`docs/ui/stable-windowed-after-click.png`）。说明 stable 既收到绝对位置也收到提升左键 |
+| osu!stable：像素差分找光标 | 不可靠，已弃用作唯一判据 | stable 无鼠标移动时会淡出光标，且歌曲列表页背景有动画；探针已改为持续微抖悬停帧并支持导出中位数帧，但仍改用上面的 UI 反应作为判据 |
+| osu!stable：无边框 / 独占全屏 | **NOT TESTED** | 需要逐态切换窗口模式并重新取证；独占全屏下桌面截图不可用 |
+| 游戏内映射（stable 的绝对输入设置 / lazer 的 OTD 区域） | **NOT TESTED** | lazer 的 Tablet 区域/旋转需真人手指操作后在游戏内观察 |
 
 ## C. 稳定性与共存
 

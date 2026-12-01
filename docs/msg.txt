@@ -1,0 +1,22 @@
+release: v1.0.0
+
+First stable release. Turns a Windows Precision Touchpad into absolute pen-tablet input for
+osu!stable and osu!lazer.
+
+Three things define this version:
+
+1. The real cause of "driver connected but the game ignores it": the signed vmulti.sys declares a
+   10-byte pen report (report ID 5), while older builds sent 6 bytes. WriteFile kept succeeding
+   because the control channel forwards the inner bytes verbatim and the HID stack dropped the
+   malformed reports.
+2. The native-input filter never actually ran (SetEnabled was never called and the condition was
+   "tip down" rather than "pen is writing"), so the touchpad's own relative stream kept fighting the
+   absolute pen. It now runs only while the app works, expires 250 ms after the last report, and can
+   never swallow a real mouse button.
+3. An optional virtual HID tablet backend (USB/IP plus the signed usbip-win2 client driver) that
+   osu!lazer's embedded OpenTabletDriver recognises, which is what makes lazer's in-game tablet
+   area/rotation/pressure settings usable.
+
+Repository housekeeping in the same commit: README rewritten in Chinese and English, per-item
+acceptance record, release notes with checksums, build outputs untracked and ignored so the baseline
+stays clean.
