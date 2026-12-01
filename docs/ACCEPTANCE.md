@@ -42,6 +42,7 @@
 | 采集启动失败后的自动恢复 | **PASS（代码 + 单元）** | 一次静默失败曾导致整个会话不再重试；现在失败会记日志并按 5s 冷却重试，状态变化时立即清空冷却（`MainWindow.xaml.cs` 的 `_receiverRetryAfterUtc`） |
 | 紧急停止 `Ctrl+Alt+F12` | **PASS（仪器）** | 用 `keybd_event` 注入组合键后，日志出现 `touchpad mapping paused (Ctrl+Alt+F12)`（该切换只改内部标志、不写配置，所以为此加了日志） |
 | 前台切换触发启停（Alt+Tab） | **PASS（仪器）** | 白名单模式、osu!stable 前台时日志 `capture start`；Alt+Tab 切走后 `capture stop`；切回后再次 `capture start`，全程无需人工干预 |
+| 「总是关闭」不装钩子、不采集、不输出 | **PASS（仪器）** | 以 `AlwaysOff` 启动：日志里**没有** `capture start`、也**没有** `mouse gate installed`，即没有低级鼠标钩子、没有输出后端，原生触摸板与实体鼠标不受任何影响（规格要求的"无输出态"基线） |
 | 运行模式卡片实时生效 | **PASS（仪器）** | 游戏仍在前台时把模式切成「总是关闭」：日志立刻 `capture stop`、头部徽标变为「已暂停」；切回「程序白名单」后行为随前台恢复 |
 | 后端切换（数位板 → VMulti） | **PASS（仪器）** | 挂着虚拟数位板时在界面里切到 VMulti：日志 `capture stop` → `usbip port` 变空（设备已卸载）→ `capture start` 使用 VMulti 通道。切换不会留下两块设备 |
 | 虚拟数位板启动不阻塞界面 | **PASS（仪器）** | 用 `SendMessageTimeout(WM_NULL, 200ms)` 在启动过程中采样：正常挂载最差 **16 ms**、端口被占（挂载失败并回退）最差 **27 ms**；后端在线程池上启动，完成后回 UI 线程继续 |
