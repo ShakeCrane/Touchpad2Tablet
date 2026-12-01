@@ -48,6 +48,12 @@ public partial class MainWindow : Window
     private ForegroundApplication? _lastExternalForegroundApplication;
     private bool _foregroundIsSelf;
     private bool _serviceActive;
+    private bool _foregroundIsOwnProcess;
+    /// <summary>Set while the session is locked or the machine is suspending.</summary>
+    private bool _sessionSuspended;
+    /// <summary>Environment.TickCount64 of the last frame that produced a pen write.</summary>
+    private long _lastPenWriteTick;
+    private bool _penHeldStale;
     private bool _receiverStartFailed;
     /// <summary>When the next capture-start attempt is allowed after a failure (5s cooldown).</summary>
     private DateTime _receiverRetryAfterUtc = DateTime.MinValue;
@@ -96,6 +102,11 @@ public partial class MainWindow : Window
         _statsTimer.Tick += StatsTimer_Tick;
         Loaded += MainWindow_Loaded;
         Closing += MainWindow_Closing;
+
+        // Locking the screen, switching user or suspending must not leave a pen mounted over a screen
+        // nobody is looking at (the spec calls this out explicitly).
+        SystemEvents.SessionSwitch += MainWindow_SessionSwitch;
+        SystemEvents.PowerModeChanged += MainWindow_PowerModeChanged;
     }
 
     private void InitializeTray()
@@ -259,6 +270,7 @@ public partial class MainWindow : Window
     {
         var foreground = ForegroundApplicationDetector.GetCurrent(out var isOwnProcess);
         _foregroundIsSelf = isOwnProcess;
+        _foregroundIsOwnProcess = isOwnProcess;
         _foregroundApplication = isOwnProcess ? null : foreground;
         if (foreground is not null)
             _lastExternalForegroundApplication = foreground;
@@ -268,9 +280,11 @@ public partial class MainWindow : Window
 
     private void EvaluateActivationState()
     {
-        var shouldBeActive = ActivationPolicy.ShouldActivate(
+        var shouldBeActive = !_sessionSuspended && ActivationPolicy.ShouldActivate(
             _settings.ActivationMode,
-            _foregroundApplication,
+            _foregroundApplication?.ProcessName,
+            _foregroundApplication?.ExecutablePath,
+            _foregroundIsOwnProcess,
             _settings.WhitelistApplications,
             _settings.BlacklistApplications);
 
@@ -315,18 +329,21 @@ public partial class MainWindow : Window
                 ? "未识别到前台程序"
                 : $"{_foregroundApplication.DisplayName} · {_foregroundApplication.ExecutablePath ?? "路径不可读"}";
 
-        StatusBadge.Text = _serviceActive ? "工作中" : "已暂停";
-        StatusDot.Fill = _serviceActive ? OkDotBrush : PauseDotBrush;
+        var mappingPaused = _serviceActive && !TouchpadControl.Enabled;
+        StatusBadge.Text = !_serviceActive ? "已暂停" : mappingPaused ? "紧急暂停" : "工作中";
+        StatusDot.Fill = _serviceActive && !mappingPaused ? OkDotBrush : PauseDotBrush;
         HeaderReasonText.Text = DescribeActivationReason();
 
         ActivationModeSummary.Text = $"当前模式：{mode}";
-        ActivationStateText.Text = _serviceActive
-            ? "当前状态：允许工作"
-            : "当前状态：暂停工作";
+        ActivationStateText.Text = !_serviceActive
+            ? "当前状态：暂停工作"
+            : TouchpadControl.Enabled ? "当前状态：允许工作" : "当前状态：紧急暂停";
         ActivationStateText.Foreground = _serviceActive ? OkTextBrush : PauseTextBrush;
 
         if (!_serviceActive)
             ServiceStatusText.Text = "后台驻留正常，触摸板输入监听已暂停。";
+        else if (!TouchpadControl.Enabled)
+            ServiceStatusText.Text = "已紧急暂停映射（Ctrl+Alt+F12 再按一次恢复）。";
         else if (SelectedDevice is null)
             ServiceStatusText.Text = "当前模式允许工作，但尚未选择可用的触摸板。";
         else if (_receiver is not null && _tablet is { IsRunning: true })
@@ -908,7 +925,10 @@ public partial class MainWindow : Window
 
     private void StartBackgroundCapture()
     {
-        if (!_serviceActive || _receiver is not null || _receiverStartFailed)
+        // _receiverStartFailed is deliberately not part of this guard: the cooldown timestamp set by
+        // the failure path is what paces retries, otherwise one transient error disables input for
+        // the rest of the session (which is exactly what happened in the field).
+        if (!_serviceActive || _receiver is not null)
             return;
 
         if (SelectedDevice is not { } device)
@@ -988,6 +1008,8 @@ public partial class MainWindow : Window
             _receiver = null;
             try { _vmultiOutput?.Dispose(); } catch { }
             _vmultiOutput = null;
+            try { _tablet?.Dispose(); } catch { }
+            _tablet = null;
             _receiverStartFailed = true;
 
             // A transient failure - another process briefly holding the pen channel, for example -
@@ -1037,6 +1059,8 @@ public partial class MainWindow : Window
                     }
                     TouchpadControl.NotifyAbsoluteOutput();
                     UpdateGate(mapped);
+                    _lastPenWriteTick = Environment.TickCount64;
+                    _penHeldStale = false;
                     Interlocked.Increment(ref _singleFrames);
                     Interlocked.Increment(ref _penWrites);
                 }
@@ -1144,7 +1168,14 @@ public partial class MainWindow : Window
             AppLog.Write(_lastTouchpadEnabled
                 ? "touchpad mapping enabled (Ctrl+Alt+F12)"
                 : "touchpad mapping paused (Ctrl+Alt+F12)");
+
+            // The toggle lives in the receiver, so nothing else tells the window to redraw; without
+            // this the header keeps claiming it is working while output is paused.
+            UpdateActivationStatus();
         }
+
+        CheckStaleContact();
+        CheckTabletAttachment();
 
         var frames = Interlocked.Read(ref _frameCount);
         var penWrites = Interlocked.Read(ref _penWrites);
@@ -1156,6 +1187,47 @@ public partial class MainWindow : Window
         AppLog.Write($"stats: frames={frames} single={Interlocked.Read(ref _singleFrames)} "
             + $"multi={Interlocked.Read(ref _multiFrames)} penWrites={penWrites} "
             + $"gateSuppressed={_mouseGate?.SuppressedCount} gatePassed={_mouseGate?.PassedCount} gatePromoted={_mouseGate?.PromotedCount}");
+    }
+
+    /// <summary>How long a held pen may go without a frame before it is lifted defensively.</summary>
+    private const int StaleContactMilliseconds = 1000;
+
+    /// <summary>
+    /// A precision touchpad has no hover state, so a dropped frame stream (driver hiccup, session
+    /// switch, device removal) would otherwise leave the pen pressed forever. If no frame has written
+    /// for a second, lift the pen; the next real frame brings it straight back.
+    /// </summary>
+    private void CheckStaleContact()
+    {
+        if (_penHeldStale || Interlocked.Read(ref _penWrites) == 0)
+            return;
+
+        var idle = Environment.TickCount64 - Volatile.Read(ref _lastPenWriteTick);
+        if (idle < StaleContactMilliseconds)
+            return;
+
+        _penHeldStale = true;
+        try { _tablet?.Release(); } catch { }
+        try { _vmultiOutput?.Release(); } catch { }
+        _mouseGate?.ReleasePen();
+        _penClicks.TryEndContact(out _, out _);
+        AppLog.Write($"stale contact: no frame for {idle} ms, pen lifted");
+    }
+
+    /// <summary>
+    /// Notices that the USB/IP client dropped its session (the device was detached underneath us) and
+    /// tears the session down so the retry logic re-attaches instead of publishing into a dead device.
+    /// </summary>
+    private void CheckTabletAttachment()
+    {
+        if (_tablet is not { } tablet || tablet.IsRunning)
+            return;
+
+        AppLog.Write("virtual tablet detached externally; stopping capture to re-attach");
+        _receiverStartFailed = false;
+        _receiverRetryAfterUtc = DateTime.UtcNow.AddSeconds(1);
+        StopCapture();
+        UpdateActivationStatus();
     }
 
     private void HandleVMultiOutputFailure(Exception exception)    {
@@ -1432,8 +1504,16 @@ public partial class MainWindow : Window
 
         if (!string.IsNullOrWhiteSpace(_reportJson))
         {
-            System.Windows.Clipboard.SetText(_reportJson);
-            FooterStatus.Text = "诊断报告已复制到剪贴板。";
+            try
+            {
+                System.Windows.Clipboard.SetText(_reportJson);
+                FooterStatus.Text = "诊断报告已复制到剪贴板。";
+            }
+            catch (Exception ex)
+            {
+                // Another process can hold the clipboard open; that must not take the app down.
+                FooterStatus.Text = "剪贴板被占用，复制失败：" + ex.Message;
+            }
         }
     }
 
@@ -1477,6 +1557,56 @@ public partial class MainWindow : Window
         Close();
     }
 
+    private void MainWindow_SessionSwitch(object sender, SessionSwitchEventArgs e)
+    {
+        switch (e.Reason)
+        {
+            case SessionSwitchReason.SessionLock:
+            case SessionSwitchReason.RemoteDisconnect:
+            case SessionSwitchReason.ConsoleDisconnect:
+                SuspendForSession(e.Reason.ToString());
+                break;
+
+            case SessionSwitchReason.SessionUnlock:
+            case SessionSwitchReason.RemoteConnect:
+            case SessionSwitchReason.ConsoleConnect:
+                ResumeFromSession(e.Reason.ToString());
+                break;
+        }
+    }
+
+    private void MainWindow_PowerModeChanged(object sender, PowerModeChangedEventArgs e)
+    {
+        if (e.Mode == PowerModes.Suspend)
+            SuspendForSession("Suspend");
+        else if (e.Mode == PowerModes.Resume)
+            ResumeFromSession("Resume");
+    }
+
+    /// <summary>Stops input and releases the pen while the session is not visible to the user.</summary>
+    private void SuspendForSession(string reason)
+    {
+        if (_sessionSuspended)
+            return;
+
+        _sessionSuspended = true;
+        AppLog.Write("session suspended (" + reason + "): stopping capture and releasing the pen");
+        StopCapture();
+        EvaluateActivationState();
+        UpdateActivationStatus();
+    }
+
+    private void ResumeFromSession(string reason)
+    {
+        if (!_sessionSuspended)
+            return;
+
+        _sessionSuspended = false;
+        AppLog.Write("session resumed (" + reason + "): re-evaluating activation");
+        EvaluateActivationState();
+        UpdateActivationStatus();
+    }
+
     private void MainWindow_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
         if (!_allowExit)
@@ -1486,6 +1616,9 @@ public partial class MainWindow : Window
             FooterStatus.Text = "程序仍在系统托盘运行。可从托盘菜单切换模式或完全退出。";
             return;
         }
+
+        SystemEvents.SessionSwitch -= MainWindow_SessionSwitch;
+        SystemEvents.PowerModeChanged -= MainWindow_PowerModeChanged;
 
         _statsTimer.Stop();
         _activationTimer.Stop();
