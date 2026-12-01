@@ -34,9 +34,14 @@
 | osu!stable：窗口模式，笔位置精确命中 UI 元素 | **PASS（游戏端）** | `game-click` 把笔停在客户区 fraction (0.026, 0.024)（左上返回按钮）并按下：画面变化 **15.1%**，after 截图里该按钮进入悬停态、背景由灰变彩（`docs/ui/stable-windowed-after-click.png`）。说明 stable 既收到绝对位置也收到提升左键 |
 | osu!stable：像素差分找光标 | 不可靠，已弃用作唯一判据 | stable 无鼠标移动时会淡出光标，且歌曲列表页背景有动画；探针已改为持续微抖悬停帧并支持导出中位数帧，但仍改用上面的 UI 反应作为判据 |
 | osu!stable：**独占全屏**，笔位置精确命中 UI 元素 | **PASS（游戏端）** | 把 cfg 设为 `Fullscreen = 1` 后重测：同样一击（fraction 0.026,0.024，返回按钮）让画面变化 **93.1%**，after 截图显示已回到主菜单、光标光环停在该按钮（`docs/ui/stable-fullscreen-after-click.png`）。说明独占全屏下绝对定位与点击都有效（本机 Windows 11 的全屏优化让 BitBlt 仍可抓到画面） |
-| osu!stable：无边框 | **NOT TESTED** | 需要再把 cfg 切到窗口模式 + 无边框组合后重测 |
+| osu!stable：无边框 | **N/A（客户端不提供该模式）** | 逐项核对 `osu!.Administrator.cfg` 全部键：stable 只有 `Fullscreen = 0/1` 两种显示模式，没有 Borderless 键或选项（lazer 才有 `WindowMode`）。因此"三态"对 stable 实际是两态，均已 PASS |
 | 前台判定在独占全屏下可用 | **PASS（仪器）** | 游戏独占全屏前台时，软件头部显示"工作中 / 白名单命中：osu!.exe"，日志出现 `capture start` |
 | 采集启动失败后的自动恢复 | **PASS（代码 + 单元）** | 一次静默失败曾导致整个会话不再重试；现在失败会记日志并按 5s 冷却重试，状态变化时立即清空冷却（`MainWindow.xaml.cs` 的 `_receiverRetryAfterUtc`） |
+| 紧急停止 `Ctrl+Alt+F12` | **PASS（仪器）** | 用 `keybd_event` 注入组合键后，日志出现 `touchpad mapping paused (Ctrl+Alt+F12)`（该切换只改内部标志、不写配置，所以为此加了日志） |
+| 干净配置首启（无 settings.json） | **PASS（仪器）** | 把 `%LOCALAPPDATA%\Touchpad2Tablet` 改名后启动便携版：自动生成含安全默认值的 `settings.json`（白名单、仅移动、过滤开启、VMulti），无残留迁移日志 |
+| 便携版在含空格与中文的路径下运行 | **PASS（仪器）** | 复制到 `C:\Users\…\Desktop\测试 目录\子目录\` 后正常启动并写日志 |
+| osu!lazer：数位板热插拔识别 / 断开 | **PASS（游戏端）** | 探针运行期间 lazer 日志：`Found tablet 'Waltop Slim Tablet 5.8"'`；探针卸载后：`Device: Device disconnected` + `Remove: 1`，OTD 干净收尾 |
+| osu!lazer：报告消费的**可视化**证据 | **NOT TESTED** | 用 `game-screen-tablet`（探针自建 USB/IP 服务、直接驱动虚拟笔）测过三位置：A1→A2 稳定（3.7k 像素变化，目标区 0），但 lazer 菜单背景/列表本身在动画（control 区变化 4.8k–6.4k），差分无法把光标从噪声里分离。间接证据充分（OTD 用 `GeniusReportParserV2` 初始化了设备并持续读取），但"肉眼可见光标跟随"仍需真人或静态界面 |
 | 游戏内映射（stable 的绝对输入设置 / lazer 的 OTD 区域） | **NOT TESTED** | lazer 的 Tablet 区域/旋转需真人手指操作后在游戏内观察 |
 
 ## C. 稳定性与共存
