@@ -33,7 +33,10 @@
 | osu!lazer：窗口 / 无边框 / 独占全屏 三态 | **NOT TESTED** | 未逐态实测 |
 | osu!stable：窗口模式，笔位置精确命中 UI 元素 | **PASS（游戏端）** | `game-click` 把笔停在客户区 fraction (0.026, 0.024)（左上返回按钮）并按下：画面变化 **15.1%**，after 截图里该按钮进入悬停态、背景由灰变彩（`docs/ui/stable-windowed-after-click.png`）。说明 stable 既收到绝对位置也收到提升左键 |
 | osu!stable：像素差分找光标 | 不可靠，已弃用作唯一判据 | stable 无鼠标移动时会淡出光标，且歌曲列表页背景有动画；探针已改为持续微抖悬停帧并支持导出中位数帧，但仍改用上面的 UI 反应作为判据 |
-| osu!stable：无边框 / 独占全屏 | **NOT TESTED** | 需要逐态切换窗口模式并重新取证；独占全屏下桌面截图不可用 |
+| osu!stable：**独占全屏**，笔位置精确命中 UI 元素 | **PASS（游戏端）** | 把 cfg 设为 `Fullscreen = 1` 后重测：同样一击（fraction 0.026,0.024，返回按钮）让画面变化 **93.1%**，after 截图显示已回到主菜单、光标光环停在该按钮（`docs/ui/stable-fullscreen-after-click.png`）。说明独占全屏下绝对定位与点击都有效（本机 Windows 11 的全屏优化让 BitBlt 仍可抓到画面） |
+| osu!stable：无边框 | **NOT TESTED** | 需要再把 cfg 切到窗口模式 + 无边框组合后重测 |
+| 前台判定在独占全屏下可用 | **PASS（仪器）** | 游戏独占全屏前台时，软件头部显示"工作中 / 白名单命中：osu!.exe"，日志出现 `capture start` |
+| 采集启动失败后的自动恢复 | **PASS（代码 + 单元）** | 一次静默失败曾导致整个会话不再重试；现在失败会记日志并按 5s 冷却重试，状态变化时立即清空冷却（`MainWindow.xaml.cs` 的 `_receiverRetryAfterUtc`） |
 | 游戏内映射（stable 的绝对输入设置 / lazer 的 OTD 区域） | **NOT TESTED** | lazer 的 Tablet 区域/旋转需真人手指操作后在游戏内观察 |
 
 ## C. 稳定性与共存
