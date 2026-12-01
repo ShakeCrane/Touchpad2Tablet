@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| 版本 | **v1.0.3**（补丁版：安全与恢复修复） |
+| 版本 | **v1.0.4**（补丁版：安全与恢复修复） |
 | 平台 | Windows 10 / 11 x64（Windows 11 26200 实测） |
 | 运行方式 | 单文件自包含 exe，无需安装 .NET；日常使用不需要管理员权限 |
 | 可选驱动 | 虚拟数位板后端需要已签名的 USB/IP 客户端驱动（见下） |
@@ -75,8 +75,22 @@ Precision Touchpad（Raw Input 触点）
 
 ### 便携版（推荐）
 
-1. 下载 `Touchpad2Tablet-v1.0.3-win-x64.zip`，解压到任意目录（不要放 `Program Files`，会触发权限问题）。
+1. 下载 `Touchpad2Tablet-v1.0.4-win-x64.zip`，解压到任意目录（不要放 `Program Files`，会触发权限问题）。
 2. 运行 `Touchpad2Tablet.exe`。VMulti 后端在检测到兼容 VMulti 后即可使用。
+
+### 安装版（可选，不需要管理员权限）
+
+解压后如果想让它出现在开始菜单、并能在「设置 → 应用」里卸载：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\install-app.ps1        # 装到 %LOCALAPPDATA%\Programs\Touchpad2Tablet
+powershell -ExecutionPolicy Bypass -File tools\install-app.ps1 -Desktop   # 另外建桌面快捷方式
+powershell -ExecutionPolicy Bypass -File tools\install-app.ps1 -Uninstall # 卸载（保留设置与日志）
+powershell -ExecutionPolicy Bypass -File tools\install-app.ps1 -Purge     # 连设置与日志一起删
+```
+
+安装只动当前用户：`%LOCALAPPDATA%\Programs\Touchpad2Tablet` + 开始菜单快捷方式 +
+`HKCU\...\Uninstall` 条目，**不会**请求管理员权限，也不会写 `HKLM`。
 
 ### 想用 lazer 的 Tablet 设置（虚拟数位板后端）
 
@@ -169,7 +183,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — 虚拟笔报告协议与实测结论
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — 虚拟数位板身份选择、驱动路线与参数映射
 - [docs/research/](docs/research/) — osu!lazer / osu!stable 输入链与 Windows 绝对笔注入调研
-- [docs/RELEASE-NOTES-v1.0.3.md](docs/RELEASE-NOTES-v1.0.3.md) — 本版发布说明
+- [docs/RELEASE-NOTES-v1.0.4.md](docs/RELEASE-NOTES-v1.0.4.md) — 本版发布说明
 - [docs/RELEASE-NOTES-v1.0.2.md](docs/RELEASE-NOTES-v1.0.2.md) — 上一个补丁版
 - [docs/RELEASE-NOTES-v1.0.1.md](docs/RELEASE-NOTES-v1.0.1.md) — 上一个补丁版
 - [docs/RELEASE-NOTES-v1.0.0.md](docs/RELEASE-NOTES-v1.0.0.md) — 首个正式版说明

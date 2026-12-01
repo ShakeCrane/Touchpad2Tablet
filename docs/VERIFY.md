@@ -95,6 +95,7 @@ Get-Content (Get-ChildItem "$env:APPDATA\osu\logs" -Filter '*.input.log' |
 | 紧急暂停 | 软件工作时按 `Ctrl+Alt+F12` | 徽标变「紧急暂停」，再按一次恢复「工作中」；日志有 `touchpad mapping paused/enabled` |
 | 端口占用回退 | 先占 3240（`& $probe usbip-serve 3240 60`）再启动软件并选虚拟数位板后端 | 日志记录失败、回退 VMulti，5 秒后 `retry`，端口释放后自动挂上数位板 |
 | 干净首启 | 改名 `%LOCALAPPDATA%\Touchpad2Tablet` 后启动 | 自动生成含安全默认值的 `settings.json`（白名单 / 仅移动 / 过滤开启） |
+| 安装/卸载（用户级） | 解压发布包后 `tools\install-app.ps1`，再 `-Uninstall` | 安装：文件在 `%LOCALAPPDATA%\Programs\Touchpad2Tablet`、开始菜单快捷方式、`HKCU` 卸载条目、软件从安装目录启动；卸载：进程被停、快捷方式与注册表条目消失、设置与日志保留（`-Purge` 才删） |
 | 单实例 | 再启动一次同一个 exe | 进程数仍是 1，原窗口被唤到前台 |
 
 ## 7. 单元测试
