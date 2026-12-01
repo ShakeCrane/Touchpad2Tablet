@@ -19,6 +19,19 @@ public partial class App : System.Windows.Application
     {
         base.OnStartup(e);
 
+        // A tray application must not die because one callback ran on the wrong thread: log what
+        // happened and keep the process (and the pen state it is responsible for) alive.
+        DispatcherUnhandledException += (_, args) =>
+        {
+            try { AppLog.Write("unhandled UI exception: " + args.Exception); } catch { }
+            args.Handled = true;
+        };
+
+        AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+        {
+            try { AppLog.Write("unhandled exception: " + args.ExceptionObject); } catch { }
+        };
+
         if (e.Args.Any(arg => arg.Equals("--probe", StringComparison.OrdinalIgnoreCase)))
         {
             RunDeviceProbe();

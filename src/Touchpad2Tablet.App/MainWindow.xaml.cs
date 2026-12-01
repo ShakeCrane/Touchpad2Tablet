@@ -48,7 +48,6 @@ public partial class MainWindow : Window
     private ForegroundApplication? _lastExternalForegroundApplication;
     private bool _foregroundIsSelf;
     private bool _serviceActive;
-    private bool _foregroundIsOwnProcess;
     /// <summary>Set while the session is locked or the machine is suspending.</summary>
     private bool _sessionSuspended;
     /// <summary>Environment.TickCount64 of the last frame that produced a pen write.</summary>
@@ -274,7 +273,6 @@ public partial class MainWindow : Window
     {
         var foreground = ForegroundApplicationDetector.GetCurrent(out var isOwnProcess);
         _foregroundIsSelf = isOwnProcess;
-        _foregroundIsOwnProcess = isOwnProcess;
         _foregroundApplication = isOwnProcess ? null : foreground;
         if (foreground is not null)
             _lastExternalForegroundApplication = foreground;
@@ -288,7 +286,7 @@ public partial class MainWindow : Window
             _settings.ActivationMode,
             _foregroundApplication?.ProcessName,
             _foregroundApplication?.ExecutablePath,
-            _foregroundIsOwnProcess,
+            _foregroundIsSelf,
             _settings.WhitelistApplications,
             _settings.BlacklistApplications);
 
@@ -318,13 +316,12 @@ public partial class MainWindow : Window
         // The filter is the only thing that stops the touchpad's own relative movement from
         // fighting the absolute pen, so it must be live exactly while this software is working.
         _mouseGate?.SetEnabled(_serviceActive && _receiver is not null);
-        var mode = _settings.ActivationMode switch
+        var mode = ActivationPolicy.Normalize(_settings.ActivationMode) switch
         {
             ActivationPolicy.AlwaysOn => "总是开启",
             ActivationPolicy.Whitelist => "程序白名单",
             ActivationPolicy.Blacklist => "程序黑名单",
-            ActivationPolicy.AlwaysOff => "总是关闭",
-            _ => "未知模式"
+            _ => "总是关闭"
         };
 
         CurrentForegroundText.Text = _foregroundIsSelf
@@ -980,6 +977,14 @@ public partial class MainWindow : Window
                 VMultiOutputDevice.TryOpen(out _vmultiOutput, out outputMessage);
 
             var outputEnabled = _tablet is { IsRunning: true } || _vmultiOutput is not null;
+            if (outputEnabled)
+            {
+                // A start that worked must clear the previous failure: otherwise a later stop would
+                // still report "start failed" and the status card would lie.
+                _receiverStartFailed = false;
+                _lastReceiverError = null;
+            }
+
             AppLog.Write($"capture start: device={SelectedDevice?.Name} output={outputEnabled} "
                 + $"detail={outputMessage} mode={_settings.ActivationMode} tipDown={_settings.TipDownOnContact}");
             if (outputEnabled && _settings.SuppressNativeMouseMove && _mouseGate is null)

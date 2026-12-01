@@ -257,20 +257,34 @@ internal sealed class VirtualTabletBackend : IDisposable
             }
         };
 
+        var started = Stopwatch.StartNew();
         process.Start();
 
         // Read both pipes concurrently: draining stdout first deadlocks as soon as the child fills
         // stderr, and the timeout could never fire because ReadToEnd blocks first.
         var stdout = process.StandardOutput.ReadToEndAsync();
         var stderr = process.StandardError.ReadToEndAsync();
-        if (!process.WaitForExit((int)timeout.TotalMilliseconds))
+
+        var finished = process.WaitForExit((int)timeout.TotalMilliseconds);
+        if (!finished)
         {
             try { process.Kill(entireProcessTree: true); } catch { }
-            return (-1, "(timeout after " + timeout.TotalSeconds.ToString("0") + "s)");
         }
 
-        Task.WaitAll(new Task[] { stdout, stderr }, (int)timeout.TotalMilliseconds);
-        return (process.ExitCode, stdout.Result + stderr.Result);
+        // Never block on a pipe a killed child (or its grandchild) may still hold: give the readers a
+        // short grace period and take whatever arrived.
+        var grace = TimeSpan.FromSeconds(1);
+        Task.WaitAll(new Task[] { stdout, stderr }, grace);
+
+        var output = (stdout.IsCompletedSuccessfully ? stdout.Result : string.Empty)
+            + (stderr.IsCompletedSuccessfully ? stderr.Result : string.Empty);
+        if (!finished)
+            return (-1, output + " (timeout after " + timeout.TotalSeconds.ToString("0") + "s)");
+
+        if (started.ElapsedMilliseconds > 800)
+            AppLog.Write($"usbip {arguments.Split(' ')[0]} took {started.ElapsedMilliseconds} ms (UI thread blocked for that long)");
+
+        return (process.ExitCode, output);
     }
 
     public void Dispose()
