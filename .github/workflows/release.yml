@@ -23,6 +23,9 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      - name: Run unit tests
+        run: dotnet test tests/Touchpad2Tablet.Tests/Touchpad2Tablet.Tests.csproj -c Release
+
       - name: Publish self-contained application
         shell: pwsh
         run: dotnet publish src/Touchpad2Tablet.App/Touchpad2Tablet.App.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=None -p:DebugSymbols=false --output publish/win-x64
@@ -30,22 +33,36 @@ jobs:
       - name: Assemble release package
         shell: pwsh
         run: |
-          Copy-Item README.md publish/win-x64/
-          Copy-Item LICENSE publish/win-x64/
-          Copy-Item THIRD-PARTY-NOTICES.md publish/win-x64/
-          Copy-Item third_party/OTD-TouchPad-Support/upstream/LICENSE publish/win-x64/LICENSE-OpenTabletDriver-LGPL-3.0.txt
-          Copy-Item third_party/HidSharp/LICENSE.txt publish/win-x64/LICENSE-HidSharp-Apache-2.0.txt
-          Copy-Item third_party/HidSharp/NOTICE.txt publish/win-x64/NOTICE-HidSharp.txt
           $version = "${{ github.ref_name }}"
+          $stage = "release-package/Touchpad2Tablet-$version"
+          New-Item -ItemType Directory -Force -Path "$stage/tools" | Out-Null
+          Copy-Item publish/win-x64/Touchpad2Tablet.exe $stage/
+          Copy-Item README.md $stage/
+          Copy-Item README.en.md $stage/
+          Copy-Item LICENSE $stage/
+          Copy-Item THIRD-PARTY-NOTICES.md $stage/
+          Copy-Item tools/install-virtual-tablet.ps1 $stage/tools/
+          Copy-Item third_party/OTD-TouchPad-Support/upstream/LICENSE $stage/LICENSE-OpenTabletDriver-LGPL-3.0.txt
+          Copy-Item third_party/HidSharp/LICENSE.txt $stage/LICENSE-HidSharp-Apache-2.0.txt
+          Copy-Item third_party/HidSharp/NOTICE.txt $stage/NOTICE-HidSharp.txt
+          $notes = "docs/RELEASE-NOTES-$version.md"
+          if (Test-Path $notes) { Copy-Item $notes "$stage/RELEASE-NOTES.md"; Copy-Item $notes "release-package/RELEASE-NOTES.md" }
+          else { "Touchpad2Tablet $version" | Out-File -FilePath "release-package/RELEASE-NOTES.md" -Encoding utf8 }
           $asset = "Touchpad2Tablet-$version-win-x64.zip"
-          Compress-Archive -Path publish/win-x64/* -DestinationPath $asset
-          Write-Host "Created $asset"
+          Compress-Archive -Path $stage -DestinationPath $asset
+          $hash = (Get-FileHash $asset -Algorithm SHA256).Hash
+          Write-Host "Created $asset ($hash)"
+          if ($env:GITHUB_ENV) {
+            "ASSET_SHA256=$hash" | Out-File -FilePath "$env:GITHUB_ENV" -Append
+            "ASSET_NAME=$asset" | Out-File -FilePath "$env:GITHUB_ENV" -Append
+          }
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           name: "Touchpad2Tablet ${{ github.ref_name }}"
-          generate_release_notes: true
+          body_path: release-package/RELEASE-NOTES.md
+          generate_release_notes: false
           draft: false
           prerelease: false
           files: Touchpad2Tablet-*-win-x64.zip
