@@ -6,5 +6,8 @@
 *.suo
 *.tmp
 /publish/
-/release-staging/
+/staging-*/
+release-staging/
 *.zip
+*.bmp
+/release/

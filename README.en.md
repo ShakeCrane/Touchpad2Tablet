@@ -1,0 +1,180 @@
+# Touchpad2Tablet
+
+Turn a laptop's **Windows Precision Touchpad** into a real **absolute-coordinate pen tablet**.
+
+Built for rhythm-game players (osu!stable and osu!lazer first), and usable by anything that accepts
+a Windows HID pen or tablet. It lives in the system tray and mounts/unmounts its output device based
+on the foreground application. When it is not working, the native touchpad, a physical mouse and an
+external tablet are completely unaffected.
+
+**[中文说明 / Chinese documentation: README.md](README.md)**
+
+---
+
+## Status
+
+| | |
+|---|---|
+| Version | **v1.0.0** (first stable release) |
+| Platform | Windows 10 / 11 x64 (verified on Windows 11 26200) |
+| Distribution | Single self-contained exe; no .NET install; no admin rights for normal use |
+| Optional driver | The virtual tablet backend needs a signed USB/IP client driver (below) |
+| Verified on | 3072×1920 @200% display, Goodix TOPS010 touchpad (27C6:0F9A), osu!lazer 2026.1117.0, osu!stable 1.3.3.8 |
+
+Item-by-item acceptance results, including everything **not** tested, are in
+[docs/ACCEPTANCE.md](docs/ACCEPTANCE.md).
+
+## What it does
+
+```
+Precision Touchpad (Raw Input contacts)
+        │  normalised coordinates + contact state
+        ▼
+Area mapping (crop / invert / rotate)
+        │
+        ▼
+Activation rules (always on / whitelist / blacklist / always off)
+        │
+        ├─→ VMulti pen      → Windows HID pen (WM_POINTER + promoted mouse)
+        └─→ Virtual tablet  → a real USB HID tablet over USB/IP, visible to OTD/lazer
+```
+
+## Two output backends
+
+| Backend | Use it when | What you get | Cost |
+|---|---|---|---|
+| **VMulti pen** (default) | almost always | Absolute pen input; osu!stable and lazer both receive it; no drag in menus | lazer's Tablet settings stay empty (it only accepts devices from its embedded OTD list) |
+| **Virtual tablet** (USB/IP) | you want lazer's area / rotation / pressure threshold | lazer's **Tablet settings actually work** against a recognised tablet | one admin install of a signed driver; must be selected explicitly |
+
+Only one backend runs at a time, and only while the app is active: deactivation lifts the pen and
+unmounts the virtual device immediately.
+
+## Features
+
+- **Device identification** through Raw Input: VID/PID, HID axis ranges, report length, physical size.
+- **Absolute output**: single-finger contact becomes an absolute pen position; measured landing error
+  ≤ 1.4 px, pressure accepted by the system (0–1023).
+- **Two click semantics**: *move only* (default; click with the keyboard, no accidental dragging) and
+  *click on contact* (tablet-style tap).
+- **Area mapping**: left/top offset plus width/height percentages, X/Y inversion, ±45° rotation, with a
+  **live preview** that shows physical size and the current finger position.
+- **Native input filter**: filters the touchpad's own relative motion only while the app works, only
+  swallows pen-promoted events, never real mouse buttons, and expires 250 ms after the last pen report.
+- **Four activation modes**: always on / whitelist (default) / blacklist / always off, switchable from
+  the tray at any time.
+- **Foreground detection**: WinEvent hook with a 250 ms watchdog; pauses safely when the foreground is
+  unknown.
+- **Emergency stop**: `Ctrl+Alt+F12` pauses and releases the pen; the tray "quit" stops everything.
+- **Autostart**: current-user Run key only, toggleable.
+- **Diagnostics**: one-click JSON report, stored locally and never uploaded.
+
+## Install
+
+### Portable (recommended)
+
+1. Download `Touchpad2Tablet-v1.0.0-win-x64.zip` and extract it anywhere (not under `Program Files`).
+2. Run `Touchpad2Tablet.exe`. The VMulti backend works as soon as a compatible VMulti is present.
+
+### Enabling lazer's Tablet settings (virtual tablet backend)
+
+One admin step installs a signed USB/IP client driver
+([usbip-win2](https://github.com/vadimgrn/usbip-win2), WHLK certified / Microsoft signed, BSD-2-Clause):
+
+```powershell
+# in the app folder, from an elevated PowerShell
+powershell -ExecutionPolicy Bypass -File tools\install-virtual-tablet.ps1
+```
+
+The script downloads the pinned installer, verifies its SHA256 and Authenticode signature, then
+installs silently. It does **not** disable Secure Boot, memory integrity, driver signature enforcement
+or enable test signing. Afterwards switch the backend to "virtual tablet" on the output page.
+Uninstall with the same script plus `-Uninstall`.
+
+### Build from source
+
+```powershell
+dotnet build src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release
+dotnet test  tests\Touchpad2Tablet.Tests\Touchpad2Tablet.Tests.csproj -c Release
+dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r win-x64 `
+  --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o staging
+```
+
+## Quick start
+
+1. Open **Mapping area** and confirm your touchpad is selected (VID/PID and physical size are shown).
+2. Move the four sliders (or press *restore full area*) to pick the active region; the preview follows live.
+3. Keep **application whitelist** and leave `osu!.exe` in the list (both stable and lazer use that name).
+4. Pick a backend and a click behaviour on the output page.
+5. Play: move with the touchpad, click with the keyboard, or enable *click on contact*.
+
+## Recommendations for osu!
+
+**osu!lazer**
+
+- For in-game tablet area/rotation/pressure threshold: choose the virtual tablet backend, then
+  `Settings → Input → Tablet` lists the device.
+- For absolute aiming without dragging: keep *move only* and tap with the keyboard.
+- lazer's pen path (no driver) also works since v0.3.0, but without area/rotation.
+
+**osu!stable**
+
+- Keep the defaults: `RawInput = 0`, `MouseSpeed = 1`, `AbsoluteToOsuWindow = 0`, `Tablet = 0`,
+  `SkipTablet = 0`.
+- stable uses the promoted-mouse path, so either backend works; the pen position was measured landing
+  exactly on its UI elements (see the acceptance table).
+- Do not enable RawInput just to make the cursor move: that bypasses absolute positioning.
+
+## Files
+
+| What | Where |
+|---|---|
+| Settings | `%LOCALAPPDATA%\Touchpad2Tablet\settings.json` |
+| Logs | `%LOCALAPPDATA%\Touchpad2Tablet\logs\app-*.log` |
+| Diagnostic report | `%LOCALAPPDATA%\Touchpad2Tablet\Reports\` |
+
+Settings are written atomically (temp file + replace) with schema migration, so upgrades keep your choices.
+
+## Troubleshooting
+
+| Symptom | Check |
+|---|---|
+| Cursor barely moves, still feels like a touchpad | Is the app in its working state (header card)? Keep *filter the touchpad's own relative motion* on |
+| No pen input in game | Does the header show the backend as mounted? Try the other backend; check the `capture start` log line |
+| No device in lazer's Tablet settings | Backend is the virtual tablet? Driver installed (`usbip.exe port` runs)? `%APPDATA%\osu\logs\*.input.log` should contain `Found tablet` |
+| The desktop cursor is being driven by the virtual pen | You are in *always on* (or *virtual tablet + always on*); switch to the whitelist |
+| Need to stop now | `Ctrl+Alt+F12`, or tray → always off / quit |
+
+Diagnostic report: **Device test → generate report**. It contains model, VID/PID, axis ranges and
+current settings only — no paths, serial numbers, user names or touch traces.
+
+## Known limits
+
+- **No real pressure**: the touchpad reports position and contact only; pressure is a constant
+  (usable as lazer's press threshold, but it is not pen pressure).
+- **Tilt is always 0**; no side buttons, no eraser.
+- **The virtual tablet uses a compatibility identity**: stock lazer only accepts devices from its
+  embedded OTD list, so a discontinued Waltop model identifier is borrowed; the product string says it
+  is a virtual device. See [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md).
+- **Exclusive fullscreen** has not been verified per-mode yet (see the acceptance table); the
+  windowed/borderless path does have evidence.
+- **Multi-finger contact** releases the pen immediately so two contacts are never merged into one pen.
+- **Single-monitor verification only**; multi-monitor and mixed-DPI setups are untested.
+
+## Privacy
+
+No network access, no uploads, no reading of beatmaps or game memory. See [docs/PRIVACY.md](docs/PRIVACY.md).
+
+## Licence and third parties
+
+MIT for this project ([LICENSE](LICENSE)). Third-party components, licences and source obligations are
+listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md): touchpad parsing reuses OpenTabletDriver
+(LGPL-3.0) code, the virtual pen is vmulti, and the virtual tablet depends on usbip-win2
+(BSD-2-Clause, downloaded and verified by the install script).
+
+## Documentation
+
+- [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) — per-item acceptance record with evidence
+- [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — pen report protocol and measurements
+- [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — identity choice, driver route, parameter mapping
+- [docs/research/](docs/research/) — osu!/Windows input-chain research
+- [docs/RELEASE-NOTES-v1.0.0.md](docs/RELEASE-NOTES-v1.0.0.md) — this release
