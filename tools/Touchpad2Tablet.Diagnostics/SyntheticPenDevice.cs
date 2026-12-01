@@ -1,7 +1,8 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
+using Touchpad2Tablet.Core.Input;
 
-namespace Touchpad2Tablet.Core.Input;
+namespace Touchpad2Tablet.Diagnostics;
 
 /// <summary>
 /// Drives a system "synthetic pen" (POINTER_TYPE.PEN) through CreateSyntheticPointerDevice /

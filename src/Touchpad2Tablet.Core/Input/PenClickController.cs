@@ -33,7 +33,7 @@ public sealed class PenClickController
     /// Records one single-finger frame (normalised 0..1 coordinates) and returns whether the pen
     /// tip must be pressed for that frame.
     /// </summary>
-    public bool OnFrame(double x, double y, long timestampMs)
+    public bool OnFrame(double x, double y)
     {
         _inContact = true;
         _lastX = x;

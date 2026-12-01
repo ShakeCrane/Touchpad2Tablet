@@ -36,7 +36,7 @@ internal sealed class VMultiOutputDevice : IDisposable
         return output is not null;
     }
 
-    public void SendPen(ushort x, ushort y, bool tipDown = true, ushort pressure = 0)
+    public void SendPen(ushort x, ushort y, bool tipDown, ushort pressure = 0)
     {
         var channel = _output.Channel;
         var max = channel.MaxCoordinate == 0 ? 32767d : channel.MaxCoordinate;
