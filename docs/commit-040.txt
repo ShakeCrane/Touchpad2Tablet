@@ -1,0 +1,25 @@
+feat(ui): live mapping preview, sharper interface, and a backend selector
+
+Mapping preview (the point of the "转换范围" page):
+- a 300x188 canvas draws the touchpad surface with the kept area highlighted straight from the
+  four percentage sliders, so the numbers and the picture can never disagree
+- axis hints flip with the inversion checkboxes, the block rotates with the rotation slider,
+  and the "使用区" label follows the rectangle
+- a white dot tracks the live single-finger position, so the user can see where a finger lands
+  relative to the kept area while dragging the sliders
+- "恢复完整区域" resets area, inversion and rotation in one click
+
+Interface refresh:
+- one small design system in Window.Resources (slate neutrals + a single teal accent, 8px
+  spacing, borders instead of shadows) applied to cards, headings, hints, chips and buttons
+- accent sliders with a real thumb, thin quiet scrollbars, tabs with an underline indicator
+- per-monitor DPI awareness via app.manifest: the window used to be bitmap-stretched at 200%
+  (blurry) and every coordinate was virtualised
+
+Backend:
+- "笔输出" page now selects between the VMulti pen (default) and the virtual HID tablet, with
+  a live availability line and a warning when the tablet backend is combined with "总是开启"
+  (that combination drives the whole desktop with a virtual pen)
+- the status card names whichever backend is actually mounted
+
+Version 0.4.0.

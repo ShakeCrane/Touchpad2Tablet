@@ -11,6 +11,7 @@ using System.Windows.Controls;
 using System.Windows.Threading;
 using Touchpad2Tablet.Core.Input;
 using Touchpad2Tablet.Core.Mapping;
+using Touchpad2Tablet.VirtualTablet;
 using WpfListBox = System.Windows.Controls.ListBox;
 using MediaBrush = System.Windows.Media.Brush;
 using MediaBrushes = System.Windows.Media.Brushes;
@@ -26,6 +27,7 @@ public partial class MainWindow : Window
     private List<TouchpadDevice> _devices = new();
     private TouchpadReceiver? _receiver;
     private VMultiOutputDevice? _vmultiOutput;
+    private VirtualTabletBackend? _tablet;
     private NativeMouseGate? _mouseGate;
     private bool _vmultiReconnectRequired;
     // Session counters: a single finger touch must leave hard evidence in the log.
@@ -165,6 +167,13 @@ public partial class MainWindow : Window
         AreaWidthSlider.Value = Math.Clamp(_settings.AreaWidth, 5, AreaWidthSlider.Maximum);
         AreaHeightSlider.Value = Math.Clamp(_settings.AreaHeight, 5, AreaHeightSlider.Maximum);
         UpdateRangeLabels();
+        BackendCombo.SelectedValue = string.Equals(_settings.OutputBackend, "tablet", StringComparison.OrdinalIgnoreCase)
+            ? "tablet"
+            : "vmulti";
+        RotationSlider.Value = Math.Clamp(_settings.RotationDegrees, RotationSlider.Minimum, RotationSlider.Maximum);
+        RotationValue.Text = $"{RotationSlider.Value:F0}°";
+        UpdateAreaPreview();
+        UpdateBackendDetail();
         _loading = false;
     }
 
@@ -284,6 +293,7 @@ public partial class MainWindow : Window
             return;
 
         SetActivationMode(mode);
+        UpdateBackendDetail();
     }
 
     private void SetActivationMode(string mode)
@@ -451,6 +461,12 @@ public partial class MainWindow : Window
 
     private void DeviceCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
+        DeviceCombo_SelectionChangedCore(sender, e);
+        UpdateAreaPreview();
+    }
+
+    private void DeviceCombo_SelectionChangedCore(object sender, SelectionChangedEventArgs e)
+    {
         if (_loading)
             return;
 
@@ -519,6 +535,154 @@ public partial class MainWindow : Window
         AreaTopValue.Text = $"{AreaTopSlider.Value:F0}%";
         AreaWidthValue.Text = $"{AreaWidthSlider.Value:F0}%";
         AreaHeightValue.Text = $"{AreaHeightSlider.Value:F0}%";
+        UpdateAreaPreview();
+    }
+
+    /// <summary>
+    /// Draws the active area on the preview canvas straight from the four percentage sliders, so the
+    /// numbers and the picture can never disagree. Axis labels flip with the inversion checkboxes and
+    /// the block itself rotates with the rotation slider.
+    /// </summary>
+    private void UpdateAreaPreview()
+    {
+        if (AreaPreviewRect is null || AreaPreviewLabel is null)
+            return;
+
+        const double surfaceWidth = 300;
+        const double surfaceHeight = 188;
+
+        var left = Math.Clamp(AreaLeftSlider.Value, 0, 100) / 100d;
+        var top = Math.Clamp(AreaTopSlider.Value, 0, 100) / 100d;
+        var width = Math.Clamp(AreaWidthSlider.Value, 1, 100) / 100d;
+        var height = Math.Clamp(AreaHeightSlider.Value, 1, 100) / 100d;
+
+        var x = left * surfaceWidth;
+        var y = top * surfaceHeight;
+        var w = Math.Max(4, Math.Min(width * surfaceWidth, surfaceWidth - x));
+        var h = Math.Max(4, Math.Min(height * surfaceHeight, surfaceHeight - y));
+
+        System.Windows.Controls.Canvas.SetLeft(AreaPreviewRect, x);
+        System.Windows.Controls.Canvas.SetTop(AreaPreviewRect, y);
+        AreaPreviewRect.Width = w;
+        AreaPreviewRect.Height = h;
+
+        var rotation = RotationSlider.Value;
+        AreaPreviewRect.RenderTransformOrigin = new System.Windows.Point(0.5, 0.5);
+        AreaPreviewRect.RenderTransform = Math.Abs(rotation) < 0.01
+            ? System.Windows.Media.Transform.Identity
+            : new System.Windows.Media.RotateTransform(rotation);
+
+        AreaPreviewLabel.Text = $"保留 {width * 100:F0}% × {height * 100:F0}%，起点 {left * 100:F0}% / {top * 100:F0}%";
+        if (AreaPreviewUsedLabel is not null)
+        {
+            System.Windows.Controls.Canvas.SetLeft(AreaPreviewUsedLabel, x + 10);
+            System.Windows.Controls.Canvas.SetTop(AreaPreviewUsedLabel, y + 8);
+            AreaPreviewUsedLabel.Visibility = w > 70 && h > 34 ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        var invertX = InvertXCheckBox.IsChecked == true;
+        var invertY = InvertYCheckBox.IsChecked == true;
+        AreaPreviewXAxis.Text = invertX ? "X ←" : "X →";
+        AreaPreviewYAxis.Text = invertY ? "Y ↑" : "Y ↓";
+
+        var parts = new List<string> { SelectedDevice?.Name ?? "触摸板" };
+        if (invertX || invertY)
+        {
+            var axes = invertX && invertY ? "X 与 Y" : invertX ? "X" : "Y";
+            parts.Add($"反转 {axes} 轴");
+        }
+
+        if (Math.Abs(rotation) >= 0.01)
+            parts.Add($"旋转 {rotation:F0}°");
+
+        AreaPreviewDetail.Text = string.Join(" · ", parts);
+    }
+
+    /// <summary>Rotation is part of the mapping, so it travels with the area settings.</summary>
+    private void Rotation_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (RotationValue is not null)
+            RotationValue.Text = $"{RotationSlider.Value:F0}°";
+
+        if (_loading)
+            return;
+
+        _settings.RotationDegrees = RotationSlider.Value;
+        SaveSettings();
+        UpdateAreaPreview();
+    }
+
+    /// <summary>Puts the mapping back to the whole touchpad surface in one click.</summary>
+    private void ResetArea_Click(object sender, RoutedEventArgs e)
+    {
+        _loading = true;
+        AreaLeftSlider.Value = 0;
+        AreaTopSlider.Value = 0;
+        AreaWidthSlider.Maximum = 100;
+        AreaHeightSlider.Maximum = 100;
+        AreaWidthSlider.Value = 100;
+        AreaHeightSlider.Value = 100;
+        RotationSlider.Value = 0;
+        InvertXCheckBox.IsChecked = false;
+        InvertYCheckBox.IsChecked = false;
+        _loading = false;
+
+        _settings.AreaLeft = 0;
+        _settings.AreaTop = 0;
+        _settings.AreaWidth = 100;
+        _settings.AreaHeight = 100;
+        _settings.RotationDegrees = 0;
+        _settings.InvertX = false;
+        _settings.InvertY = false;
+        SaveSettings();
+        UpdateRangeLabels();
+        FooterStatus.Text = "已恢复完整触摸板区域。";
+    }
+
+    /// <summary>Explains what the chosen output backend will actually do on this machine.</summary>
+    private void UpdateBackendDetail()
+    {
+        if (BackendDetailText is null)
+            return;
+
+        if (BackendWarningText is not null)
+        {
+            var risky = string.Equals(_settings.OutputBackend, "tablet", StringComparison.OrdinalIgnoreCase)
+                && string.Equals(_settings.ActivationMode, ActivationPolicy.AlwaysOn, StringComparison.OrdinalIgnoreCase);
+            BackendWarningText.Visibility = risky ? Visibility.Visible : Visibility.Collapsed;
+            BackendWarningText.Text = "当前是“虚拟数位板 + 总是开启”：整个桌面由虚拟笔驱动，触摸板会被当成数位板，"
+                + "菜单里移动就会拖拽。日常使用请把运行模式改成“程序白名单”。";
+        }
+
+        if (!string.Equals(_settings.OutputBackend, "tablet", StringComparison.OrdinalIgnoreCase))
+        {
+            BackendDetailText.Text = "当前使用 VMulti 虚拟笔：所有游戏都能收到绝对坐标笔输入，延迟最低；"
+                + "lazer 的 Tablet 设置不会出现（它靠内置 OpenTabletDriver 识别设备）。";
+            return;
+        }
+
+        BackendDetailText.Text = VirtualTabletBackend.TryCheckDriver(out var detail)
+            ? "虚拟数位板驱动可用：激活时会临时挂载一块 8 字节报告的虚拟笔数位板，lazer 可识别并按你的区域/旋转设置工作；"
+              + "失活立即卸载，桌面不受影响。"
+            : detail;
+    }
+
+    private void OutputBackend_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading)
+            return;
+
+        var tag = (BackendCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? "vmulti";
+        _settings.OutputBackend = tag;
+        SaveSettings();
+        UpdateBackendDetail();
+
+        if (_serviceActive)
+        {
+            StopCapture();
+            _receiverStartFailed = false;
+            StartBackgroundCapture();
+        }
     }
 
     /// <summary>Pen output options take effect immediately, including while a game is active.</summary>
@@ -550,6 +714,7 @@ public partial class MainWindow : Window
         _settings.InvertX = InvertXCheckBox.IsChecked == true;
         _settings.InvertY = InvertYCheckBox.IsChecked == true;
         SaveSettings();
+        UpdateAreaPreview();
     }
 
     private void StartupCheckBox_Changed(object sender, RoutedEventArgs e)
@@ -605,10 +770,25 @@ public partial class MainWindow : Window
         try
         {
             var outputMessage = "上一轮虚拟笔输出连接失败，请刷新驱动状态后重试。";
-            if (!_vmultiReconnectRequired)
+            var useTablet = string.Equals(_settings.OutputBackend, "tablet", StringComparison.OrdinalIgnoreCase);
+            if (useTablet)
+            {
+                _tablet = new VirtualTabletBackend();
+                var started = _tablet.Start();
+                outputMessage = _tablet.Detail;
+                if (!started)
+                {
+                    AppLog.Write($"tablet backend unavailable: {_tablet.Detail}; falling back to VMulti");
+                    _tablet.Dispose();
+                    _tablet = null;
+                    useTablet = false;
+                }
+            }
+
+            if (!useTablet && !_vmultiReconnectRequired)
                 VMultiOutputDevice.TryOpen(out _vmultiOutput, out outputMessage);
 
-            var outputEnabled = _vmultiOutput is not null;
+            var outputEnabled = _tablet is { IsRunning: true } || _vmultiOutput is not null;
             AppLog.Write($"capture start: device={SelectedDevice?.Name} output={outputEnabled} "
                 + $"detail={outputMessage} mode={_settings.ActivationMode} tipDown={_settings.TipDownOnContact}");
             if (outputEnabled && _settings.SuppressNativeMouseMove && _mouseGate is null)
@@ -631,10 +811,13 @@ public partial class MainWindow : Window
 
             if (outputEnabled)
             {
-                VMultiStatusText.Text = "兼容 VMulti 已连接";
+                var tabletLive = _tablet is { IsRunning: true };
+                VMultiStatusText.Text = tabletLive ? "虚拟数位板已挂载" : "兼容 VMulti 已连接";
                 VMultiDetailText.Text = outputMessage + " 触摸板单指接触将作为绝对坐标笔输入。当前触摸板不提供真实压感，按下时使用数字笔尖状态。";
                 InputPreviewText.Text = "虚拟笔输出已连接。单指移动控制笔尖，抬手时释放。";
-                FooterStatus.Text = "绝对坐标虚拟笔输出已启动。";
+                FooterStatus.Text = tabletLive
+                    ? "虚拟数位板输出已启动（仅在当前激活状态存在）。"
+                    : "绝对坐标虚拟笔输出已启动。";
             }
             else
             {
@@ -664,7 +847,7 @@ public partial class MainWindow : Window
         var contactCount = frame.ContactCount;
         var output = _vmultiOutput;
 
-        if (_serviceActive && output is not null)
+        if (_serviceActive && (output is not null || _tablet is { IsRunning: true }))
         {
             try
             {
@@ -674,7 +857,18 @@ public partial class MainWindow : Window
                     var x = (ushort)Math.Round(Math.Clamp(mapped.X, 0d, 1d) * 32767d);
                     var y = (ushort)Math.Round(Math.Clamp(mapped.Y, 0d, 1d) * 32767d);
                     var tipDown = _penClicks.OnFrame(mapped.X, mapped.Y, Environment.TickCount64);
-                    output.SendPen(x, y, tipDown, tipDown ? (ushort)_settings.PenPressure : (ushort)0);
+                    if (_tablet is { IsRunning: true } tablet)
+                    {
+                        tablet.Publish(
+                            (ushort)Math.Round(Math.Clamp(mapped.X, 0d, 1d) * TabletPenReport.MaxX),
+                            (ushort)Math.Round(Math.Clamp(mapped.Y, 0d, 1d) * TabletPenReport.MaxY),
+                            tipDown,
+                            tipDown ? (ushort)_settings.PenPressure : (ushort)0);
+                    }
+                    else
+                    {
+                        output!.SendPen(x, y, tipDown, tipDown ? (ushort)_settings.PenPressure : (ushort)0);
+                    }
                     TouchpadControl.NotifyAbsoluteOutput();
                     UpdateGate(mapped);
                     Interlocked.Increment(ref _singleFrames);
@@ -683,7 +877,8 @@ public partial class MainWindow : Window
                 else
                 {
                     _penClicks.TryEndContact(out _, out _);
-                    output.Release();
+                    _tablet?.Release();
+                    output?.Release();
                     _mouseGate?.ReleasePen();
                     if (contactCount > 1)
                         Interlocked.Increment(ref _multiFrames);
@@ -697,11 +892,37 @@ public partial class MainWindow : Window
 
         Dispatcher.BeginInvoke(new Action(() =>
         {
-            if (_receiver is null || !IsVisible || !DeviceTestTab.IsSelected)
+            if (_receiver is null || !IsVisible)
                 return;
 
-            UpdateTouchPreview(points, contactCount);
+            // The mapping preview is always live: seeing where the finger is relative to the kept
+            // area is the whole point of that picture, and it costs two property writes.
+            UpdateAreaPreviewDot(points, contactCount);
+
+            if (DeviceTestTab.IsSelected)
+                UpdateTouchPreview(points, contactCount);
         }));
+    }
+
+    /// <summary>Moves the white dot on the mapping preview to the current single-finger position.</summary>
+    private void UpdateAreaPreviewDot(IReadOnlyList<TouchPoint> points, uint contactCount)
+    {
+        if (AreaPreviewTouchDot is null)
+            return;
+
+        if (contactCount != 1 || points.Count != 1)
+        {
+            AreaPreviewTouchDot.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        const double surfaceWidth = 300;
+        const double surfaceHeight = 188;
+        var nx = Math.Clamp(points[0].X / 65535d, 0d, 1d);
+        var ny = Math.Clamp(points[0].Y / 65535d, 0d, 1d);
+        System.Windows.Controls.Canvas.SetLeft(AreaPreviewTouchDot, (nx * surfaceWidth) - 5);
+        System.Windows.Controls.Canvas.SetTop(AreaPreviewTouchDot, (ny * surfaceHeight) - 5);
+        AreaPreviewTouchDot.Visibility = Visibility.Visible;
     }
 
     /// <summary>Keeps the source filter aligned with the exact pixel position the pen was sent to.</summary>
@@ -867,6 +1088,10 @@ public partial class MainWindow : Window
             + $"penWrites={Interlocked.Read(ref _penWrites)} "
             + $"gateSuppressed={_mouseGate?.SuppressedCount} gatePassed={_mouseGate?.PassedCount} gatePromoted={_mouseGate?.PromotedCount}";
         DisposeMouseGate();
+        try { _tablet?.Release(); } catch { }
+        try { _tablet?.Stop(); } catch { }
+        try { _tablet?.Dispose(); } catch { }
+        _tablet = null;
         try { _vmultiOutput?.Release(); } catch { }
         try { _vmultiOutput?.Dispose(); } catch { }
         _vmultiOutput = null;
@@ -1123,6 +1348,8 @@ internal sealed class AppSettings
     public bool SuppressNativeMouseMove { get; set; } = true;
     /// <summary>Rotates the mapped area about its centre, in degrees.</summary>
     public double RotationDegrees { get; set; }
+    /// <summary>"vmulti" (default) or "tablet" for the virtual HID tablet backend.</summary>
+    public string OutputBackend { get; set; } = "vmulti";
 }
 
 internal static class SettingsStore
