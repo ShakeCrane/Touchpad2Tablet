@@ -100,26 +100,20 @@ public static class TabletDescriptors
     public static ImmutableArray<byte> ConfigurationDescriptor { get; }
 
     /// <summary>
-    /// The HID report descriptor: one Pen application collection whose first field is the 0x02
-    /// tool-report marker the parser switches on, followed by X, Y, a status byte (In Range, Tip
-    /// Switch, two side buttons) and 16-bit tip pressure, for a total of exactly 8 bytes per report.
-    /// There is deliberately no feature report: a report ID on any report would force an ID prefix on
-    /// every report, and Windows rejects such a descriptor for this collection. The three feature
-    /// initialisation writes the OTD configuration sends therefore fail harmlessly.
+    /// The HID report descriptor: one Pen application collection with report ID 2 carrying X, Y, a
+    /// status byte (In Range, Tip Switch, two side buttons) and 16-bit tip pressure. Including the
+    /// report ID a report is exactly 8 bytes, which is the length the Waltop configuration expects
+    /// from the host and which makes byte 0 read 0x02 for the parser, exactly like the real device.
+    /// There is no feature report: the three feature initialisation writes the configuration sends
+    /// fail harmlessly and OpenTabletDriver only logs them.
     /// </summary>
     public static ImmutableArray<byte> ReportDescriptor { get; } =
     [
         0x05, 0x0D,             // Usage Page (Digitizers)
-        0x09, 0x02,             // Usage (Pen)
+        0x09, 0x01,             // Usage (Digitizer): an external pen, which Windows does not hold
         0xA1, 0x01,             // Collection (Application)
 
-        0x06, 0x00, 0xFF,       //   Usage Page (Vendor 0xFF00)
-        0x09, 0x01,             //   Usage (0x01): the tool-report marker, always 0x02
-        0x15, 0x00,             //   Logical Minimum (0)
-        0x26, 0xFF, 0x00,       //   Logical Maximum (255)
-        0x75, 0x08,             //   Report Size (8)
-        0x95, 0x01,             //   Report Count (1)
-        0x81, 0x02,             //   Input (Data, Variable, Absolute): byte 0
+        0x85, 0x02,             //   Report ID (2): byte 0 of every report; the parser reads it as 0x02
 
         0x05, 0x01,             //   Usage Page (Generic Desktop)
         0x09, 0x30,             //   Usage (X)

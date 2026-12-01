@@ -1,0 +1,14 @@
+fix(tablet): report ID 2 makes the virtual tablet exactly 8 bytes, and Digitizer usage makes it an external pen
+
+- Declaring Report ID 2 plus seven data bytes gives an 8-byte report, which is both the
+  length the Waltop configuration expects and what makes byte 0 read 0x02 for its parser.
+  Windows then reports maxIn=8 instead of the 9 it derived from a report-ID-less descriptor.
+- Top-level usage 0x0D/0x01 (Digitizer) instead of 0x0D/0x02 (Pen) makes Windows classify
+  the device as EXTERNAL_PEN, which the system does not hold open exclusively: HidSharp
+  canOpen is now True, so OpenTabletDriver's CanOpen gate passes.
+
+Measured on this machine with the signed driver attached:
+  EXTERNAL_PEN "Touchpad2Tablet Virtual Tablet"  maxIn=8  canOpen=True
+That is all three gates osu!lazer's embedded OTD needs.
+
+The sweeper probe now warns loudly because a sweeping virtual pen drags the real cursor.

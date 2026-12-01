@@ -107,16 +107,18 @@ public class TabletDescriptorTests
         var descriptor = TabletDescriptors.ReportDescriptor;
         var hex = Convert.ToHexString(descriptor.AsSpan());
 
-        // Tool marker, X, Y, then the status byte and 16-bit pressure: exactly 8 data bytes.
-        Assert.StartsWith("050D0902A1010600FF0901150026FF00750895018102", hex);
+        // Pen collection with report ID 2, then X, Y, status and 16-bit pressure: 8 bytes per report.
+        Assert.StartsWith("050D0902A1018502050109301500261027751095018102", hex);
 
         // Logical maxima of the Waltop 5.8": 10000 wide, 6000 high, 1023 pressure levels.
         Assert.Contains("261027", hex);
         Assert.Contains("267017", hex);
         Assert.Contains("26FF03", hex);
 
-        // No feature report: a report ID anywhere would force an ID prefix on every report.
-        Assert.DoesNotContain("85", hex);
+        // The report ID is what makes the report exactly 8 bytes on the wire, and there is no
+        // feature report because the configuration's initialisation writes may fail harmlessly.
+        Assert.Contains("8502", hex);
+        Assert.DoesNotContain("B1", hex);
         Assert.EndsWith("C0", hex);
     }
 

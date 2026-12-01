@@ -29,6 +29,8 @@ internal static class UsbIpServeProbe
         Console.WriteLine($"usbip: listening on 127.0.0.1:{server.Port} busid=1-1 vid=0x{TabletDescriptors.VendorId:X4} "
             + $"pid=0x{TabletDescriptors.ProductId:X4} report={TabletPenReport.Length}B");
         Console.WriteLine("usbip: attach with: usbip.exe attach -r 127.0.0.1 -b 1-1");
+        if (args.Contains("--sweep", StringComparer.OrdinalIgnoreCase))
+            Console.WriteLine("usbip: WARNING --sweep drags the real mouse cursor while the device is attached");
 
         try
         {
