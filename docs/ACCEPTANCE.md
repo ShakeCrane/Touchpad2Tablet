@@ -53,6 +53,10 @@
 | 实体鼠标不被过滤 | **PASS（仪器）** | 单元测试 `RealMouseButtonsAreNeverSwallowed` + 过滤判据只拦 `0xFF5157xx` 提升事件 |
 | 高漫外接数位板共存 | **NOT TESTED** | 该板当前未连接 |
 | USB/IP 协议稳定性（重复运行） | **PASS（仪器）** | `usbip-selftest` 连跑 **12 次全过**（29 项 × 12 = 348 项检查，0 失败），无端口/句柄泄漏 |
+| 外部卸载后自动重挂载 | **PASS（仪器）** | 用 `usbip detach -p 1` 在软件外卸载：日志出现 `virtual tablet detached externally; stopping capture to re-attach`，1.5s 后自动 `capture start … 已连接虚拟数位板（端口 1）` |
+| 紧急暂停的界面呈现 | **PASS（仪器）** | 注入 `Ctrl+Alt+F12` 后 UIAutomation 读到徽标变为「紧急暂停」，再按一次恢复「工作中」 |
+| 悬停帧流中断自动抬笔 | 代码完成，未能实测 | 需要真人手指制造“写了笔再突然断流”，逻辑在 `CheckStaleContact`（1s 无帧即抬笔并记日志） |
+| 锁屏/切换用户/休眠 | 代码完成，未实测 | `SystemEvents.SessionSwitch`/`PowerModeChanged` 已接入并会停采集+释放笔；实机锁屏需要人解锁，未在无人值守时段执行 |
 | 热插拔循环 | **PASS（仪器）** | 5 轮 `import → attach → detach` 全部成功且端口复用正常；结束后 `usbip port` 为空、无遗留 `VID_172F` 设备、无残留 usbip/探针进程 |
 | 干净机**构建**（CI） | **PASS（CI）** | GitHub Actions `windows-latest`：58/58 单测通过 → 自包含发布 → 打包上传（`Build` 与 `Release` 两个工作流均 success） |
 | Alt+Tab / 锁屏 / 休眠 / 崩溃无残留 | **NOT TESTED** | 锁屏/休眠需要人来解锁，未在无人值守时段执行 |
