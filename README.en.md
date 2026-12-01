@@ -17,7 +17,7 @@ external tablet are completely unaffected.
 
 | | |
 |---|---|
-| Version | **v1.0.8** (patch release: safety and recovery fixes) |
+| Version | **v1.0.8** (first stable release plus 8 patches: safety, recovery, distribution, concurrency) |
 | Platform | Windows 10 / 11 x64 (verified on Windows 11 26200) |
 | Distribution | Single self-contained exe; no .NET install; no admin rights for normal use |
 | Optional driver | The virtual tablet backend needs a signed USB/IP client driver (below) |
