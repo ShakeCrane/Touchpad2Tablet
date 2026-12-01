@@ -29,7 +29,7 @@
 | 项 | 状态 | 证据 |
 |---|---|---|
 | osu!lazer：绝对笔输入可用 | **PASS（用户反馈）** | 用户在 2026-12-01 确认"lazer 可以了"（当时为 SDL3 Pen 路径） |
-| osu!lazer：Tablet 设置识别设备 | **PASS（游戏端）** | 见 A 表最后一行 |
+| osu!lazer：Tablet 设置识别设备 | **PASS（游戏内 UI 截图）** | 用 `Ctrl+O` 打开设置、键盘输入 `tablet` 过滤：设备挂载前该区显示「未检测到数位板！」（`docs/ui/lazer-tablet-settings-empty.jpg`）；把虚拟数位板挂上后同一页面直接显示**设备名 `Waltop Slim Tablet 5.8"`**、5:3 区域框、「重置为全板映射」「与当前游戏宽高比一致」以及 `X 轴偏移量 63.5`（`docs/ui/lazer-tablet-settings-detected.jpg`），说明 OTD 不仅识别了设备，还把它的区域/偏移参数交给了游戏内设置 UI |
 | osu!lazer：窗口 / 无边框 / 独占全屏 三态 | **NOT TESTED** | 未逐态实测 |
 | osu!stable：窗口模式，笔位置精确命中 UI 元素 | **PASS（游戏端）** | `game-click` 把笔停在客户区 fraction (0.026, 0.024)（左上返回按钮）并按下：画面变化 **15.1%**，after 截图里该按钮进入悬停态、背景由灰变彩（`docs/ui/stable-windowed-after-click.png`）。说明 stable 既收到绝对位置也收到提升左键 |
 | osu!stable：像素差分找光标 | 不可靠，已弃用作唯一判据 | stable 无鼠标移动时会淡出光标，且歌曲列表页背景有动画；探针已改为持续微抖悬停帧并支持导出中位数帧，但仍改用上面的 UI 反应作为判据 |
@@ -47,7 +47,7 @@
 | 干净配置首启（无 settings.json） | **PASS（仪器）** | 把 `%LOCALAPPDATA%\Touchpad2Tablet` 改名后启动便携版：自动生成安全默认值（白名单、仅移动、过滤开启、VMulti），不再最小化到托盘，并**自动选中触摸板**——本机有两份自称 `HID-compliant touch pad` 的集合（117×75.5mm 与 124×80mm），按"物理面积最大"选到内建 TOPS010（`27C6:0F9A`），日志 `devices: found=2 selectedIndex=1 … using 'HID-compliant touch pad' 27C6:0F9A`。v1.0.2 及更早版本在这里会保持未选中，软件看起来像坏的 |
 | 便携版在含空格与中文的路径下运行 | **PASS（仪器）** | 复制到 `C:\Users\…\Desktop\测试 目录\子目录\` 后正常启动并写日志 |
 | osu!lazer：数位板热插拔识别 / 断开 | **PASS（游戏端）** | 探针运行期间 lazer 日志：`Found tablet 'Waltop Slim Tablet 5.8"'`；探针卸载后：`Device: Device disconnected` + `Remove: 1`，OTD 干净收尾 |
-| osu!lazer：报告消费的可视化证据 | **部分证据（需真人收尾）** | 用 `game-screen-tablet`（探针自建 USB/IP 服务、直接驱动虚拟笔）测过三位置：A1→A2 稳定（3.7k 像素变化，目标区 0），但 lazer 菜单背景/列表本身在动画（control 区变化 4.8k–6.4k），差分无法把光标从噪声里分离。新增的 `game-click --tablet` 用虚拟数位板后端点击 lazer 主菜单 logo 得到 35.8% 画面变化，但该页背景本身在轮播，仍不足以单独定论。**已证实**：OTD 用 `GeniusReportParserV2` 初始化设备并在整段挂载期间持续持有；**待真人确认**：肉眼可见的光标跟随/点击生效 |
+| osu!lazer：报告消费的可视化证据 | **部分证据（需真人收尾）** | 设备识别与设置 UI 已由上一行给出游戏内证据；但「肉眼看到光标跟随/点击命中」仍只能靠真人：lazer 会按它自己的 Tablet 区域把笔位置映射到屏幕，所以脚本按客户区分辨率算出的坐标不一定是屏幕上被点中的位置（本次实测即出现"点击落到别处"）。`game-screen-tablet` 的三位置差分也因菜单背景轮播无法单独定论 |
 | 游戏内映射（stable 的绝对输入设置 / lazer 的 OTD 区域） | **NOT TESTED** | lazer 的 Tablet 区域/旋转需真人手指操作后在游戏内观察 |
 
 ## C. 稳定性与共存
