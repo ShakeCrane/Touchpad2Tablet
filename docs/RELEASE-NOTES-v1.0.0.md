@@ -124,5 +124,6 @@ including the failures, are in docs/ACCEPTANCE.md.
 
 | 文件 | SHA-256 |
 |---|---|
-| `Touchpad2Tablet-v1.0.0-win-x64.zip` | `C0AD5FCE7E17AAC0E631CFB94547247BF4A89E41041825FDEBD3957E3AB922CF` |
-| `Touchpad2Tablet.exe`（包内） | `75A7917E8DFD3B8BBFB9B5CABD91469BC8709B8C9D71F1283A56B748D50C7618` |
+| `Touchpad2Tablet.exe`（包内可执行文件） | `4E4275298C6668AB803E7F207EF75807F59B578638AD20B213CC2845B0ADB4B0` |
+
+发布包 `Touchpad2Tablet-v1.0.0-win-x64.zip` 的 SHA-256 写在 GitHub 发布页正文末尾（打包后才算得出来，所以不放进包内文档）。

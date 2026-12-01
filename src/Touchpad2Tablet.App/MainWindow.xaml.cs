@@ -39,6 +39,7 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _statsTimer = new() { Interval = TimeSpan.FromSeconds(2) };
     private long _lastStatsFrames;
     private long _lastStatsPenWrites;
+    private bool _lastTouchpadEnabled = true;
     private Forms.NotifyIcon? _tray;
     private readonly Dictionary<string, Forms.ToolStripMenuItem> _trayModeItems = new(StringComparer.OrdinalIgnoreCase);
     private readonly DispatcherTimer _activationTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };
@@ -1135,6 +1136,16 @@ public partial class MainWindow : Window
         if (_receiver is null)
             return;
 
+        // The emergency toggle (Ctrl+Alt+F12) flips a flag inside the receiver rather than a stored
+        // setting, so leaving a trace here is the only way to see from the log that it happened.
+        if (TouchpadControl.Enabled != _lastTouchpadEnabled)
+        {
+            _lastTouchpadEnabled = TouchpadControl.Enabled;
+            AppLog.Write(_lastTouchpadEnabled
+                ? "touchpad mapping enabled (Ctrl+Alt+F12)"
+                : "touchpad mapping paused (Ctrl+Alt+F12)");
+        }
+
         var frames = Interlocked.Read(ref _frameCount);
         var penWrites = Interlocked.Read(ref _penWrites);
         if (frames == _lastStatsFrames && penWrites == _lastStatsPenWrites)
@@ -1542,15 +1553,24 @@ internal static class SettingsStore
     public static AppSettings Load()
     {
         AppSettings settings;
+        var storedProfileExisted = File.Exists(FilePath);
         try
         {
-            settings = File.Exists(FilePath)
+            settings = storedProfileExisted
                 ? JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath)) ?? new AppSettings()
                 : new AppSettings();
         }
         catch
         {
             return new AppSettings { SchemaVersion = AppSettings.CurrentSchema };
+        }
+
+        if (!storedProfileExisted)
+        {
+            // A fresh profile already has the current defaults; recording a migration for it would
+            // only add noise to the log and write the file before the user changed anything.
+            settings.SchemaVersion = AppSettings.CurrentSchema;
+            return settings;
         }
 
         if (settings.SchemaVersion < 1)
