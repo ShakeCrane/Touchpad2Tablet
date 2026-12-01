@@ -23,6 +23,9 @@ public sealed class NativeMouseGate : IDisposable
     private const uint WmLButtonUp = 0x0202;
     private const int LlmhfInjected = 0x00000001;
 
+    /// <summary>When no pen report has been written for this long the filter stops filtering.</summary>
+    private const int PenOutputTimeoutMs = 250;
+
     // Position tolerance (pixels) when deciding whether an event belongs to the virtual pen.
     private const int PenPositionTolerance = 3;
 
@@ -35,7 +38,7 @@ public sealed class NativeMouseGate : IDisposable
     private bool _disposed;
 
     private volatile bool _enabled;
-    private volatile bool _penInContact;
+    private volatile bool _penActive;
     private volatile bool _penOnlyMode;
     private int _penX;
     private int _penY;
@@ -43,9 +46,17 @@ public sealed class NativeMouseGate : IDisposable
 
     private long _suppressed;
     private long _passed;
+    private long _promoted;
 
     public long SuppressedCount => Interlocked.Read(ref _suppressed);
     public long PassedCount => Interlocked.Read(ref _passed);
+
+    /// <summary>
+    /// How many mouse messages the system reported as synthesized from touch/pen input. It is the
+    /// only cross-process evidence that the virtual pen's promoted legacy events really reach the
+    /// foreground application, which is the path osu!stable uses for both cursor and clicks.
+    /// </summary>
+    public long PromotedCount => Interlocked.Read(ref _promoted);
     public bool IsInstalled => _hook != IntPtr.Zero;
     public string? LastError { get; private set; }
 
@@ -80,10 +91,12 @@ public sealed class NativeMouseGate : IDisposable
     /// <summary>Turns filtering on/off without removing the hook.</summary>
     public void SetEnabled(bool enabled) => _enabled = enabled;
 
-    /// <summary>Latest pen contact state and the absolute position it was sent to.</summary>
-    public void UpdatePen(bool inContact, int screenX, int screenY, bool wroteReport)
+    /// <summary>
+    /// Records the absolute position the pen was just sent to. This is what marks the pen as the
+    /// active cursor source: while it is writing, the touchpad's own relative movement is filtered.
+    /// </summary>
+    public void UpdatePen(int screenX, int screenY, bool wroteReport)
     {
-        _penInContact = inContact;
         lock (_state)
         {
             _penX = screenX;
@@ -91,8 +104,22 @@ public sealed class NativeMouseGate : IDisposable
         }
 
         if (wroteReport)
+        {
             Interlocked.Exchange(ref _lastPenOutputTicks, Environment.TickCount64);
+            _penActive = true;
+        }
     }
+
+    /// <summary>Stops filtering: no pen report is being produced any more.</summary>
+    public void ReleasePen() => _penActive = false;
+
+    /// <summary>
+    /// True while the pen is the live cursor source. Reports arriving in a burst keep it alive;
+    /// if no report arrives for <see cref="PenOutputTimeoutMs"/> the filter lets everything through
+    /// again, so a dropped final frame can never leave the mouse filtered.
+    /// </summary>
+    private bool IsPenActive =>
+        _penActive && Environment.TickCount64 - Interlocked.Read(ref _lastPenOutputTicks) <= PenOutputTimeoutMs;
 
     /// <summary>
     /// Pen-only mode for applications that consume WM_POINTER pens natively (osu!lazer): Windows
@@ -153,7 +180,7 @@ public sealed class NativeMouseGate : IDisposable
             _ => MouseGateMessage.Other
         };
 
-        if (kind == MouseGateMessage.Other || (kind != MouseGateMessage.Move && !_penOnlyMode))
+        if (kind == MouseGateMessage.Other)
             return CallNextHookEx(_hook, code, wParam, lParam);
 
         try
@@ -161,6 +188,14 @@ public sealed class NativeMouseGate : IDisposable
             // MSLLHOOKSTRUCT (x64): pt(8) mouseData(4) flags(4) time(4) pad(4) dwExtraInfo(8).
             var flags = Marshal.ReadInt32(lParam, 12);
             var extraInfo = Marshal.ReadInt64(lParam, 24);
+
+            if (MouseGatePolicy.IsPromotedPointer(extraInfo))
+                Interlocked.Increment(ref _promoted);
+
+            // Button filtering only exists for applications that read the pen themselves; otherwise
+            // the hook stays out of the way entirely.
+            if (kind != MouseGateMessage.Move && !_penOnlyMode)
+                return CallNextHookEx(_hook, code, wParam, lParam);
 
             int penX, penY;
             lock (_state)
@@ -175,7 +210,7 @@ public sealed class NativeMouseGate : IDisposable
                 Marshal.ReadInt32(lParam, 4),
                 extraInfo,
                 Injected: (flags & LlmhfInjected) != 0,
-                PenInContact: _penInContact,
+                PenActive: IsPenActive,
                 PenX: penX,
                 PenY: penY,
                 PenOnlyMode: _penOnlyMode,

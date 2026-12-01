@@ -17,7 +17,7 @@ public readonly record struct MouseGateInput(
     int Y,
     long ExtraInfo,
     bool Injected,
-    bool PenInContact,
+    bool PenActive,
     int PenX,
     int PenY,
     bool PenOnlyMode,
@@ -25,22 +25,26 @@ public readonly record struct MouseGateInput(
 
 /// <summary>
 /// The single decision the <see cref="NativeMouseGate"/> makes, extracted so it can be proven by
-/// unit tests instead of by clicking around in a game. The rules follow measured Windows
-/// behaviour (see docs/VIRTUAL-PEN-PROTOCOL.md §9):
+/// unit tests instead of by clicking around in a game.
 ///
-///   * injected events are never touched (another tool's input is none of our business);
-///   * nothing is filtered while the pen is not in contact;
-///   * real mouse buttons are never swallowed, so a physical mouse keeps working while a finger
-///     is on the touchpad;
-///   * only a pen-promoted button may be swallowed, and only in pen-only mode, which is reserved
-///     for applications that read the pen stream themselves;
-///   * moves at the pen's own position are always passed, otherwise the cursor would freeze.
+/// Why this exists: the finger on the touchpad produces two cursor movements at the same time —
+/// the touchpad's own relative mouse stream, and the absolute pen report we send. Both reach the
+/// game, so the absolute position is constantly offset by relative motion and the pen "feels like
+/// a touchpad". The filter therefore drops native movement while the pen is writing, and keeps the
+/// pen's own promoted movement (which lands exactly on the pen position).
+///
+/// Rules, all measured (see docs/VIRTUAL-PEN-PROTOCOL.md §7.5 and §9):
+///   * injected events are never touched;
+///   * nothing is filtered while the pen is not writing;
+///   * real mouse buttons are never swallowed, so a physical mouse keeps working;
+///   * only a pen-promoted button may be swallowed, and only in pen-only mode;
+///   * movement at the pen's own position always passes, otherwise the cursor would freeze.
 /// </summary>
 public static class MouseGatePolicy
 {
     /// <summary>
     /// Windows stamps mouse messages it synthesizes from touch/pen input with this signature in
-    /// the message's extra info (the low byte carries flags). Neutral mouse messages report 0.
+    /// the message's extra info (the low byte carries flags). Plain mouse messages report 0.
     /// </summary>
     public const long PointerPromotionSignature = 0xFF515700;
 
@@ -49,7 +53,7 @@ public static class MouseGatePolicy
 
     public static bool ShouldSuppress(in MouseGateInput input)
     {
-        if (input.Injected || !input.PenInContact || input.Message == MouseGateMessage.Other)
+        if (input.Injected || !input.PenActive || input.Message == MouseGateMessage.Other)
             return false;
 
         var atPen = Math.Abs(input.X - input.PenX) <= input.PositionTolerance
@@ -61,8 +65,7 @@ public static class MouseGatePolicy
             MouseGateMessage.Move => !atPen,
 
             // A promoted button is what a legacy application (osu!stable) uses as its click, so it
-            // is only filtered for applications that already consume the pen stream. Real mouse
-            // buttons never carry the promotion signature and therefore never reach this branch.
+            // is only filtered for applications that already consume the pen stream themselves.
             MouseGateMessage.LeftButtonDown or MouseGateMessage.LeftButtonUp =>
                 input.PenOnlyMode && atPen && IsPromotedPointer(input.ExtraInfo),
 

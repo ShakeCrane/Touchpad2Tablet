@@ -1,4 +1,4 @@
-﻿using System.Runtime.InteropServices;
+using System.Runtime.InteropServices;
 using System.Text;
 using Touchpad2Tablet.Core.Hid;
 
@@ -33,6 +33,7 @@ internal static class Program
                 "ptp-caps" => PtpCapsProbe.Run(args.Skip(1).ToArray()),
                 "frame-pipeline" => FramePipelineProbe.Run(args.Skip(1).ToArray()),
                 "game-screen" => GameScreenProbe.Run(args.Skip(1).ToArray()),
+                "usbip-selftest" => UsbIpSelfTestProbe.Run(),
                 _ => Usage()
             };
         }
@@ -52,6 +53,7 @@ internal static class Program
               list [filter]        list every present HID collection with its real caps
               descriptor <filter>  hex dump the report descriptor of matching collections
               vmulti [filter]      inspect candidate virtual pen control channels
+              usbip-selftest       drive the virtual USB/IP tablet over loopback, asserting every descriptor
             """);
         return 1;
     }

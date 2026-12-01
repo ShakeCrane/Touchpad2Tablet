@@ -5,19 +5,24 @@ using Touchpad2Tablet.Core.Output;
 namespace Touchpad2Tablet.Diagnostics;
 
 /// <summary>
-/// Objective game-side check that needs no human eyes: move the virtual pen to two far-apart
-/// positions while a target window is foreground, capture the screen before and after, and report
-/// where the rendered content actually changed. If the application consumes the pen, the change
-/// blob is centred on the requested position each time.
+/// Objective in-game check that needs no human eyes. The virtual pen is parked at a known fraction
+/// of the game window, several frames are captured and combined with a per-pixel median (menu
+/// animations move, the cursor does not), and the resulting stills are compared. A pass means the
+/// game's own pixels show the cursor at the requested absolute position, and that returning to the
+/// same coordinate lands in the same place — the core acceptance criterion for absolute input.
 ///
-/// This deliberately avoids assuming "the cursor moved" proves in-game behaviour: the game draws
-/// its own cursor, so the pixels are the evidence.
+/// It deliberately avoids "the OS cursor moved" as evidence, because the game hides the OS cursor
+/// and paints its own; only rendered pixels prove the game consumed the input.
 /// </summary>
 internal static class GameScreenProbe
 {
     private const int Srccopy = 0x00CC0020;
     private const int Captureblt = 0x40000000;
     private const uint DibRgbColors = 0;
+
+    /// <summary>Frames combined per position. More frames means less menu-animation noise.</summary>
+    private const int MedianFrames = 9;
+    private const int MedianIntervalMs = 70;
 
     [StructLayout(LayoutKind.Sequential)]
     private struct Rect
@@ -32,10 +37,8 @@ internal static class GameScreenProbe
     [DllImport("user32.dll")] private static extern IntPtr GetWindowDC(IntPtr hWnd);
     [DllImport("user32.dll")] private static extern int ReleaseDC(IntPtr hWnd, IntPtr hDc);
     [DllImport("user32.dll")] private static extern bool GetClientRect(IntPtr hWnd, out Rect rect);
-    [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr hWnd, out Rect rect);
     [DllImport("user32.dll")] private static extern bool ClientToScreen(IntPtr hWnd, ref Point point);
     [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr hWnd);
-    [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr hWnd, int command);
     [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
     [DllImport("gdi32.dll")] private static extern IntPtr CreateCompatibleDC(IntPtr hDc);
     [DllImport("gdi32.dll")] private static extern IntPtr CreateCompatibleBitmap(IntPtr hDc, int width, int height);
@@ -77,9 +80,11 @@ internal static class GameScreenProbe
         public uint Colors;
     }
 
+    private sealed record Still(int Width, int Height, byte[] Luma);
+
     public static int Run(string[] args)
     {
-        var processName = args.FirstOrDefault() ?? "osu!";
+        var processName = args.FirstOrDefault(a => !a.StartsWith("--", StringComparison.Ordinal)) ?? "osu!";
         var target = System.Diagnostics.Process.GetProcessesByName(processName)
             .Where(p => p.MainWindowHandle != IntPtr.Zero)
             .OrderByDescending(p => p.MainWindowHandle.ToInt64())
@@ -92,13 +97,14 @@ internal static class GameScreenProbe
         }
 
         Console.WriteLine($"target: {processName} pid={target.Id} hwnd=0x{target.MainWindowHandle:X}");
-        ShowWindow(target.MainWindowHandle, 9 /* SW_RESTORE */);
         SetForegroundWindow(target.MainWindowHandle);
-        Thread.Sleep(1200);
+        Thread.Sleep(900);
 
-        var foreground = GetForegroundWindow();
-        Console.WriteLine($"foreground now 0x{foreground:X} (target 0x{target.MainWindowHandle:X}) "
-            + $"isTarget={foreground == target.MainWindowHandle}");
+        if (GetForegroundWindow() != target.MainWindowHandle)
+        {
+            Console.WriteLine("target is not foreground; focus the game and retry");
+            return 1;
+        }
 
         if (!VMultiPenOutput.TryOpen(out var output, out var detail) || output is null)
         {
@@ -111,70 +117,162 @@ internal static class GameScreenProbe
             GetClientRect(target.MainWindowHandle, out var client);
             var origin = default(Point);
             ClientToScreen(target.MainWindowHandle, ref origin);
-            var width = Math.Min(client.Right, 1920);
-            var height = Math.Min(client.Bottom, 1080);
+            var width = client.Right - client.Left;
+            var height = client.Bottom - client.Top;
             Console.WriteLine($"client origin=({origin.X},{origin.Y}) size={width}x{height}");
 
-            var positions = new[]
+            var stills = new Dictionary<string, Still>(StringComparer.Ordinal);
+            var sequence = new (double Fx, double Fy, string Label)[]
             {
-                (Fraction: 0.30, Label: "A"),
-                (Fraction: 0.70, Label: "B")
+                (0.30, 0.50, "A1"),
+                (0.70, 0.50, "B"),
+                (0.30, 0.50, "A2"),
+                (0.50, 0.25, "C")
             };
 
-            byte[]? previous = null;
-            (int X, int Y) previousTarget = (0, 0);
-            var failures = 0;
-
-            foreach (var (fraction, label) in positions)
+            foreach (var (fx, fy, label) in sequence)
             {
-                var x = origin.X + (int)(width * fraction);
-                var y = origin.Y + (int)(height * 0.5);
-
-                // Clear the pen and park the OS cursor far away first, so the diff cannot be
-                // explained by the system cursor alone.
-                output.Release();
-                SetCursorPos(origin.X + width - 4, origin.Y + 4);
-                Thread.Sleep(120);
-
-                var before = Capture(origin.X, origin.Y, width, height);
-                if (before is null)
+                ParkPen(output, origin, width, height, fx, fy);
+                var still = CaptureMedian(origin.X, origin.Y, width, height);
+                if (still is null)
                 {
                     Console.WriteLine("screen capture failed");
                     return 1;
                 }
 
-                output.SendPen(x / 32767d, y / 32767d, tipDown: true, pressure: 2048);
-                Thread.Sleep(450);
-                var after = Capture(origin.X, origin.Y, width, height);
-                output.Release();
-                if (after is null)
-                    return 1;
-
-                var (localChanged, controlChanged) = DiffRegion(before, after, width, height,
-                    x - origin.X, y - origin.Y, (int)(width * 0.35), (int)(height * 0.5));
-                var pass = localChanged > 80 && localChanged > controlChanged * 1.5;
-                if (!pass)
-                    failures++;
-
-                Console.WriteLine($"  position {label} ({fraction:P0}) requested=({x},{y}) "
-                    + $"localChanged={localChanged} controlChanged={controlChanged} "
-                    + (pass ? "PASS" : "FAIL"));
-
-                previous = after;
-                previousTarget = (x, y);
+                stills[label] = still;
+                Console.WriteLine($"  parked {label} at fraction=({fx:F2},{fy:F2}) "
+                    + $"pixel=({origin.X + (int)(width * fx)},{origin.Y + (int)(height * fy)})");
             }
 
-            _ = previous;
-            _ = previousTarget;
+            var failures = 0;
+            failures += CheckAppears("A1->B", stills["A1"], stills["B"], 0.70, 0.50);
+            failures += CheckAppears("B->C", stills["B"], stills["C"], 0.50, 0.25);
+            failures += CheckStable("A1~A2", stills["A1"], stills["A2"], 0.30, 0.50);
+
             Console.WriteLine(failures == 0
-                ? "PASS: the game's rendered content changed at both requested pen positions."
-                : $"FAIL: {failures} position(s) showed no centred change.");
+                ? "PASS: the game's rendered cursor followed the requested absolute positions and repeated one exactly."
+                : $"FAIL: {failures} check(s) failed.");
             return failures == 0 ? 0 : 3;
         }
     }
 
-    [DllImport("user32.dll")]
-    private static extern bool SetCursorPos(int x, int y);
+    private static void ParkPen(
+        VMultiPenOutput output, Point origin, int width, int height, double fractionX, double fractionY)
+    {
+        var (screenX, screenY, screenWidth, screenHeight) = PointerInterop.VirtualScreen();
+        var penX = origin.X + (int)Math.Round(width * fractionX);
+        var penY = origin.Y + (int)Math.Round(height * fractionY);
+        for (var frame = 0; frame < 4; frame++)
+        {
+            output.SendPen(
+                Math.Clamp((penX - screenX) / (double)Math.Max(1, screenWidth - 1), 0d, 1d),
+                Math.Clamp((penY - screenY) / (double)Math.Max(1, screenHeight - 1), 0d, 1d),
+                tipDown: false, pressure: 0);
+            Thread.Sleep(9);
+        }
+
+        Thread.Sleep(160);
+    }
+
+    /// <summary>Cursor must appear in the box at the requested position and be absent from controls.</summary>
+    private static int CheckAppears(string label, Still before, Still after, double fx, double fy)
+    {
+        var (total, centroidX, centroidY) = Diff(before, after, threshold: 40);
+        var box = Math.Max(48, (int)(after.Width * 0.05));
+        var atTarget = Count(before, after, threshold: 40, (int)(fx * after.Width), (int)(fy * after.Height), box);
+        var control = Math.Max(
+            Count(before, after, threshold: 40, (int)(after.Width * 0.08), (int)(after.Height * 0.92), box),
+            Count(before, after, threshold: 40, (int)(after.Width * 0.92), (int)(after.Height * 0.08), box));
+        var pass = atTarget >= 100 && atTarget >= control * 2;
+        Console.WriteLine($"  {label,-8} changed={total} centroid=({centroidX},{centroidY}) "
+            + $"atTarget({fx:F2},{fy:F2})={atTarget} control={control} " + (pass ? "PASS" : "FAIL"));
+        return pass ? 0 : 1;
+    }
+
+    /// <summary>Same coordinate twice: no blob may appear anywhere, the cursor did not drift.</summary>
+    private static int CheckStable(string label, Still first, Still second, double fx, double fy)
+    {
+        var (total, centroidX, centroidY) = Diff(first, second, threshold: 40);
+        var box = Math.Max(48, (int)(second.Width * 0.05));
+        var atTarget = Count(first, second, threshold: 40, (int)(fx * second.Width), (int)(fy * second.Height), box);
+        var control = Math.Max(
+            Count(first, second, threshold: 40, (int)(second.Width * 0.08), (int)(second.Height * 0.92), box),
+            Count(first, second, threshold: 40, (int)(second.Width * 0.92), (int)(second.Height * 0.08), box));
+        var pass = atTarget <= Math.Max(80, control * 2);
+        Console.WriteLine($"  {label,-8} changed={total} centroid=({centroidX},{centroidY}) "
+            + $"atTarget({fx:F2},{fy:F2})={atTarget} control={control} " + (pass ? "PASS" : "FAIL"));
+        return pass ? 0 : 1;
+    }
+
+    private static (int Count, int CenterX, int CenterY) Diff(Still a, Still b, int threshold)
+    {
+        if (a.Width != b.Width || a.Height != b.Height)
+            return (0, 0, 0);
+
+        long sumX = 0, sumY = 0;
+        var changed = 0;
+        for (var i = 0; i < a.Luma.Length; i++)
+        {
+            if (Math.Abs(a.Luma[i] - b.Luma[i]) < threshold)
+                continue;
+            sumX += i % a.Width;
+            sumY += i / a.Width;
+            changed++;
+        }
+
+        return changed == 0 ? (0, 0, 0) : (changed, (int)(sumX / changed), (int)(sumY / changed));
+    }
+
+    private static int Count(Still a, Still b, int threshold, int centerX, int centerY, int box)
+    {
+        if (a.Width != b.Width || a.Height != b.Height)
+            return int.MaxValue;
+
+        var changed = 0;
+        for (var y = Math.Max(0, centerY - box); y < Math.Min(a.Height, centerY + box); y++)
+        {
+            for (var x = Math.Max(0, centerX - box); x < Math.Min(a.Width, centerX + box); x++)
+            {
+                var i = (y * a.Width) + x;
+                if (Math.Abs(a.Luma[i] - b.Luma[i]) >= threshold)
+                    changed++;
+            }
+        }
+
+        return changed;
+    }
+
+    /// <summary>Captures several frames and keeps the per-pixel median, which removes UI animation.</summary>
+    private static Still? CaptureMedian(int x, int y, int width, int height)
+    {
+        var frames = new List<byte[]>(MedianFrames);
+        for (var i = 0; i < MedianFrames; i++)
+        {
+            var frame = Capture(x, y, width, height);
+            if (frame is null)
+                return null;
+            frames.Add(frame);
+            Thread.Sleep(MedianIntervalMs);
+        }
+
+        var pixels = width * height;
+        var luma = new byte[pixels];
+        var samples = new byte[frames.Count];
+        for (var i = 0; i < pixels; i++)
+        {
+            for (var f = 0; f < frames.Count; f++)
+            {
+                var source = i * 4;
+                samples[f] = (byte)((frames[f][source] * 114 + frames[f][source + 1] * 587 + frames[f][source + 2] * 299) / 1000);
+            }
+
+            Array.Sort(samples);
+            luma[i] = samples[samples.Length / 2];
+        }
+
+        return new Still(width, height, luma);
+    }
 
     private static byte[]? Capture(int x, int y, int width, int height)
     {
@@ -211,54 +309,5 @@ internal static class GameScreenProbe
         DeleteDC(memoryDc);
         ReleaseDC(GetDesktopWindow(), screenDc);
         return pixels;
-    }
-
-    private static (int Local, int Control) DiffRegion(
-        byte[] before, byte[] after, int width, int height,
-        int centerX, int centerY, int controlX, int controlY)
-    {
-        const int half = 45;
-        return (Count(before, after, width, height, centerX, centerY, half),
-                Count(before, after, width, height, controlX, controlY, half));
-
-        static int Count(byte[] before, byte[] after, int width, int height, int cx, int cy, int half)
-        {
-            var changed = 0;
-            for (var y = Math.Max(0, cy - half); y < Math.Min(height, cy + half); y++)
-            {
-                for (var x = Math.Max(0, cx - half); x < Math.Min(width, cx + half); x++)
-                {
-                    var i = (y * width + x) * 4;
-                    var delta = Math.Abs(before[i] - after[i])
-                        + Math.Abs(before[i + 1] - after[i + 1])
-                        + Math.Abs(before[i + 2] - after[i + 2]);
-                    if (delta >= 24)
-                        changed++;
-                }
-            }
-
-            return changed;
-        }
-    }
-
-    private static (int Changed, int CenterX, int CenterY) Diff(byte[] before, byte[] after, int width, int height)
-    {
-        long sumX = 0, sumY = 0;
-        var changed = 0;
-        for (var i = 0; i < before.Length; i += 4)
-        {
-            var delta = Math.Abs(before[i] - after[i])
-                + Math.Abs(before[i + 1] - after[i + 1])
-                + Math.Abs(before[i + 2] - after[i + 2]);
-            if (delta < 24)
-                continue;
-
-            var pixel = i / 4;
-            sumX += pixel % width;
-            sumY += pixel / width;
-            changed++;
-        }
-
-        return changed == 0 ? (0, 0, 0) : (changed, (int)(sumX / changed), (int)(sumY / changed));
     }
 }

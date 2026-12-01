@@ -19,11 +19,11 @@ public class MouseGatePolicyTests
         int y = 400,
         long extraInfo = 0,
         bool injected = false,
-        bool penInContact = true,
+        bool penActive = true,
         int penX = 500,
         int penY = 400,
         bool penOnly = false) =>
-        new(message, x, y, extraInfo, injected, penInContact, penX, penY, penOnly, 3);
+        new(message, x, y, extraInfo, injected, penActive, penX, penY, penOnly, 3);
 
     [Fact]
     public void SignatureRecognisesPromotedPointerMessages()
@@ -38,9 +38,9 @@ public class MouseGatePolicyTests
     public void NothingIsFilteredWhileThePenIsNotInContact()
     {
         Assert.False(MouseGatePolicy.ShouldSuppress(
-            Input(MouseGateMessage.Move, x: 900, y: 900, penInContact: false)));
+            Input(MouseGateMessage.Move, x: 900, y: 900, penActive: false)));
         Assert.False(MouseGatePolicy.ShouldSuppress(
-            Input(MouseGateMessage.LeftButtonDown, extraInfo: Promotion, penInContact: false, penOnly: true)));
+            Input(MouseGateMessage.LeftButtonDown, extraInfo: Promotion, penActive: false, penOnly: true)));
     }
 
     [Fact]

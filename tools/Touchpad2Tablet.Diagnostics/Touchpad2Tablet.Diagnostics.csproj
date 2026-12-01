@@ -11,6 +11,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Touchpad2Tablet.Core\Touchpad2Tablet.Core.csproj" />
+    <ProjectReference Include="..\..\src\Touchpad2Tablet.VirtualTablet\Touchpad2Tablet.VirtualTablet.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Compile Include="..\..\third_party\OTD-TouchPad-Support\upstream\OpenTabletDriver\Devices\AsusTouchpad\TouchpadNative.cs" Link="ThirdParty\TouchpadNative.cs" />

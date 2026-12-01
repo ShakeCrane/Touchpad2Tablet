@@ -91,11 +91,35 @@ public partial class MainWindow : Window
         _tray = new Forms.NotifyIcon
         {
             Text = "Touchpad2Tablet",
-            Icon = System.Drawing.SystemIcons.Application,
+            Icon = LoadTrayIcon(),
             Visible = true,
             ContextMenuStrip = menu
         };
         _tray.DoubleClick += (_, _) => Dispatcher.BeginInvoke(new Action(ShowFromTray));
+    }
+
+    /// <summary>
+    /// Uses the icon embedded in the executable by ApplicationIcon, so the tray, the window and the
+    /// file in Explorer always show the same artwork even in a single-file publish.
+    /// </summary>
+    private static System.Drawing.Icon LoadTrayIcon()
+    {
+        try
+        {
+            var exe = Environment.ProcessPath;
+            if (!string.IsNullOrEmpty(exe))
+            {
+                var extracted = System.Drawing.Icon.ExtractAssociatedIcon(exe);
+                if (extracted is not null)
+                    return extracted;
+            }
+        }
+        catch
+        {
+            // Fall through to the stock icon rather than failing to start the tray.
+        }
+
+        return System.Drawing.SystemIcons.Application;
     }
 
     private void AddTrayMode(Forms.ToolStripMenuItem parent, string mode, string label)
@@ -215,6 +239,9 @@ public partial class MainWindow : Window
 
     private void UpdateActivationStatus()
     {
+        // The filter is the only thing that stops the touchpad's own relative movement from
+        // fighting the absolute pen, so it must be live exactly while this software is working.
+        _mouseGate?.SetEnabled(_serviceActive && _receiver is not null);
         var mode = _settings.ActivationMode switch
         {
             ActivationPolicy.AlwaysOn => "总是开启",
@@ -649,7 +676,7 @@ public partial class MainWindow : Window
                     var tipDown = _penClicks.OnFrame(mapped.X, mapped.Y, Environment.TickCount64);
                     output.SendPen(x, y, tipDown, tipDown ? (ushort)_settings.PenPressure : (ushort)0);
                     TouchpadControl.NotifyAbsoluteOutput();
-                    UpdateGate(mapped, tipDown);
+                    UpdateGate(mapped);
                     Interlocked.Increment(ref _singleFrames);
                     Interlocked.Increment(ref _penWrites);
                 }
@@ -657,7 +684,7 @@ public partial class MainWindow : Window
                 {
                     _penClicks.TryEndContact(out _, out _);
                     output.Release();
-                    _mouseGate?.UpdatePen(false, 0, 0, false);
+                    _mouseGate?.ReleasePen();
                     if (contactCount > 1)
                         Interlocked.Increment(ref _multiFrames);
                 }
@@ -678,20 +705,20 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Keeps the source filter aligned with the exact pixel position the pen was sent to.</summary>
-    private void UpdateGate((double X, double Y) mapped, bool tipDown)
+    private void UpdateGate((double X, double Y) mapped)
     {
         var gate = _mouseGate;
         if (gate is null)
             return;
 
-        // Applications with native pen support (osu!lazer) must not also receive the promoted
-        // legacy mouse button events, otherwise every pen-down stroke is interpreted as a drag.
+        // Applications that read the pen stream themselves (osu!lazer) must not also see the
+        // promoted legacy button, which would arrive as a duplicate click.
         gate.SetPenOnlyMode(IsPenAwareForeground());
 
         var (originX, originY, width, height) = PointerInterop.VirtualScreen();
         var screenX = originX + (int)Math.Round(Math.Clamp(mapped.X, 0d, 1d) * Math.Max(1, width - 1));
         var screenY = originY + (int)Math.Round(Math.Clamp(mapped.Y, 0d, 1d) * Math.Max(1, height - 1));
-        gate.UpdatePen(tipDown, screenX, screenY, wroteReport: true);
+        gate.UpdatePen(screenX, screenY, wroteReport: true);
     }
 
     /// <summary>True when the foreground application consumes WM_POINTER pen input itself.</summary>
@@ -730,7 +757,7 @@ public partial class MainWindow : Window
         _lastStatsPenWrites = penWrites;
         AppLog.Write($"stats: frames={frames} single={Interlocked.Read(ref _singleFrames)} "
             + $"multi={Interlocked.Read(ref _multiFrames)} penWrites={penWrites} "
-            + $"gateSuppressed={_mouseGate?.SuppressedCount} gatePassed={_mouseGate?.PassedCount}");
+            + $"gateSuppressed={_mouseGate?.SuppressedCount} gatePassed={_mouseGate?.PassedCount} gatePromoted={_mouseGate?.PromotedCount}");
     }
 
     private void HandleVMultiOutputFailure(Exception exception)    {
@@ -838,7 +865,7 @@ public partial class MainWindow : Window
         var sessionSummary = $"capture stop: frames={Interlocked.Read(ref _frameCount)} "
             + $"single={Interlocked.Read(ref _singleFrames)} multi={Interlocked.Read(ref _multiFrames)} "
             + $"penWrites={Interlocked.Read(ref _penWrites)} "
-            + $"gateSuppressed={_mouseGate?.SuppressedCount} gatePassed={_mouseGate?.PassedCount}";
+            + $"gateSuppressed={_mouseGate?.SuppressedCount} gatePassed={_mouseGate?.PassedCount} gatePromoted={_mouseGate?.PromotedCount}";
         DisposeMouseGate();
         try { _vmultiOutput?.Release(); } catch { }
         try { _vmultiOutput?.Dispose(); } catch { }
