@@ -122,8 +122,4 @@ including the failures, are in docs/ACCEPTANCE.md.
 
 ## 校验值
 
-| 文件 | SHA-256 |
-|---|---|
-| `Touchpad2Tablet.exe`（包内可执行文件） | `4E4275298C6668AB803E7F207EF75807F59B578638AD20B213CC2845B0ADB4B0` |
-
-发布包 `Touchpad2Tablet-v1.0.0-win-x64.zip` 的 SHA-256 写在 GitHub 发布页正文末尾（打包后才算得出来，所以不放进包内文档）。
+发布包 `Touchpad2Tablet-v1.0.0-win-x64.zip` 及其内 exe 的 SHA-256 写在 **GitHub 发布页正文末尾**：包的哈希只有打包完成后才算得出来，所以不写进包内文档，避免文档与实际文件对不上。
