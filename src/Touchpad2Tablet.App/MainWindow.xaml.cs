@@ -58,10 +58,17 @@ public partial class MainWindow : Window
     private bool _penHeldStale;
     /// <summary>Set when the touchpad reported its own removal; cleared by a device refresh.</summary>
     private bool _deviceRemoved;
+    /// <summary>True while the virtual tablet backend is being started on the thread pool.</summary>
+    private bool _tabletStartInFlight;
+    /// <summary>Why the last asynchronous tablet start failed, for the status card.</summary>
+    private string? _lastTabletStartFailure;
     /// <summary>When the tablet backend should be tried again (zero when no retry is pending).</summary>
     private DateTime _tabletRetryAtUtc;
     /// <summary>How many consecutive tablet retries were attempted for this activation.</summary>
     private int _tabletRetryAttempts;
+    /// <summary>Consecutive external-detach re-attach attempts, reset once the client is back.</summary>
+    private int _tabletReattachAttempts;
+    private const int MaxTabletReattachAttempts = 3;
     private bool _receiverStartFailed;
     /// <summary>When the next capture-start attempt is allowed after a failure (5s cooldown).</summary>
     private DateTime _receiverRetryAfterUtc = DateTime.MinValue;
@@ -988,7 +995,94 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>
+    /// Entry point for starting capture. The virtual tablet backend takes a second or more to attach
+    /// (and can take seconds to fail), and doing that on the window thread made it look hung, so the
+    /// backend is started on the thread pool and this method resumes on the dispatcher.
+    /// </summary>
     private void StartBackgroundCapture()
+    {
+        // _receiverStartFailed is deliberately not part of this guard: the cooldown timestamp set by
+        // the failure path is what paces retries, otherwise one transient error disables input for
+        // the rest of the session (which is exactly what happened in the field).
+        if (!_serviceActive || _receiver is not null || _deviceRemoved)
+            return;
+
+        if (SelectedDevice is null)
+            return;
+
+        var useTablet = string.Equals(_settings.OutputBackend, "tablet", StringComparison.OrdinalIgnoreCase);
+        if (useTablet && _tablet is null)
+        {
+            if (_tabletStartInFlight)
+                return;
+
+            StartTabletBackendAsync();
+            return;
+        }
+
+        StartBackgroundCaptureCore();
+    }
+
+    /// <summary>Starts the virtual tablet off the UI thread and resumes capture when it is up.</summary>
+    private void StartTabletBackendAsync()
+    {
+        _tabletStartInFlight = true;
+        var backend = new VirtualTabletBackend();
+        AppLog.Write("tablet backend: starting on a background thread");
+
+        Task.Run(() =>
+        {
+            var started = false;
+            try
+            {
+                started = backend.Start();
+            }
+            catch (Exception ex)
+            {
+                AppLog.Write("tablet backend: start threw " + ex);
+            }
+
+            var detail = backend.Detail;
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                _tabletStartInFlight = false;
+
+                if (!_serviceActive)
+                {
+                    // The user moved away while we were attaching; do not leave a device mounted.
+                    try { backend.Dispose(); } catch { }
+                    return;
+                }
+
+                if (started)
+                {
+                    _tablet = backend;
+                    _tabletRetryAttempts = 0;
+                    _tabletReattachAttempts = 0;
+                    _lastTabletStartFailure = null;
+                    AppLog.Write("tablet backend: ready (" + detail + ")");
+                }
+                else
+                {
+                    _lastTabletStartFailure = detail;
+                    try { backend.Dispose(); } catch { }
+                    AppLog.Write("tablet backend unavailable: " + detail + "; falling back to VMulti");
+
+                    if (_tabletRetryAttempts < 3)
+                    {
+                        _tabletRetryAttempts++;
+                        _tabletRetryAtUtc = DateTime.UtcNow.AddSeconds(5);
+                        AppLog.Write($"tablet backend retry {_tabletRetryAttempts}/3 scheduled in 5s");
+                    }
+                }
+
+                StartBackgroundCaptureCore();
+            }));
+        });
+    }
+
+    private void StartBackgroundCaptureCore()
     {
         // _receiverStartFailed is deliberately not part of this guard: the cooldown timestamp set by
         // the failure path is what paces retries, otherwise one transient error disables input for
@@ -1011,28 +1105,16 @@ public partial class MainWindow : Window
         {
             var outputMessage = "上一轮虚拟笔输出连接失败，请刷新驱动状态后重试。";
             var useTablet = string.Equals(_settings.OutputBackend, "tablet", StringComparison.OrdinalIgnoreCase);
-            if (useTablet)
+            // The tablet backend is started asynchronously (see StartBackgroundCapture), so by the
+            // time we get here it is either already running or the attempt failed and was recorded.
+            if (useTablet && _tablet is { IsRunning: true } runningTablet)
             {
-                _tablet = new VirtualTabletBackend();
-                var started = _tablet.Start();
-                outputMessage = _tablet.Detail;
-                if (!started)
-                {
-                    AppLog.Write($"tablet backend unavailable: {_tablet.Detail}; falling back to VMulti");
-                    _tablet.Dispose();
-                    _tablet = null;
-                    useTablet = false;
-
-                    // Keep trying for a while: the usual cause is transient (the port is still held by
-                    // a previous instance, or the driver is still starting), and the user explicitly
-                    // asked for this backend.
-                    if (_tabletRetryAttempts < 3)
-                    {
-                        _tabletRetryAttempts++;
-                        _tabletRetryAtUtc = DateTime.UtcNow.AddSeconds(5);
-                        AppLog.Write($"tablet backend retry {_tabletRetryAttempts}/3 scheduled in 5s");
-                    }
-                }
+                outputMessage = runningTablet.Detail;
+            }
+            else if (useTablet)
+            {
+                useTablet = false;
+                outputMessage = _lastTabletStartFailure ?? outputMessage;
             }
 
             if (!useTablet && !_vmultiReconnectRequired)
@@ -1307,12 +1389,31 @@ public partial class MainWindow : Window
     /// </summary>
     private void CheckTabletAttachment()
     {
-        if (_tablet is not { } tablet || tablet.IsRunning)
+        if (_tablet is not { } tablet)
             return;
 
-        AppLog.Write("virtual tablet detached externally; stopping capture to re-attach");
+        var running = tablet.IsRunning;
+        if (running)
+        {
+            _tabletReattachAttempts = 0;
+            return;
+        }
+
+        _tabletReattachAttempts++;
+        if (_tabletReattachAttempts > MaxTabletReattachAttempts)
+        {
+            AppLog.Write($"virtual tablet still detached after {MaxTabletReattachAttempts} attempts; "
+                + "leaving capture stopped until the activation state changes");
+            _receiverStartFailed = true;
+            StopCapture();
+            UpdateActivationStatus();
+            return;
+        }
+
+        AppLog.Write($"virtual tablet detached externally (attempt {_tabletReattachAttempts}/"
+            + $"{MaxTabletReattachAttempts}); stopping capture to re-attach");
         _receiverStartFailed = false;
-        _receiverRetryAfterUtc = DateTime.UtcNow.AddSeconds(1);
+        _receiverRetryAfterUtc = DateTime.UtcNow.AddSeconds(2 * _tabletReattachAttempts);
         StopCapture();
         UpdateActivationStatus();
     }
@@ -1417,6 +1518,7 @@ public partial class MainWindow : Window
 
     private void StopCapture()
     {
+        _tabletStartInFlight = false;
         var receiver = _receiver;
         var wasCapturing = receiver is not null;
         _receiver = null;
