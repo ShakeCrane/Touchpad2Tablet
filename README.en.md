@@ -70,6 +70,17 @@ unmounts the virtual device immediately.
 - **Autostart**: current-user Run key only, toggleable.
 - **Diagnostics**: one-click JSON report, stored locally and never uploaded.
 
+## Screens
+
+Dark, card-based, organised around one question: what is happening right now (working or not, why,
+which backend, which device).
+
+| Mapping area (live preview) | Pen output (backend and click behaviour) |
+|---|---|
+| ![Mapping area](docs/ui/new-1-转换范围.png) | ![Pen output](docs/ui/new-3-笔输出.png) |
+
+More in [docs/ui/README.md](docs/ui/README.md).
+
 ## Install
 
 ### Portable (recommended)
