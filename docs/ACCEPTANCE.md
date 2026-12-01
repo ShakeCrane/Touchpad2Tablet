@@ -56,9 +56,9 @@
 | 外部卸载后自动重挂载 | **PASS（仪器）** | 用 `usbip detach -p 1` 在软件外卸载：日志出现 `virtual tablet detached externally; stopping capture to re-attach`，1.5s 后自动 `capture start … 已连接虚拟数位板（端口 1）` |
 | 紧急暂停的界面呈现 | **PASS（仪器）** | 注入 `Ctrl+Alt+F12` 后 UIAutomation 读到徽标变为「紧急暂停」，再按一次恢复「工作中」 |
 | 悬停帧流中断自动抬笔 | 代码完成，未能实测 | 需要真人手指制造“写了笔再突然断流”，逻辑在 `CheckStaleContact`（1s 无帧即抬笔并记日志） |
-| 锁屏/切换用户/休眠 | 代码完成，未实测 | `SystemEvents.SessionSwitch`/`PowerModeChanged` 已接入并会停采集+释放笔；实机锁屏需要人解锁，未在无人值守时段执行 |
+| 锁屏/切换用户/休眠 | 代码完成 + 崩溃兜底，未实测 | 回调已改为 `Dispatcher.BeginInvoke` 到 UI 线程（首版在 SystemEvents 监听线程上碰 UI，会崩）；另有 `DispatcherUnhandledException` 兜底。实机锁屏需要人解锁，未在无人值守时段执行 |
 | 热插拔循环 | **PASS（仪器）** | 5 轮 `import → attach → detach` 全部成功且端口复用正常；结束后 `usbip port` 为空、无遗留 `VID_172F` 设备、无残留 usbip/探针进程 |
-| 干净机**构建**（CI） | **PASS（CI）** | GitHub Actions `windows-latest`：58/58 单测通过 → 自包含发布 → 打包上传（`Build` 与 `Release` 两个工作流均 success） |
+| 干净机**构建**（CI） | **PASS（CI）** | GitHub Actions `windows-latest`：76/76 单测通过 → 自包含发布 → 打包上传（`Build` 与 `Release` 两个工作流均 success） |
 | Alt+Tab / 锁屏 / 休眠 / 崩溃无残留 | **NOT TESTED** | 锁屏/休眠需要人来解锁，未在无人值守时段执行 |
 | 干净机**运行**安装/卸载/签名流程 | **NOT TESTED** | 无第二台机器；本机已是"设备已发过一次"的状态 |
 

@@ -1,0 +1,24 @@
+fix: session events must marshal to the UI thread, and bound the re-attach loop
+
+A follow-up review of the v1.0.1 patch found problems that the patch itself introduced:
+
+- BUG (crash): SystemEvents.SessionSwitch / PowerModeChanged callbacks run on the SystemEvents
+  monitor thread, and the handlers called StopCapture()/UpdateActivationStatus(), which write WPF
+  controls. Locking or resuming could therefore throw InvalidOperationException and kill the
+  process, leaving the pen state behind. Both handlers now hop to the dispatcher, and the app also
+  has DispatcherUnhandledException / AppDomain.UnhandledException barriers that log and keep the
+  process alive.
+- BUG (loop): an externally detached tablet could re-attach forever, one cycle per second, if a
+  stale HID node made Start() succeed without a client socket. Re-attach now has a hard cap of
+  three attempts with 2/4/6 s backoff, after which it stays stopped until the activation changes.
+- BUG (null deref): Receiver_Frame read IsRunning twice; a socket drop in between dereferenced a
+  null VMulti output and latched the sticky "reconnect required" state. It now snapshots the
+  backend once.
+- RunClient no longer blocks on pipe reads after a kill (1 s grace, partial output only) and logs
+  slow calls so UI stalls are diagnosable.
+- A successful start clears the previous failure flag, so a later stop no longer claims the start
+  failed; the mode label goes through ActivationPolicy.Normalize so a lowercase stored mode no
+  longer shows "unknown mode"; duplicate foreground flag removed.
+
+Tests: 76/76. Build: local Release and the GitHub Actions windows-latest job both green.
+The lock/suspend path is still not verified on a live session (that needs a human to unlock).
