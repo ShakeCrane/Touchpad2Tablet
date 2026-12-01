@@ -34,6 +34,7 @@ internal static class Program
                 "frame-pipeline" => FramePipelineProbe.Run(args.Skip(1).ToArray()),
                 "game-screen" => GameScreenProbe.Run(args.Skip(1).ToArray()),
                 "game-click" => GameClickProbe.Run(args.Skip(1).ToArray()),
+                "vmulti-latency" => VMultiLatencyProbe.Run(args.Skip(1).ToArray()),
                 "game-screen-tablet" => TabletGameProbe.Run(args.Skip(1).ToArray()),
                 "usbip-selftest" => UsbIpSelfTestProbe.Run(),
                 "usbip-serve" => UsbIpServeProbe.Run(args.Skip(1).ToArray()),

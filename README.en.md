@@ -17,7 +17,7 @@ external tablet are completely unaffected.
 
 | | |
 |---|---|
-| Version | **v1.0.8** (first stable release plus 8 patches: safety, recovery, distribution, concurrency) |
+| Version | **v1.0.9** (first stable release plus 8 patches: safety, recovery, distribution, concurrency) |
 | Platform | Windows 10 / 11 x64 (verified on Windows 11 26200) |
 | Distribution | Single self-contained exe; no .NET install; no admin rights for normal use |
 | Optional driver | The virtual tablet backend needs a signed USB/IP client driver (below) |
@@ -85,7 +85,7 @@ More in [docs/ui/README.md](docs/ui/README.md).
 
 ### Portable (recommended)
 
-1. Download `Touchpad2Tablet-v1.0.8-win-x64.zip` and extract it anywhere (not under `Program Files`).
+1. Download `Touchpad2Tablet-v1.0.9-win-x64.zip` and extract it anywhere (not under `Program Files`).
 2. Run `Touchpad2Tablet.exe`. The VMulti backend works as soon as a compatible VMulti is present.
 
 ### Installed mode (optional, no administrator rights)
@@ -206,7 +206,7 @@ listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md): touchpad parsing reu
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — pen report protocol and measurements
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — identity choice, driver route, parameter mapping
 - [docs/research/](docs/research/) — osu!/Windows input-chain research
-- [docs/RELEASE-NOTES-v1.0.8.md](docs/RELEASE-NOTES-v1.0.8.md) — session generation check for the async start
+- [docs/RELEASE-NOTES-v1.0.9.md](docs/RELEASE-NOTES-v1.0.9.md) — session generation check for the async start
 - [docs/RELEASE-NOTES-v1.0.7.md](docs/RELEASE-NOTES-v1.0.7.md) — async attach, bounded re-attach
 - [docs/RELEASE-NOTES-v1.0.6.md](docs/RELEASE-NOTES-v1.0.6.md) — per-backend pressure scaling, shorter stalls
 - [docs/RELEASE-NOTES-v1.0.5.md](docs/RELEASE-NOTES-v1.0.5.md) — hook crash, phantom device, honest UI
