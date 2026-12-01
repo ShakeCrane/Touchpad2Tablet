@@ -41,6 +41,11 @@ internal static class GameClickProbe
         }
 
         var useTablet = args.Contains("--tablet", StringComparer.OrdinalIgnoreCase);
+        var hoverOnly = args.Contains("--hover", StringComparer.OrdinalIgnoreCase);
+        var holdIndex = Array.FindIndex(args, a => a.Equals("--hold", StringComparison.OrdinalIgnoreCase));
+        var holdSeconds = 0;
+        if (holdIndex >= 0 && holdIndex + 1 < args.Length && int.TryParse(args[holdIndex + 1], out var parsedHold))
+            holdSeconds = Math.Clamp(parsedHold, 0, 120);
         VMultiPenOutput? vmulti = null;
         UsbIpServer? server = null;
         string? usbip = null;
@@ -131,6 +136,23 @@ internal static class GameClickProbe
             }
 
             Thread.Sleep(120);
+
+            if (hoverOnly)
+            {
+                // Hover only: keep the pen parked so another process can screenshot what the game does
+                // with that position (highlight, cursor, tooltip) without any click.
+                Console.WriteLine($"hovering; holding for {holdSeconds}s");
+                var deadline = DateTime.UtcNow.AddSeconds(holdSeconds);
+                while (DateTime.UtcNow < deadline)
+                {
+                    Send(tipDown: false);
+                    Thread.Sleep(60);
+                }
+
+                Console.WriteLine("hover finished");
+                return 0;
+            }
+
             for (var frame = 0; frame < 3; frame++)
             {
                 Send(tipDown: true);
