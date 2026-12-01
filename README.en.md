@@ -186,6 +186,7 @@ listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md): touchpad parsing reu
 
 ## Documentation
 
+- [docs/VERIFY.md](docs/VERIFY.md) — re-run every acceptance claim yourself (commands + expected output)
 - [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) — per-item acceptance record with evidence
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — pen report protocol and measurements
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — identity choice, driver route, parameter mapping
