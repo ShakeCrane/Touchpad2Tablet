@@ -21,7 +21,10 @@ namespace Touchpad2Tablet.App;
 internal sealed class VirtualTabletBackend : IDisposable
 {
     private const string BusId = "1-1";
-    private static readonly TimeSpan AttachTimeout = TimeSpan.FromSeconds(6);
+
+    // Kept short on purpose: these calls run on the UI thread while capture starts, so a slow or
+    // wedged driver must not freeze the window for long.
+    private static readonly TimeSpan AttachTimeout = TimeSpan.FromSeconds(3);
 
     private UsbIpServer? _server;
     private int _port;
@@ -122,7 +125,7 @@ internal sealed class VirtualTabletBackend : IDisposable
             server.State.Publish(0, 0, tipDown: false, pressure: 0, inRange: false);
 
             var (exitCode, output) = RunClient(
-                client, $"attach -r 127.0.0.1 -b {BusId} -t", TimeSpan.FromSeconds(20));
+                client, $"attach -r 127.0.0.1 -b {BusId} -t", TimeSpan.FromSeconds(8));
             if (exitCode != 0 || !TryParseAttachedPort(output, out var port))
             {
                 // The CLI can have attached the device before failing or timing out, and then we do
@@ -179,7 +182,7 @@ internal sealed class VirtualTabletBackend : IDisposable
             {
                 if (_port != 0)
                 {
-                    RunClient(client, $"detach -p {_port}", TimeSpan.FromSeconds(8));
+                    RunClient(client, $"detach -p {_port}", TimeSpan.FromSeconds(4));
                 }
                 else
                 {
@@ -237,7 +240,7 @@ internal sealed class VirtualTabletBackend : IDisposable
 
                 var digits = new string(block.TakeWhile(char.IsAsciiDigit).ToArray());
                 if (digits.Length is > 0 and <= 3 && int.TryParse(digits, out var port) && port > 0)
-                    RunClient(client, $"detach -p {port}", TimeSpan.FromSeconds(8));
+                    RunClient(client, $"detach -p {port}", TimeSpan.FromSeconds(4));
             }
         }
         catch
