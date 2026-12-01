@@ -57,6 +57,7 @@ public sealed class UsbIpServer : IAsyncDisposable
     private readonly CancellationTokenSource _shutdown = new();
     private readonly object _startGate = new();
     private Task? _acceptLoop;
+    private readonly List<Task> _connections = new();
     private bool _started;
     private int _disposed;
     private int _port;
@@ -174,14 +175,44 @@ public sealed class UsbIpServer : IAsyncDisposable
 
             try
             {
-                // One client at a time is enough for a single virtual device, and it keeps a stalled
-                // client from interleaving reports into another one.
-                await HandleConnectionAsync(client, token).ConfigureAwait(false);
+                // Connections run concurrently: the USB/IP client keeps its session socket open and
+                // opens further sockets (for example while enumerating a device), so handling one
+                // client inline would block every later connection. The device state is shared and
+                // thread safe, and each socket owns its own request/URB bookkeeping.
+                var handler = RunConnectionAsync(client, token);
+                lock (_connections)
+                    _connections.Add(handler);
+                _ = handler.ContinueWith(
+                    finished =>
+                    {
+                        lock (_connections)
+                            _connections.Remove(finished);
+                    },
+                    CancellationToken.None,
+                    TaskContinuationOptions.ExecuteSynchronously,
+                    TaskScheduler.Default);
             }
-            catch (Exception)
+            catch (Exception ex)
             {
                 // A broken client must never stop the listener.
+                Trace?.Invoke("listener: " + ex.GetType().Name + ": " + ex.Message);
             }
+        }
+    }
+
+    /// <summary>Runs one client session and swallows its failure so the listener keeps accepting.</summary>
+    private async Task RunConnectionAsync(TcpClient client, CancellationToken token)
+    {
+        Trace?.Invoke("connection opened");
+        try
+        {
+            await HandleConnectionAsync(client, token).ConfigureAwait(false);
+            Trace?.Invoke("connection closed normally");
+        }
+        catch (Exception ex)
+        {
+            // The client went away mid-session; nothing to do but let the socket close.
+            Trace?.Invoke("connection failed: " + ex.GetType().Name + ": " + ex.Message);
         }
     }
 
@@ -419,6 +450,22 @@ public sealed class UsbIpServer : IAsyncDisposable
     {
         var setup = submit.Setup;
         var requested = (int)setup.Length;
+        var result = ExecuteControlTransferCore(submit, setup, requested);
+        Trace?.Invoke($"control ep=0 dir={(setup.RequestType >> 7 & 1)} type=0x{setup.RequestType:X2} "
+            + $"req=0x{setup.Request:X2} value=0x{setup.Value:X4} index=0x{setup.Index:X4} len={requested} "
+            + $"=> status={result.Status} data={Math.Min(result.Data.Length, requested)}");
+        return result;
+    }
+
+    /// <summary>
+    /// Optional sink for a one-line summary of every control transfer. Diagnostics turn it on; the
+    /// product leaves it null so the input path never formats strings.
+    /// </summary>
+    public static Action<string>? Trace { get; set; }
+
+    private (int Status, byte[] Data) ExecuteControlTransferCore(
+        UsbIpSubmitHeader submit, UsbSetupPacket setup, int requested)
+    {
 
         switch (setup.RequestType, setup.Request)
         {
