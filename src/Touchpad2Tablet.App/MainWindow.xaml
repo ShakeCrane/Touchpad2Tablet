@@ -3,270 +3,22 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Touchpad2Tablet"
         Icon="Assets/icon.png"
-        Width="1060" Height="800"
+        Width="1100" Height="840"
         MinWidth="940" MinHeight="700"
         WindowStartupLocation="CenterScreen"
-        Background="#F1F4F9"
+        Background="#151515"
         FontFamily="Segoe UI"
+        FontSize="12.5"
+        Foreground="#F2F2F2"
         TextOptions.TextFormattingMode="Display"
         UseLayoutRounding="True">
 
     <Window.Resources>
-        <!--
-            A small design system rather than per-element values: slate neutrals with a single teal
-            accent, 8px spacing scale, borders instead of shadows so nothing "floats" needlessly.
-        -->
-        <SolidColorBrush x:Key="Ink" Color="#0F172A"/>
-        <SolidColorBrush x:Key="Muted" Color="#5B6B82"/>
-        <SolidColorBrush x:Key="Faint" Color="#8794A7"/>
-        <SolidColorBrush x:Key="Line" Color="#DFE6F0"/>
-        <SolidColorBrush x:Key="Surface" Color="#FFFFFF"/>
-        <SolidColorBrush x:Key="Sunken" Color="#F7F9FC"/>
-        <SolidColorBrush x:Key="Accent" Color="#0E7490"/>
-        <SolidColorBrush x:Key="AccentSoft" Color="#E0F2F7"/>
-
-        <Style x:Key="Card" TargetType="Border">
-            <Setter Property="Background" Value="{StaticResource Surface}"/>
-            <Setter Property="BorderBrush" Value="{StaticResource Line}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="12"/>
-            <Setter Property="Padding" Value="18"/>
-        </Style>
-
-        <Style x:Key="Panel" TargetType="Border" BasedOn="{StaticResource Card}">
-            <Setter Property="Background" Value="{StaticResource Sunken}"/>
-            <Setter Property="Padding" Value="14,16"/>
-        </Style>
-
-        <Style x:Key="Title" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="16"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Foreground" Value="{StaticResource Ink}"/>
-        </Style>
-
-        <Style x:Key="Hint" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="{StaticResource Muted}"/>
-            <Setter Property="FontSize" Value="12"/>
-            <Setter Property="TextWrapping" Value="Wrap"/>
-            <Setter Property="LineHeight" Value="19"/>
-        </Style>
-
-        <Style x:Key="Eyebrow" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="{StaticResource Faint}"/>
-            <Setter Property="FontSize" Value="11"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="TextOptions.TextFormattingMode" Value="Ideal"/>
-        </Style>
-
-        <Style x:Key="ValueChip" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="{StaticResource Ink}"/>
-            <Setter Property="FontSize" Value="12"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="HorizontalAlignment" Value="Right"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
-            <Setter Property="MinWidth" Value="46"/>
-            <Setter Property="TextAlignment" Value="Right"/>
-        </Style>
-
-        <Style x:Key="BaseButton" TargetType="Button">
-            <Setter Property="Padding" Value="14,8"/>
-            <Setter Property="FontSize" Value="12.5"/>
-            <Setter Property="Background" Value="White"/>
-            <Setter Property="Foreground" Value="{StaticResource Ink}"/>
-            <Setter Property="BorderBrush" Value="{StaticResource Line}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="Chrome" Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="8" Padding="{TemplateBinding Padding}">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Chrome" Property="Background" Value="#F1F5F9"/>
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Chrome" Property="Background" Value="#E2E8F0"/>
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="Chrome" Property="Opacity" Value="0.55"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource BaseButton}">
-            <Setter Property="Background" Value="{StaticResource Accent}"/>
-            <Setter Property="BorderBrush" Value="{StaticResource Accent}"/>
-            <Setter Property="Foreground" Value="White"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="Chrome" Background="{TemplateBinding Background}"
-                                CornerRadius="8" Padding="{TemplateBinding Padding}">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Chrome" Property="Background" Value="#0B5F76"/>
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Chrome" Property="Background" Value="#094E61"/>
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="Chrome" Property="Opacity" Value="0.55"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <Style TargetType="TabItem">
-            <Setter Property="Padding" Value="16,10"/>
-            <Setter Property="FontSize" Value="13"/>
-            <Setter Property="Foreground" Value="{StaticResource Muted}"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="TabItem">
-                        <Border x:Name="Chrome" Background="Transparent" CornerRadius="8"
-                                Padding="{TemplateBinding Padding}" Margin="0,0,4,0">
-                            <StackPanel>
-                                <ContentPresenter x:Name="Label" ContentSource="Header"
-                                                  HorizontalAlignment="Center" TextElement.FontWeight="Medium"/>
-                                <Border x:Name="Underline" Height="2" CornerRadius="1" Margin="0,7,0,0"
-                                        Background="Transparent"/>
-                            </StackPanel>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="Underline" Property="Background" Value="{StaticResource Accent}"/>
-                                <Setter Property="Foreground" Value="{StaticResource Ink}"/>
-                                <Setter TargetName="Label" Property="TextElement.FontWeight" Value="SemiBold"/>
-                            </Trigger>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Chrome" Property="Background" Value="#EEF2F8"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <Style x:Key="SliderFilled" TargetType="RepeatButton">
-            <Setter Property="Focusable" Value="False"/>
-            <Setter Property="IsTabStop" Value="False"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="RepeatButton">
-                        <Border Height="4" CornerRadius="2" Background="{StaticResource Accent}"
-                                VerticalAlignment="Center"/>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <Style x:Key="SliderEmpty" TargetType="RepeatButton">
-            <Setter Property="Focusable" Value="False"/>
-            <Setter Property="IsTabStop" Value="False"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="RepeatButton">
-                        <Border Background="Transparent"/>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <Style x:Key="SliderThumb" TargetType="Thumb">
-            <Setter Property="Width" Value="16"/>
-            <Setter Property="Height" Value="16"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Thumb">
-                        <Ellipse Fill="White" Stroke="{StaticResource Accent}" StrokeThickness="2"/>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <Style TargetType="Slider">
-            <Setter Property="Height" Value="24"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Slider">
-                        <Grid Background="Transparent">
-                            <Border Height="4" CornerRadius="2" Background="#E3E9F2" VerticalAlignment="Center"/>
-                            <Track x:Name="PART_Track">
-                                <Track.DecreaseRepeatButton>
-                                    <RepeatButton Style="{StaticResource SliderFilled}" Command="Slider.DecreaseLarge"/>
-                                </Track.DecreaseRepeatButton>
-                                <Track.IncreaseRepeatButton>
-                                    <RepeatButton Style="{StaticResource SliderEmpty}" Command="Slider.IncreaseLarge"/>
-                                </Track.IncreaseRepeatButton>
-                                <Track.Thumb>
-                                    <Thumb Style="{StaticResource SliderThumb}"/>
-                                </Track.Thumb>
-                            </Track>
-                        </Grid>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter Property="Opacity" Value="0.5"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <!-- Thin, quiet scrollbars: the content is the star, not the chrome. -->
-        <Style x:Key="ScrollThumb" TargetType="Thumb">
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Thumb">
-                        <Border Background="#C2CCDA" CornerRadius="4" Margin="3,0"/>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <Style TargetType="ScrollBar">
-            <Setter Property="Width" Value="10"/>
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ScrollBar">
-                        <Grid Background="Transparent">
-                            <Track x:Name="PART_Track" IsDirectionReversed="True">
-                                <Track.DecreaseRepeatButton>
-                                    <RepeatButton Style="{StaticResource SliderEmpty}" Command="ScrollBar.PageUpCommand"/>
-                                </Track.DecreaseRepeatButton>
-                                <Track.IncreaseRepeatButton>
-                                    <RepeatButton Style="{StaticResource SliderEmpty}" Command="ScrollBar.PageDownCommand"/>
-                                </Track.IncreaseRepeatButton>
-                                <Track.Thumb>
-                                    <Thumb Style="{StaticResource ScrollThumb}"/>
-                                </Track.Thumb>
-                            </Track>
-                        </Grid>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <Style TargetType="CheckBox">
-            <Setter Property="FontSize" Value="12.5"/>
-            <Setter Property="Foreground" Value="{StaticResource Ink}"/>
-            <Setter Property="VerticalContentAlignment" Value="Center"/>
-        </Style>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Styles.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
     </Window.Resources>
 
     <Grid>
@@ -276,204 +28,389 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <!-- Header: identity on the left, live state on the right. -->
-        <Border Grid.Row="0" Background="#0F172A" Padding="24,20">
-            <DockPanel LastChildFill="True">
-                <Border DockPanel.Dock="Right" Background="#1C2A3D" CornerRadius="999" Padding="14,7"
-                        VerticalAlignment="Center">
-                    <StackPanel Orientation="Horizontal">
-                        <Ellipse x:Name="StatusDot" Width="7" Height="7" Fill="#38BDF8"
-                                 VerticalAlignment="Center" Margin="0,0,8,0"/>
-                        <TextBlock x:Name="StatusBadge" Text="设备检测中" Foreground="#D7E6F8" FontSize="12"/>
-                    </StackPanel>
+        <!--
+            Header: identity on the left, and a single always-visible answer to "is it working,
+            why, through which backend, on which device" on the right.
+        -->
+        <Border Grid.Row="0" Background="{StaticResource Dark}" Padding="24,16">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <Border Grid.Column="0" Width="40" Height="40" CornerRadius="10" Background="#262626"
+                        BorderBrush="{StaticResource DarkLine}" BorderThickness="1"
+                        VerticalAlignment="Center" Margin="0,0,14,0">
+                    <Image Source="Assets/icon.png" Width="28" Height="28"
+                           RenderOptions.BitmapScalingMode="HighQuality"/>
                 </Border>
-                <StackPanel>
-                    <TextBlock Text="Touchpad2Tablet" FontSize="22" FontWeight="SemiBold" Foreground="White"/>
+
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock Text="Touchpad2Tablet" FontSize="19" FontWeight="SemiBold" Foreground="#F2F2F2"/>
                     <TextBlock Text="把 Precision Touchpad 变成绝对坐标数位板输入"
-                               Margin="0,6,0,0" FontSize="12" Foreground="#93A4BC"/>
+                               Margin="0,4,0,0" FontSize="12" Foreground="{StaticResource OnDarkMuted}"/>
                 </StackPanel>
-            </DockPanel>
+
+                <Border Grid.Column="2" Background="{StaticResource DarkPanel}"
+                        BorderBrush="{StaticResource DarkLine}" BorderThickness="1"
+                        CornerRadius="12" Padding="16,9" VerticalAlignment="Center">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel Grid.Column="0" MinWidth="176">
+                            <StackPanel Orientation="Horizontal">
+                                <Ellipse x:Name="StatusDot" Width="8" Height="8"
+                                         Fill="{StaticResource StatusPauseDot}"
+                                         VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                <TextBlock x:Name="StatusBadge" Text="检测中" Foreground="#F2F2F2"
+                                           FontSize="13" FontWeight="SemiBold"/>
+                            </StackPanel>
+                            <TextBlock x:Name="HeaderReasonText" Text="正在读取前台程序…"
+                                       Margin="16,3,0,0" FontSize="11.5"
+                                       Foreground="{StaticResource OnDarkMuted}"
+                                       TextTrimming="CharacterEllipsis" MaxWidth="250"/>
+                        </StackPanel>
+
+                        <Border Grid.Column="1" Width="1" Background="{StaticResource DarkLine}"
+                                Margin="16,2"/>
+
+                        <StackPanel Grid.Column="2" VerticalAlignment="Center" MinWidth="92">
+                            <TextBlock Text="输出后端" FontSize="10.5"
+                                       Foreground="{StaticResource OnDarkFaint}"/>
+                            <TextBlock x:Name="HeaderBackendText" Text="VMulti 虚拟笔" Margin="0,3,0,0"
+                                       FontSize="12" Foreground="{StaticResource OnDark}"/>
+                        </StackPanel>
+
+                        <Border Grid.Column="3" Width="1" Background="{StaticResource DarkLine}"
+                                Margin="16,2"/>
+
+                        <StackPanel Grid.Column="4" VerticalAlignment="Center" MaxWidth="190">
+                            <TextBlock Text="输入设备" FontSize="10.5"
+                                       Foreground="{StaticResource OnDarkFaint}"/>
+                            <TextBlock x:Name="HeaderDeviceText" Text="未选择" Margin="0,3,0,0"
+                                       FontSize="12" Foreground="{StaticResource OnDark}"
+                                       TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </Grid>
         </Border>
 
-        <TabControl Grid.Row="1" Margin="18,16,18,12" Padding="0,10,0,0"
-                    Background="Transparent" BorderThickness="0">
+        <TabControl Grid.Row="1">
+            <!-- ==================================================== 转换范围 -->
             <TabItem Header="转换范围">
-                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <StackPanel Margin="4,14,4,4">
-                        <TextBlock Text="输入设备" Style="{StaticResource Eyebrow}"/>
-                        <DockPanel LastChildFill="True" Margin="0,6,0,0">
-                            <Button DockPanel.Dock="Right" Content="刷新设备" Margin="10,0,0,0"
-                                    Style="{StaticResource BaseButton}" Click="RefreshDevices_Click"/>
-                            <ComboBox x:Name="DeviceCombo" Height="36" VerticalContentAlignment="Center"
-                                      Padding="10,0" FontSize="12.5" Background="White"
-                                      BorderBrush="{StaticResource Line}" SelectionChanged="DeviceCombo_SelectionChanged"/>
-                        </DockPanel>
-                        <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,0"
-                                   Text="选择要读取的 Precision Touchpad。切换设备不会修改 Windows 原有触摸板驱动。"/>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                              Padding="24,18,24,12">
+                    <StackPanel>
+                        <Border Style="{StaticResource Card}" Padding="20,16">
+                            <StackPanel>
+                                <DockPanel LastChildFill="True">
+                                    <TextBlock DockPanel.Dock="Left" Text="输入设备"
+                                               Style="{StaticResource Title}" VerticalAlignment="Center"
+                                               Margin="0,0,18,0"/>
+                                    <Button DockPanel.Dock="Right" Content="刷新设备" Margin="10,0,0,0"
+                                            Style="{StaticResource BaseButton}" Click="RefreshDevices_Click"/>
+                                    <ComboBox x:Name="DeviceCombo" VerticalContentAlignment="Center"
+                                              SelectionChanged="DeviceCombo_SelectionChanged"/>
+                                </DockPanel>
+                                <TextBlock Style="{StaticResource Hint}" Margin="0,10,0,0"
+                                           Text="选择要读取的 Precision Touchpad。切换设备不会修改 Windows 原有触摸板驱动。"/>
+                            </StackPanel>
+                        </Border>
 
-                        <!-- Mapping area: the preview is the point of this page. -->
-                        <Border Style="{StaticResource Card}" Margin="0,18,0,0">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="332"/>
-                                    <ColumnDefinition Width="24"/>
-                                    <ColumnDefinition Width="*"/>
-                                </Grid.ColumnDefinitions>
+                        <Grid Margin="0,14,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="402"/>
+                                <ColumnDefinition Width="14"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
 
-                                <StackPanel Grid.Column="0">
-                                    <TextBlock Text="映射区域" Style="{StaticResource Title}"/>
-                                    <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,12"
-                                               Text="浅色方块就是实际使用的触摸板范围，其余区域被忽略。"/>
+                            <!-- The preview is the point of this page. -->
+                            <Border Grid.Column="0" Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="映射区域" Style="{StaticResource PageTitle}"
+                                                   VerticalAlignment="Center"/>
+                                        <Border Background="{StaticResource AccentSoft}" CornerRadius="999"
+                                                Padding="8,2" Margin="10,0,0,0" VerticalAlignment="Center">
+                                            <TextBlock Text="实时" FontSize="11" FontWeight="SemiBold"
+                                                       Foreground="{StaticResource AccentPressed}"/>
+                                        </Border>
+                                    </StackPanel>
+                                    <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,14"
+                                               Text="浅色方块是实际使用的触摸板范围，其余部分被忽略。"/>
 
-                                    <Border Background="#0B1220" CornerRadius="12" Padding="14">
-                                        <Canvas x:Name="AreaPreviewCanvas" Width="300" Height="188"
-                                                ClipToBounds="True">
-                                            <Border Canvas.Left="0" Canvas.Top="0" Width="300" Height="188"
-                                                    CornerRadius="10" Background="#111C2E"
-                                                    BorderBrush="#233049" BorderThickness="1"/>
-                                            <!-- ignored part of the surface -->
-                                            <Rectangle x:Name="AreaPreviewRect" Canvas.Left="0" Canvas.Top="0"
-                                                       Width="300" Height="188" RadiusX="8" RadiusY="8"
-                                                       Fill="#14B8A6" Opacity="0.22"
-                                                       Stroke="#2DD4BF" StrokeThickness="1.5"/>
-                                            <Line x:Name="AreaPreviewGridH" X1="0" Y1="94" X2="300" Y2="94"
-                                                  Stroke="#243247" StrokeThickness="1" StrokeDashArray="3 4"/>
-                                            <Line x:Name="AreaPreviewGridV" X1="150" Y1="0" X2="150" Y2="188"
-                                                  Stroke="#243247" StrokeThickness="1" StrokeDashArray="3 4"/>
-                                            <Ellipse x:Name="AreaPreviewTouchDot" Width="10" Height="10"
-                                                     Fill="#F8FAFC" Stroke="#0EA5E9" StrokeThickness="2"
-                                                     Visibility="Collapsed"/>
-                                            <TextBlock x:Name="AreaPreviewUsedLabel" Text="使用区" Canvas.Left="12"
-                                                       Canvas.Top="12" Foreground="#5EEAD4" FontSize="10"
-                                                       FontWeight="SemiBold"/>
-                                            <TextBlock Text="忽略" Canvas.Left="12" Canvas.Top="12"
-                                                       Foreground="#61748F" FontSize="10" Visibility="Collapsed"/>
-                                            <TextBlock x:Name="AreaPreviewXAxis" Text="X →" Canvas.Left="8"
-                                                       Canvas.Top="166" Foreground="#7C8CA6" FontSize="10"/>
-                                            <TextBlock x:Name="AreaPreviewYAxis" Text="Y ↓" Canvas.Left="266"
-                                                       Canvas.Top="166" Foreground="#7C8CA6" FontSize="10"/>
-                                        </Canvas>
-                                    </Border>
-
-                                    <TextBlock x:Name="AreaPreviewLabel" Margin="0,12,0,0"
-                                               Foreground="{StaticResource Ink}" FontSize="12.5" FontWeight="Medium"/>
-                                    <TextBlock x:Name="AreaPreviewDetail" Style="{StaticResource Hint}" Margin="0,4,0,0"/>
-                                </StackPanel>
-
-                                <StackPanel Grid.Column="2">
-                                    <TextBlock Text="边界与尺寸（百分比）" Style="{StaticResource Eyebrow}"/>
-                                    <Grid Margin="0,10,0,0">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="76"/>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="56"/>
-                                        </Grid.ColumnDefinitions>
-                                        <Grid.RowDefinitions>
-                                            <RowDefinition Height="40"/>
-                                            <RowDefinition Height="40"/>
-                                            <RowDefinition Height="40"/>
-                                            <RowDefinition Height="40"/>
-                                        </Grid.RowDefinitions>
-                                        <TextBlock Grid.Row="0" Grid.Column="0" Text="左边界" VerticalAlignment="Center"
-                                                   Foreground="{StaticResource Muted}" FontSize="12.5"/>
-                                        <Slider x:Name="AreaLeftSlider" Grid.Row="0" Grid.Column="1" Minimum="0" Maximum="95"
-                                                Value="0" ValueChanged="Range_ValueChanged"/>
-                                        <TextBlock x:Name="AreaLeftValue" Grid.Row="0" Grid.Column="2" Text="0%"
-                                                   Style="{StaticResource ValueChip}"/>
-
-                                        <TextBlock Grid.Row="1" Grid.Column="0" Text="上边界" VerticalAlignment="Center"
-                                                   Foreground="{StaticResource Muted}" FontSize="12.5"/>
-                                        <Slider x:Name="AreaTopSlider" Grid.Row="1" Grid.Column="1" Minimum="0" Maximum="95"
-                                                Value="0" ValueChanged="Range_ValueChanged"/>
-                                        <TextBlock x:Name="AreaTopValue" Grid.Row="1" Grid.Column="2" Text="0%"
-                                                   Style="{StaticResource ValueChip}"/>
-
-                                        <TextBlock Grid.Row="2" Grid.Column="0" Text="区域宽度" VerticalAlignment="Center"
-                                                   Foreground="{StaticResource Muted}" FontSize="12.5"/>
-                                        <Slider x:Name="AreaWidthSlider" Grid.Row="2" Grid.Column="1" Minimum="5" Maximum="100"
-                                                Value="100" ValueChanged="Range_ValueChanged"/>
-                                        <TextBlock x:Name="AreaWidthValue" Grid.Row="2" Grid.Column="2" Text="100%"
-                                                   Style="{StaticResource ValueChip}"/>
-
-                                        <TextBlock Grid.Row="3" Grid.Column="0" Text="区域高度" VerticalAlignment="Center"
-                                                   Foreground="{StaticResource Muted}" FontSize="12.5"/>
-                                        <Slider x:Name="AreaHeightSlider" Grid.Row="3" Grid.Column="1" Minimum="5" Maximum="100"
-                                                Value="100" ValueChanged="Range_ValueChanged"/>
-                                        <TextBlock x:Name="AreaHeightValue" Grid.Row="3" Grid.Column="2" Text="100%"
-                                                   Style="{StaticResource ValueChip}"/>
-                                    </Grid>
-
-                                    <Border Style="{StaticResource Panel}" Margin="0,12,0,0">
+                                    <Border Style="{StaticResource DarkSurface}">
                                         <StackPanel>
-                                            <TextBlock Text="方向与旋转" Style="{StaticResource Eyebrow}"/>
-                                            <WrapPanel Margin="0,10,0,0">
-                                                <CheckBox x:Name="InvertXCheckBox" Content="反转 X 轴" Margin="0,0,22,0"
-                                                          Checked="OptionChanged" Unchecked="OptionChanged"/>
-                                                <CheckBox x:Name="InvertYCheckBox" Content="反转 Y 轴"
-                                                          Checked="OptionChanged" Unchecked="OptionChanged"/>
-                                            </WrapPanel>
-                                            <DockPanel Margin="0,12,0,0">
-                                                <TextBlock DockPanel.Dock="Left" Text="旋转" VerticalAlignment="Center"
-                                                           Foreground="{StaticResource Muted}" FontSize="12.5"/>
-                                                <TextBlock x:Name="RotationValue" DockPanel.Dock="Right" Text="0°"
-                                                           Style="{StaticResource ValueChip}"/>
-                                                <Slider x:Name="RotationSlider" Minimum="-45" Maximum="45"
-                                                        Value="0" Margin="12,0,12,0"
-                                                        ValueChanged="Rotation_ValueChanged"/>
+                                            <Canvas x:Name="AreaPreviewCanvas" Width="340" Height="212"
+                                                    ClipToBounds="True">
+                                                <Border x:Name="AreaPreviewSurface" Canvas.Left="10" Canvas.Top="8"
+                                                        Width="320" Height="196" CornerRadius="10"
+                                                        Background="{StaticResource PreviewSurface}"
+                                                        BorderBrush="{StaticResource PreviewSurfaceLine}"
+                                                        BorderThickness="1">
+                                                    <Grid ClipToBounds="True">
+                                                        <Grid.RowDefinitions>
+                                                            <RowDefinition Height="*"/>
+                                                            <RowDefinition Height="*"/>
+                                                        </Grid.RowDefinitions>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <Rectangle Grid.Row="0" Grid.ColumnSpan="2" Height="1"
+                                                                   VerticalAlignment="Bottom" Fill="Transparent"
+                                                                   Stroke="{StaticResource PreviewGrid}"
+                                                                   StrokeThickness="1" StrokeDashArray="3 4"/>
+                                                        <Rectangle Grid.RowSpan="2" Grid.Column="0" Width="1"
+                                                                   HorizontalAlignment="Right" Fill="Transparent"
+                                                                   Stroke="{StaticResource PreviewGrid}"
+                                                                   StrokeThickness="1" StrokeDashArray="3 4"/>
+                                                    </Grid>
+                                                </Border>
+
+                                                <Rectangle x:Name="AreaPreviewRect" Canvas.Left="10" Canvas.Top="8"
+                                                           Width="320" Height="196" RadiusX="8" RadiusY="8"
+                                                           Fill="{StaticResource PreviewActiveFill}" Opacity="0.22"
+                                                           Stroke="{StaticResource PreviewActiveLine}"
+                                                           StrokeThickness="1.5"/>
+
+                                                <Ellipse x:Name="AreaPreviewTouchDot" Width="12" Height="12"
+                                                         Fill="#F5F5F5" Stroke="{StaticResource Accent}"
+                                                         StrokeThickness="2.5" Visibility="Collapsed"/>
+
+                                                <TextBlock x:Name="AreaPreviewUsedLabel" Text="使用区"
+                                                           Canvas.Left="22" Canvas.Top="20"
+                                                           Foreground="{StaticResource PreviewActiveText}"
+                                                           FontSize="10.5" FontWeight="SemiBold"/>
+                                                <TextBlock x:Name="AreaPreviewXAxis" Text="X →"
+                                                           Canvas.Left="18" Canvas.Top="188"
+                                                           Foreground="{StaticResource PreviewAxis}" FontSize="10"/>
+                                                <TextBlock x:Name="AreaPreviewYAxis" Text="Y ↓"
+                                                           Canvas.Left="286" Canvas.Top="188"
+                                                           Foreground="{StaticResource PreviewAxis}" FontSize="10"/>
+                                            </Canvas>
+
+                                            <DockPanel Margin="6,12,6,2">
+                                                <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
+                                                    <Border Style="{StaticResource LegendSurface}"/>
+                                                    <TextBlock Text="触摸板整面" Style="{StaticResource LegendText}"/>
+                                                    <Border Style="{StaticResource LegendUsed}"/>
+                                                    <TextBlock Text="使用区" Style="{StaticResource LegendText}"/>
+                                                    <Border Style="{StaticResource LegendIgnored}"/>
+                                                    <TextBlock Text="被忽略" Style="{StaticResource LegendText}"/>
+                                                </StackPanel>
+                                                <TextBlock x:Name="AreaPreviewSurfaceSize" Text="尺寸未知"
+                                                           HorizontalAlignment="Right"
+                                                           Style="{StaticResource LegendText}"/>
                                             </DockPanel>
                                         </StackPanel>
                                     </Border>
 
-                                    <Button Content="恢复完整区域" HorizontalAlignment="Left" Margin="0,12,0,0"
-                                            Style="{StaticResource BaseButton}" Click="ResetArea_Click"/>
+                                    <TextBlock x:Name="AreaPreviewLabel" Margin="0,14,0,0"
+                                               Foreground="{StaticResource Ink}" FontSize="12.5"
+                                               FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                    <TextBlock x:Name="AreaPreviewDetail" Style="{StaticResource Hint}"
+                                               Margin="0,4,0,0"/>
                                 </StackPanel>
-                            </Grid>
-                        </Border>
+                            </Border>
+
+                            <Border Grid.Column="2" Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Text="边界与尺寸" Style="{StaticResource PageTitle}"/>
+                                    <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,10"
+                                               Text="百分比相对于触摸板整面。宽度与高度会自动限制在左、上边界之内。"/>
+
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="78"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="56"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="44"/>
+                                            <RowDefinition Height="44"/>
+                                            <RowDefinition Height="44"/>
+                                            <RowDefinition Height="44"/>
+                                        </Grid.RowDefinitions>
+
+                                        <TextBlock Grid.Row="0" Grid.Column="0" Text="左边界"
+                                                   Style="{StaticResource Label}"/>
+                                        <Slider x:Name="AreaLeftSlider" Grid.Row="0" Grid.Column="1"
+                                                Minimum="0" Maximum="95" Value="0"
+                                                ValueChanged="Range_ValueChanged"/>
+                                        <TextBlock x:Name="AreaLeftValue" Grid.Row="0" Grid.Column="2" Text="0%"
+                                                   Style="{StaticResource ValueChip}"/>
+
+                                        <TextBlock Grid.Row="1" Grid.Column="0" Text="上边界"
+                                                   Style="{StaticResource Label}"/>
+                                        <Slider x:Name="AreaTopSlider" Grid.Row="1" Grid.Column="1"
+                                                Minimum="0" Maximum="95" Value="0"
+                                                ValueChanged="Range_ValueChanged"/>
+                                        <TextBlock x:Name="AreaTopValue" Grid.Row="1" Grid.Column="2" Text="0%"
+                                                   Style="{StaticResource ValueChip}"/>
+
+                                        <TextBlock Grid.Row="2" Grid.Column="0" Text="区域宽度"
+                                                   Style="{StaticResource Label}"/>
+                                        <Slider x:Name="AreaWidthSlider" Grid.Row="2" Grid.Column="1"
+                                                Minimum="5" Maximum="100" Value="100"
+                                                ValueChanged="Range_ValueChanged"/>
+                                        <TextBlock x:Name="AreaWidthValue" Grid.Row="2" Grid.Column="2" Text="100%"
+                                                   Style="{StaticResource ValueChip}"/>
+
+                                        <TextBlock Grid.Row="3" Grid.Column="0" Text="区域高度"
+                                                   Style="{StaticResource Label}"/>
+                                        <Slider x:Name="AreaHeightSlider" Grid.Row="3" Grid.Column="1"
+                                                Minimum="5" Maximum="100" Value="100"
+                                                ValueChanged="Range_ValueChanged"/>
+                                        <TextBlock x:Name="AreaHeightValue" Grid.Row="3" Grid.Column="2" Text="100%"
+                                                   Style="{StaticResource ValueChip}"/>
+                                    </Grid>
+
+                                    <Border Style="{StaticResource Divider}"/>
+
+                                    <TextBlock Text="方向与旋转" Style="{StaticResource Eyebrow}"/>
+                                    <WrapPanel Margin="0,12,0,0">
+                                        <CheckBox x:Name="InvertXCheckBox" Content="反转 X 轴" Margin="0,0,26,0"
+                                                  Checked="OptionChanged" Unchecked="OptionChanged"/>
+                                        <CheckBox x:Name="InvertYCheckBox" Content="反转 Y 轴"
+                                                  Checked="OptionChanged" Unchecked="OptionChanged"/>
+                                    </WrapPanel>
+
+                                    <DockPanel Margin="0,16,0,0">
+                                        <TextBlock DockPanel.Dock="Left" Text="旋转"
+                                                   Style="{StaticResource Label}" Width="78"/>
+                                        <TextBlock x:Name="RotationValue" DockPanel.Dock="Right" Text="0°"
+                                                   Style="{StaticResource ValueChip}"/>
+                                        <Slider x:Name="RotationSlider" Minimum="-45" Maximum="45" Value="0"
+                                                Margin="12,0,12,0" ValueChanged="Rotation_ValueChanged"/>
+                                    </DockPanel>
+
+                                    <DockPanel Margin="0,20,0,0" LastChildFill="False">
+                                        <Button DockPanel.Dock="Left" Content="恢复完整区域"
+                                                Style="{StaticResource BaseButton}" Click="ResetArea_Click"/>
+                                        <TextBlock Text="同时清除反转与旋转。" Style="{StaticResource Hint}"
+                                                   Margin="14,0,0,0" VerticalAlignment="Center"/>
+                                    </DockPanel>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
 
                         <Border Style="{StaticResource Panel}" Margin="0,14,0,0">
-                            <TextBlock Style="{StaticResource Hint}" Foreground="#334155"
+                            <TextBlock Style="{StaticResource Hint}" Foreground="{StaticResource InkSoft}"
                                        Text="区域只在软件工作时生效：单指触点会按这里的比例映射成绝对坐标笔输入，抬手或多指接触立即释放笔尖。软件默认不做任何缩放，游戏内的数位板区域设置才是最终区域；只有你在这里主动裁剪时两者才会叠加。"/>
                         </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
 
+            <!-- ==================================================== 运行模式 -->
             <TabItem Header="运行模式">
-                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <StackPanel Margin="4,14,4,4">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                              Padding="24,18,24,12">
+                    <StackPanel>
                         <TextBlock Text="后台运行策略" Style="{StaticResource Eyebrow}"/>
                         <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0"
                                    Text="Touchpad2Tablet 常驻系统托盘。这里决定触摸板输入服务何时工作，不需要反复启动或退出软件。"/>
 
                         <Border Style="{StaticResource Card}" Margin="0,14,0,0">
                             <StackPanel>
-                                <ComboBox x:Name="ActivationModeCombo" Height="38" SelectedValuePath="Tag"
-                                          Padding="10,0" SelectionChanged="ActivationMode_SelectionChanged">
-                                    <ComboBoxItem Content="总是开启" Tag="AlwaysOn"/>
-                                    <ComboBoxItem Content="程序白名单" Tag="Whitelist"/>
-                                    <ComboBoxItem Content="程序黑名单" Tag="Blacklist"/>
-                                    <ComboBoxItem Content="总是关闭" Tag="AlwaysOff"/>
-                                </ComboBox>
-                                <DockPanel Margin="0,14,0,0">
+                                <DockPanel LastChildFill="False">
+                                    <TextBlock DockPanel.Dock="Left" Text="工作时机"
+                                               Style="{StaticResource PageTitle}"/>
+                                    <TextBlock DockPanel.Dock="Right" Text="四种模式控制虚拟笔输出与触摸板监听的启停"
+                                               Style="{StaticResource Hint}" VerticalAlignment="Center"/>
+                                </DockPanel>
+
+                                <UniformGrid Columns="4" Margin="0,14,0,0">
+                                    <RadioButton x:Name="ModeAlwaysOn" Style="{StaticResource ModeOption}"
+                                                 GroupName="ActivationMode" Tag="AlwaysOn"
+                                                 Checked="ActivationModeOption_Checked">
+                                        <StackPanel>
+                                            <TextBlock Text="总是开启" FontSize="13" FontWeight="SemiBold"/>
+                                            <TextBlock Text="任何前台程序下都输出，适合只玩一个游戏。"
+                                                       Margin="0,4,0,0" FontSize="11.5"
+                                                       Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                    </RadioButton>
+                                    <RadioButton x:Name="ModeWhitelist" Style="{StaticResource ModeOption}"
+                                                 GroupName="ActivationMode" Tag="Whitelist"
+                                                 Checked="ActivationModeOption_Checked">
+                                        <StackPanel>
+                                            <TextBlock Text="程序白名单" FontSize="13" FontWeight="SemiBold"/>
+                                            <TextBlock Text="仅当列表中的程序在前台时输出。"
+                                                       Margin="0,4,0,0" FontSize="11.5"
+                                                       Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                    </RadioButton>
+                                    <RadioButton x:Name="ModeBlacklist" Style="{StaticResource ModeOption}"
+                                                 GroupName="ActivationMode" Tag="Blacklist"
+                                                 Checked="ActivationModeOption_Checked">
+                                        <StackPanel>
+                                            <TextBlock Text="程序黑名单" FontSize="13" FontWeight="SemiBold"/>
+                                            <TextBlock Text="前台程序在列表中时暂停输出。"
+                                                       Margin="0,4,0,0" FontSize="11.5"
+                                                       Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                    </RadioButton>
+                                    <RadioButton x:Name="ModeAlwaysOff" Style="{StaticResource ModeOption}"
+                                                 GroupName="ActivationMode" Tag="AlwaysOff" Margin="0"
+                                                 Checked="ActivationModeOption_Checked">
+                                        <StackPanel>
+                                            <TextBlock Text="总是关闭" FontSize="13" FontWeight="SemiBold"/>
+                                            <TextBlock Text="完全不输出，只保留托盘与设置。"
+                                                       Margin="0,4,0,0" FontSize="11.5"
+                                                       Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                    </RadioButton>
+                                </UniformGrid>
+
+                                <Border Style="{StaticResource Divider}"/>
+
+                                <Grid>
                                     <TextBlock x:Name="ActivationModeSummary" Text="当前模式：程序白名单"
                                                FontWeight="SemiBold" Foreground="{StaticResource Ink}"/>
                                     <TextBlock x:Name="ActivationStateText" Text="当前状态：等待检测"
-                                               HorizontalAlignment="Right" Foreground="{StaticResource Accent}"
-                                               FontWeight="SemiBold"/>
-                                </DockPanel>
-                                <Border Style="{StaticResource Panel}" Margin="0,14,0,0">
+                                               HorizontalAlignment="Right"
+                                               Foreground="{StaticResource Accent}" FontWeight="SemiBold"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource Card}" Margin="0,14,0,0">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="当前前台程序" Style="{StaticResource Eyebrow}"/>
+                                    <TextBlock x:Name="CurrentForegroundText" Text="正在检测…"
+                                               Margin="0,8,0,0" TextWrapping="Wrap" FontSize="13"
+                                               FontWeight="Medium" Foreground="{StaticResource Ink}"/>
+                                    <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,0"
+                                               Text="添加当前程序时，请先切换到目标程序，再切回本窗口。程序路径只保存在本机。"/>
+                                </StackPanel>
+
+                                <Border Grid.Column="1" Style="{StaticResource Panel}" Width="330"
+                                        Margin="20,0,0,0">
                                     <StackPanel>
-                                        <TextBlock Text="当前前台程序" Style="{StaticResource Eyebrow}"/>
-                                        <TextBlock x:Name="CurrentForegroundText" Text="正在检测…"
-                                                   Margin="0,8,0,6" TextWrapping="Wrap" Foreground="{StaticResource Ink}"/>
-                                        <TextBlock Style="{StaticResource Hint}"
-                                                   Text="添加当前程序时，请先切换到目标程序，再切回本窗口。程序路径只保存在本机。"/>
+                                        <TextBlock Text="后台服务" Style="{StaticResource Eyebrow}"/>
                                         <TextBlock x:Name="ServiceStatusText" Text="后台服务尚未启动。"
-                                                   Foreground="{StaticResource Accent}" Margin="0,10,0,0"
+                                                   Foreground="{StaticResource Accent}" Margin="0,8,0,0"
                                                    TextWrapping="Wrap" FontSize="12"/>
                                     </StackPanel>
                                 </Border>
-                            </StackPanel>
+                            </Grid>
                         </Border>
 
                         <Grid Margin="0,14,0,0">
@@ -488,22 +425,21 @@
                                     <TextBlock Text="程序白名单" Style="{StaticResource Title}"/>
                                     <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,10"
                                                Text="仅当前前台程序位于此列表时启用。"/>
-                                    <ListBox x:Name="WhitelistListBox" Height="150" HorizontalContentAlignment="Stretch"
-                                             BorderBrush="{StaticResource Line}" BorderThickness="1" Padding="4">
+                                    <ListBox x:Name="WhitelistListBox" Height="160">
                                         <ListBox.ItemTemplate>
                                             <DataTemplate>
-                                                <TextBlock Text="{Binding}" ToolTip="{Binding}" TextTrimming="CharacterEllipsis"
-                                                           Padding="4,3"/>
+                                                <TextBlock Text="{Binding}" ToolTip="{Binding}"
+                                                           TextTrimming="CharacterEllipsis"/>
                                             </DataTemplate>
                                         </ListBox.ItemTemplate>
                                     </ListBox>
                                     <WrapPanel Margin="0,10,0,0">
                                         <Button Content="添加上一个前台程序" Click="AddForegroundToWhitelist_Click"
-                                                Style="{StaticResource BaseButton}" Margin="0,0,6,6"/>
+                                                Style="{StaticResource BaseButton}" Margin="0,0,8,6"/>
                                         <Button Content="浏览 EXE" Click="BrowseWhitelist_Click"
-                                                Style="{StaticResource BaseButton}" Margin="0,0,6,6"/>
+                                                Style="{StaticResource BaseButton}" Margin="0,0,8,6"/>
                                         <Button Content="移除" Click="RemoveWhitelist_Click"
-                                                Style="{StaticResource BaseButton}" Margin="0,0,6,6"/>
+                                                Style="{StaticResource BaseButton}" Margin="0,0,8,6"/>
                                     </WrapPanel>
                                 </StackPanel>
                             </Border>
@@ -513,79 +449,106 @@
                                     <TextBlock Text="程序黑名单" Style="{StaticResource Title}"/>
                                     <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,10"
                                                Text="当前前台程序位于此列表时暂停。"/>
-                                    <ListBox x:Name="BlacklistListBox" Height="150" HorizontalContentAlignment="Stretch"
-                                             BorderBrush="{StaticResource Line}" BorderThickness="1" Padding="4">
+                                    <ListBox x:Name="BlacklistListBox" Height="160">
                                         <ListBox.ItemTemplate>
                                             <DataTemplate>
-                                                <TextBlock Text="{Binding}" ToolTip="{Binding}" TextTrimming="CharacterEllipsis"
-                                                           Padding="4,3"/>
+                                                <TextBlock Text="{Binding}" ToolTip="{Binding}"
+                                                           TextTrimming="CharacterEllipsis"/>
                                             </DataTemplate>
                                         </ListBox.ItemTemplate>
                                     </ListBox>
                                     <WrapPanel Margin="0,10,0,0">
                                         <Button Content="添加上一个前台程序" Click="AddForegroundToBlacklist_Click"
-                                                Style="{StaticResource BaseButton}" Margin="0,0,6,6"/>
+                                                Style="{StaticResource BaseButton}" Margin="0,0,8,6"/>
                                         <Button Content="浏览 EXE" Click="BrowseBlacklist_Click"
-                                                Style="{StaticResource BaseButton}" Margin="0,0,6,6"/>
+                                                Style="{StaticResource BaseButton}" Margin="0,0,8,6"/>
                                         <Button Content="移除" Click="RemoveBlacklist_Click"
-                                                Style="{StaticResource BaseButton}" Margin="0,0,6,6"/>
+                                                Style="{StaticResource BaseButton}" Margin="0,0,8,6"/>
                                     </WrapPanel>
                                 </StackPanel>
                             </Border>
                         </Grid>
 
                         <Border Style="{StaticResource Panel}" Margin="0,14,0,0">
-                            <TextBlock Style="{StaticResource Hint}" Foreground="#334155"
+                            <TextBlock Style="{StaticResource Hint}" Foreground="{StaticResource InkSoft}"
                                        Text="四种模式控制虚拟笔输出与触摸板监听的启停。无法识别前台程序时，白名单和黑名单模式都会暂停，避免误触发；这是桌面不会被影响的原因。"/>
                         </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
 
+            <!-- ==================================================== 笔输出 -->
             <TabItem Header="笔输出">
-                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <StackPanel Margin="4,14,4,4">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                              Padding="24,18,24,12">
+                    <StackPanel>
                         <TextBlock Text="输出后端" Style="{StaticResource Eyebrow}"/>
                         <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0"
                                    Text="两个后端覆盖不同需求：VMulti 虚拟笔延迟低、对 osu!stable 与 lazer 都能用；虚拟数位板会让 lazer 的 Tablet 设置（区域、偏移、旋转、压力阈值）真正生效，但需要已签名的 USB/IP 驱动。"/>
 
-                        <Border Style="{StaticResource Card}" Margin="0,14,0,0">
-                            <StackPanel>
-                                <DockPanel>
-                                    <TextBlock DockPanel.Dock="Left" Text="后端选择" VerticalAlignment="Center"
-                                               Foreground="{StaticResource Ink}" FontWeight="SemiBold"/>
-                                    <ComboBox x:Name="BackendCombo" DockPanel.Dock="Right" Width="230" Height="34"
-                                              Padding="10,0" SelectedValuePath="Tag"
-                                              SelectionChanged="OutputBackend_SelectionChanged">
-                                        <ComboBoxItem Content="VMulti 虚拟笔（默认）" Tag="vmulti"/>
-                                        <ComboBoxItem Content="虚拟数位板（需驱动）" Tag="tablet"/>
-                                    </ComboBox>
-                                </DockPanel>
-                                <TextBlock x:Name="BackendDetailText" Style="{StaticResource Hint}" Margin="0,10,0,0"
-                                           Text="正在检查后端可用性…"/>
-                                <Border x:Name="BackendWarningBox" Background="#FFF8E6" BorderBrush="#F3D9A4"
-                                        BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,10,0,0"
-                                        Visibility="Collapsed">
-                                    <TextBlock x:Name="BackendWarningText" Foreground="#8A5A00" FontSize="12"
-                                               TextWrapping="Wrap"/>
-                                </Border>
-                                <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
-                                    <Button x:Name="RefreshVMultiButton" Content="刷新并重连" Click="RefreshVMulti_Click"
-                                            Style="{StaticResource BaseButton}" Margin="0,0,8,0"/>
-                                    <Button x:Name="InstallVMultiButton" Content="下载并安装 VMulti" Click="InstallVMulti_Click"
-                                            Style="{StaticResource BaseButton}"/>
-                                </StackPanel>
-                            </StackPanel>
-                        </Border>
+                        <Grid Margin="0,14,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="14"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
 
-                        <Border Style="{StaticResource Card}" Margin="0,14,0,0">
-                            <StackPanel>
-                                <TextBlock x:Name="VMultiStatusText" Text="正在检测 VMulti…"
-                                           Style="{StaticResource Title}"/>
-                                <TextBlock x:Name="VMultiDetailText" Text="正在检查虚拟 HID 设备与现有驱动服务。"
-                                           Style="{StaticResource Hint}" Margin="0,8,0,0"/>
-                            </StackPanel>
-                        </Border>
+                            <Border Grid.Column="0" Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <DockPanel LastChildFill="True">
+                                        <TextBlock DockPanel.Dock="Left" Text="后端选择"
+                                                   Style="{StaticResource Title}" VerticalAlignment="Center"
+                                                   Margin="0,0,14,0"/>
+                                        <ComboBox x:Name="BackendCombo" Width="250"
+                                                  HorizontalAlignment="Right" SelectedValuePath="Tag"
+                                                  SelectionChanged="OutputBackend_SelectionChanged">
+                                            <ComboBoxItem Content="VMulti 虚拟笔（默认）" Tag="vmulti"/>
+                                            <ComboBoxItem Content="虚拟数位板（需驱动）" Tag="tablet"/>
+                                        </ComboBox>
+                                    </DockPanel>
+
+                                    <TextBlock x:Name="BackendDetailText" Style="{StaticResource Hint}"
+                                               Margin="0,12,0,0" Text="正在检查后端可用性…"/>
+
+                                    <Border x:Name="BackendWarningBox" Style="{StaticResource WarningBox}"
+                                            Margin="0,12,0,0" Visibility="Collapsed">
+                                        <DockPanel>
+                                            <Path DockPanel.Dock="Left" Style="{StaticResource IconPath}"
+                                                  Margin="0,1,10,0" VerticalAlignment="Top"
+                                                  Stroke="{StaticResource WarnInk}"
+                                                  Data="M8,1.5 L15,14.5 L1,14.5 Z M8,6 L8,9.6 M8,11.6 L8,12.1"/>
+                                            <TextBlock x:Name="BackendWarningText" Foreground="{StaticResource WarnInk}"
+                                                       FontSize="12" TextWrapping="Wrap" LineHeight="19"/>
+                                        </DockPanel>
+                                    </Border>
+
+                                    <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+                                        <Button x:Name="RefreshVMultiButton" Content="刷新并重连"
+                                                Click="RefreshVMulti_Click"
+                                                Style="{StaticResource BaseButton}" Margin="0,0,8,0"/>
+                                        <Button x:Name="InstallVMultiButton" Content="下载并安装 VMulti"
+                                                Click="InstallVMulti_Click"
+                                                Style="{StaticResource BaseButton}"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Grid.Column="2" Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Text="驱动状态" Style="{StaticResource Eyebrow}"/>
+                                    <TextBlock x:Name="VMultiStatusText" Text="正在检测 VMulti…"
+                                               Style="{StaticResource PageTitle}" Margin="0,8,0,0"
+                                               TextWrapping="Wrap"/>
+                                    <TextBlock x:Name="VMultiDetailText"
+                                               Text="正在检查虚拟 HID 设备与现有驱动服务。"
+                                               Style="{StaticResource Hint}" Margin="0,8,0,0"/>
+                                    <Border Style="{StaticResource Panel}" Margin="0,14,0,0">
+                                        <TextBlock Style="{StaticResource Hint}"
+                                                   Text="驱动不会随本软件分发。安装只在你点击按钮并确认 Windows 管理员授权后进行，可随时用系统设备管理器移除。"/>
+                                    </Border>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
 
                         <Border Style="{StaticResource Card}" Margin="0,14,0,0">
                             <StackPanel>
@@ -593,10 +556,10 @@
                                 <CheckBox x:Name="TipDownCheckBox" Margin="0,14,0,0"
                                           Content="单指接触时按下笔尖（数位板式点击；滑动时光标会带动拖拽）"
                                           Click="OutputOption_Changed"/>
-                                <CheckBox x:Name="SuppressNativeCheckBox" Margin="0,10,0,0"
+                                <CheckBox x:Name="SuppressNativeCheckBox" Margin="0,12,0,0"
                                           Content="过滤触摸板自身的相对鼠标移动（避免双重输入）"
                                           Click="OutputOption_Changed"/>
-                                <TextBlock Style="{StaticResource Hint}" Margin="0,10,0,0"
+                                <TextBlock Style="{StaticResource Hint}" Margin="0,12,0,0"
                                            Text="触摸板没有悬停状态：手指一落下就算接触。勾选“按下笔尖”时每次触摸都会点击，移动光标等于按住左键拖拽（osu! 内可正常击打，菜单里会拖动滑块）；不勾选时只移动不点击，适合键盘击打、仅需绝对定位的玩法，这也是默认值。过滤只作用于本软件工作期间的触点，不会拦截实体鼠标或其他数位板。"/>
                             </StackPanel>
                         </Border>
@@ -604,7 +567,8 @@
                         <Border Style="{StaticResource Panel}" Margin="0,14,0,0">
                             <StackPanel>
                                 <TextBlock Text="已知边界" Style="{StaticResource Eyebrow}"/>
-                                <TextBlock Style="{StaticResource Hint}" Foreground="#334155" Margin="0,8,0,0"
+                                <TextBlock Style="{StaticResource Hint}" Foreground="{StaticResource InkSoft}"
+                                           Margin="0,8,0,0"
                                            Text="当前触摸板只提供触点坐标与接触状态，没有真实笔压，压力是数字常量；倾斜恒为 0。虚拟数位板后端只在软件工作时挂载，失活立即卸载并抬起笔尖，桌面不会被虚拟笔影响。"/>
                             </StackPanel>
                         </Border>
@@ -612,59 +576,92 @@
                 </ScrollViewer>
             </TabItem>
 
+            <!-- ==================================================== 常规 -->
             <TabItem Header="常规">
-                <StackPanel Margin="4,14,4,4">
-                    <TextBlock Text="启动与窗口行为" Style="{StaticResource Eyebrow}"/>
-                    <Border Style="{StaticResource Card}" Margin="0,10,0,0">
-                        <StackPanel>
-                            <CheckBox x:Name="StartupCheckBox" Content="登录 Windows 时自动启动" Margin="0,0,0,14"
-                                      Checked="StartupCheckBox_Changed" Unchecked="StartupCheckBox_Changed"/>
-                            <CheckBox x:Name="StartMinimizedCheckBox" Content="通过开机启动时，最小化到系统托盘"
-                                      Checked="OptionChanged" Unchecked="OptionChanged"/>
-                        </StackPanel>
-                    </Border>
-                    <Border Style="{StaticResource Panel}" Margin="0,14,0,0">
-                        <TextBlock Style="{StaticResource Hint}" Foreground="#334155"
-                                   Text="软件运行后始终驻留系统托盘。点击窗口关闭按钮只隐藏窗口；只有托盘菜单里的“退出”才会完全结束后台服务。开机自启动只写入当前用户的 Run 注册表项，不需要管理员权限。"/>
-                    </Border>
-                </StackPanel>
-            </TabItem>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                              Padding="24,18,24,12">
+                    <StackPanel>
+                        <TextBlock Text="启动与窗口行为" Style="{StaticResource Eyebrow}"/>
 
-            <TabItem x:Name="DeviceTestTab" Header="设备测试">
-                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <StackPanel Margin="4,14,4,4">
-                        <TextBlock Text="设备状态" Style="{StaticResource Eyebrow}"/>
-                        <TextBlock x:Name="DeviceSummary" Text="尚未检测设备" Margin="0,8,0,4"
-                                   Foreground="{StaticResource Ink}" TextWrapping="Wrap"/>
-                        <TextBlock x:Name="InputPreviewText" Margin="0,0,0,12" TextWrapping="Wrap"
-                                   Style="{StaticResource Hint}"
-                                   Text="输入预览由运行模式自动控制；启用模式时后台监听触摸板。"/>
+                        <Border Style="{StaticResource Card}" Margin="0,10,0,0">
+                            <StackPanel>
+                                <CheckBox x:Name="StartupCheckBox" Content="登录 Windows 时自动启动"
+                                          Checked="StartupCheckBox_Changed" Unchecked="StartupCheckBox_Changed"/>
+                                <TextBlock Style="{StaticResource Hint}" Margin="28,6,0,0"
+                                           Text="写入当前用户的启动项，不需要管理员权限。"/>
 
-                        <Border Background="#0B1220" CornerRadius="12" Padding="12" HorizontalAlignment="Left">
-                            <Canvas x:Name="TouchCanvas" Width="560" Height="210" Background="#0B1220"
-                                    ClipToBounds="True"/>
+                                <Border Style="{StaticResource Divider}"/>
+
+                                <CheckBox x:Name="StartMinimizedCheckBox"
+                                          Content="通过开机启动时，最小化到系统托盘"
+                                          Checked="OptionChanged" Unchecked="OptionChanged"/>
+                                <TextBlock Style="{StaticResource Hint}" Margin="28,6,0,0"
+                                           Text="只影响开机启动的那一次；手动打开时总是显示设置窗口。"/>
+                            </StackPanel>
                         </Border>
 
-                        <Border Style="{StaticResource Card}" Margin="0,16,0,0">
+                        <Border Style="{StaticResource Panel}" Margin="0,14,0,0">
+                            <TextBlock Style="{StaticResource Hint}" Foreground="{StaticResource InkSoft}"
+                                       Text="软件运行后始终驻留系统托盘。点击窗口关闭按钮只隐藏窗口；只有托盘菜单里的“退出”才会完全结束后台服务。开机自启动只写入当前用户的 Run 注册表项，不需要管理员权限。"/>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ==================================================== 设备测试 -->
+            <TabItem x:Name="DeviceTestTab" Header="设备测试">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                              Padding="24,18,24,12">
+                    <StackPanel>
+                        <TextBlock Text="设备状态" Style="{StaticResource Eyebrow}"/>
+
+                        <Border Style="{StaticResource Card}" Margin="0,10,0,0">
+                            <StackPanel>
+                                <TextBlock x:Name="DeviceSummary" Text="尚未检测设备" Margin="0,0,0,4"
+                                           Foreground="{StaticResource Ink}" FontSize="12.5"
+                                           TextWrapping="Wrap" LineHeight="21"/>
+                                <TextBlock x:Name="InputPreviewText" Margin="0,2,0,12" TextWrapping="Wrap"
+                                           Style="{StaticResource Hint}"
+                                           Text="输入预览由运行模式自动控制；启用模式时后台监听触摸板。"/>
+
+                                <Border Style="{StaticResource DarkSurface}" Padding="10">
+                                    <Grid>
+                                        <Rectangle Height="1" VerticalAlignment="Center" Fill="Transparent"
+                                                   Stroke="{StaticResource PreviewGrid}" StrokeThickness="1"
+                                                   StrokeDashArray="3 4"/>
+                                        <Rectangle Width="1" HorizontalAlignment="Center" Fill="Transparent"
+                                                   Stroke="{StaticResource PreviewGrid}" StrokeThickness="1"
+                                                   StrokeDashArray="3 4"/>
+                                        <Canvas x:Name="TouchCanvas" Height="220"
+                                                Background="Transparent" ClipToBounds="True"/>
+                                    </Grid>
+                                </Border>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource Card}" Margin="0,14,0,0">
                             <StackPanel>
                                 <TextBlock Text="诊断报告" Style="{StaticResource Title}"/>
-                                <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,12"
+                                <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,14"
                                            Text="设备未被识别、读不到坐标或表现异常时生成一份报告。报告先保存在本地，不会在后台自动上传。"/>
-                                <StackPanel Orientation="Horizontal">
+                                <WrapPanel>
                                     <Button Content="生成诊断报告" Click="GenerateReport_Click"
-                                            Style="{StaticResource PrimaryButton}" Margin="0,0,8,0"/>
+                                            Style="{StaticResource PrimaryButton}" Margin="0,0,8,6"/>
                                     <Button Content="复制报告" Click="CopyReport_Click"
-                                            Style="{StaticResource BaseButton}" Margin="0,0,8,0"/>
+                                            Style="{StaticResource BaseButton}" Margin="0,0,8,6"/>
                                     <Button Content="打开 GitHub 提交页" Click="SubmitReport_Click"
-                                            Style="{StaticResource BaseButton}" Margin="0,0,8,0"/>
+                                            Style="{StaticResource BaseButton}" Margin="0,0,8,6"/>
                                     <Button Content="打开报告目录" Click="OpenReportFolder_Click"
-                                            Style="{StaticResource BaseButton}"/>
-                                </StackPanel>
-                                <TextBox x:Name="ReportPreview" Height="200" IsReadOnly="True" Margin="0,12,0,0"
-                                         FontFamily="Cascadia Mono, Consolas" FontSize="11" TextWrapping="NoWrap"
-                                         VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
-                                         Background="#0B1220" Foreground="#CBD5E1" BorderThickness="0"
-                                         Padding="12"/>
+                                            Style="{StaticResource BaseButton}" Margin="0,0,8,6"/>
+                                </WrapPanel>
+
+                                <Border Style="{StaticResource DarkSurface}" Margin="0,8,0,0" Height="200">
+                                    <TextBox x:Name="ReportPreview" Style="{StaticResource CodeBox}"
+                                             IsReadOnly="True" TextWrapping="NoWrap" Padding="10,8"
+                                             VerticalScrollBarVisibility="Auto"
+                                             HorizontalScrollBarVisibility="Auto"/>
+                                </Border>
+
                                 <TextBlock Style="{StaticResource Hint}" Margin="0,10,0,0"
                                            Text="隐私：报告包含应用版本、Windows 版本、触摸板型号/VID/PID、HID 轴范围与当前映射设置；不含设备完整路径、序列号、用户名、计算机名、原始触摸轨迹或网络信息。提交前请自行检查。"/>
                             </StackPanel>
@@ -674,8 +671,9 @@
             </TabItem>
         </TabControl>
 
-        <Border Grid.Row="2" Background="#E6ECF5" Padding="18,9">
-            <TextBlock x:Name="FooterStatus" Foreground="#3F4E63" FontSize="11.5"
+        <Border Grid.Row="2" Background="#1A1A1A" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0"
+                Padding="24,9">
+            <TextBlock x:Name="FooterStatus" Foreground="#8C8C8C" FontSize="11.5"
                        Text="就绪。所有设置保存在当前 Windows 用户的本地配置目录。"/>
         </Border>
     </Grid>

@@ -16,6 +16,7 @@ using WpfListBox = System.Windows.Controls.ListBox;
 using MediaBrush = System.Windows.Media.Brush;
 using MediaBrushes = System.Windows.Media.Brushes;
 using Ellipse = System.Windows.Shapes.Ellipse;
+using RadioButton = System.Windows.Controls.RadioButton;
 using Forms = System.Windows.Forms;
 
 namespace Touchpad2Tablet.App;
@@ -58,6 +59,22 @@ public partial class MainWindow : Window
         MediaBrushes.DeepSkyBlue, MediaBrushes.MediumSpringGreen, MediaBrushes.Gold,
         MediaBrushes.Violet, MediaBrushes.Coral, MediaBrushes.Cyan
     };
+    private static readonly MediaBrush OkDotBrush = Frozen(0x9B, 0xD1, 0x3A);
+    private static readonly MediaBrush PauseDotBrush = Frozen(0xFF, 0xCC, 0x22);
+    private static readonly MediaBrush OkTextBrush = Frozen(0xA6, 0xD9, 0x40);
+    private static readonly MediaBrush PauseTextBrush = Frozen(0xFF, 0xCC, 0x22);
+    // The preview canvas is a fixed 340x212; the touchpad surface is letterboxed inside it.
+    private double _previewSurfaceX = 10;
+    private double _previewSurfaceY = 8;
+    private double _previewSurfaceWidth = 320;
+    private double _previewSurfaceHeight = 196;
+
+    private static MediaBrush Frozen(byte r, byte g, byte b)
+    {
+        var brush = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(r, g, b));
+        brush.Freeze();
+        return brush;
+    }
 
     private TouchpadDevice? SelectedDevice =>
         DeviceCombo.SelectedIndex >= 0 && DeviceCombo.SelectedIndex < _devices.Count
@@ -150,7 +167,7 @@ public partial class MainWindow : Window
             .Contains(_settings.ActivationMode, StringComparer.OrdinalIgnoreCase))
             // Unknown/corrupt mode must fall back to the safe whitelist, never to always-on.
             _settings.ActivationMode = ActivationPolicy.Whitelist;
-        ActivationModeCombo.SelectedValue = _settings.ActivationMode;
+        SyncActivationModeOptions();
         UpdateApplicationLists();
         UpdateTrayModeChecks();
         StartMinimizedCheckBox.IsChecked = _settings.StartMinimized;
@@ -179,6 +196,7 @@ public partial class MainWindow : Window
 
     private void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
+        EnableDarkTitleBar();
         AppLog.Write($"started version={Assembly.GetExecutingAssembly().GetName().Version} "
             + $"pid={Environment.ProcessId} session={Process.GetCurrentProcess().SessionId}");
         var minimized = Environment.GetCommandLineArgs().Any(arg =>
@@ -204,6 +222,28 @@ public partial class MainWindow : Window
         _activationTimer.Start();
         ActivationTimer_Tick(this, EventArgs.Empty);
     }
+
+    /// <summary>Makes the non-client area follow the dark window chrome instead of staying light.</summary>
+    private void EnableDarkTitleBar()
+    {
+        try
+        {
+            var handle = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+            if (handle == IntPtr.Zero)
+                return;
+
+            var enabled = 1;
+            // 20 = DwmSetWindowAttribute.DWMWA_USE_IMMERSIVE_DARK_MODE (Windows 10 2004+).
+            _ = DwmSetWindowAttribute(handle, 20, ref enabled, sizeof(int));
+        }
+        catch
+        {
+            // A light title bar is cosmetic; never let it stop the window from opening.
+        }
+    }
+
+    [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
 
     private void ForegroundApplicationMonitor_Changed(ForegroundApplication? foreground, bool isOwnProcess)
     {
@@ -268,15 +308,22 @@ public partial class MainWindow : Window
                 ? "未识别到前台程序"
                 : $"{_foregroundApplication.DisplayName} · {_foregroundApplication.ExecutablePath ?? "路径不可读"}";
 
+        StatusBadge.Text = _serviceActive ? "工作中" : "已暂停";
+        StatusDot.Fill = _serviceActive ? OkDotBrush : PauseDotBrush;
+        HeaderReasonText.Text = DescribeActivationReason();
+
         ActivationModeSummary.Text = $"当前模式：{mode}";
         ActivationStateText.Text = _serviceActive
             ? "当前状态：允许工作"
             : "当前状态：暂停工作";
+        ActivationStateText.Foreground = _serviceActive ? OkTextBrush : PauseTextBrush;
 
         if (!_serviceActive)
             ServiceStatusText.Text = "后台驻留正常，触摸板输入监听已暂停。";
         else if (SelectedDevice is null)
             ServiceStatusText.Text = "当前模式允许工作，但尚未选择可用的触摸板。";
+        else if (_receiver is not null && _tablet is { IsRunning: true })
+            ServiceStatusText.Text = "虚拟数位板已挂载：单指触摸=笔尖按下，离开或多指=抬笔。";
         else if (_receiver is not null && _vmultiOutput is not null)
             ServiceStatusText.Text = "虚拟笔输出已连接：单指触摸=笔尖按下，离开或多指=抬笔。";
         else if (_receiver is not null)
@@ -287,13 +334,56 @@ public partial class MainWindow : Window
             ServiceStatusText.Text = "正在启动后台输入监听…";
     }
 
-    private void ActivationMode_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    /// <summary>
+    /// One short line for the header: which rule decided the current state. Reads the same state the
+    /// service uses, so the header can never claim something the output path is not doing.
+    /// </summary>
+    private string DescribeActivationReason()
     {
-        if (_loading || ActivationModeCombo.SelectedValue is not string mode)
+        var mode = _settings.ActivationMode;
+        if (string.Equals(mode, ActivationPolicy.AlwaysOff, StringComparison.OrdinalIgnoreCase))
+            return "运行模式：总是关闭";
+
+        if (string.Equals(mode, ActivationPolicy.AlwaysOn, StringComparison.OrdinalIgnoreCase))
+            return _serviceActive ? "运行模式：总是开启" : "运行模式：总是开启 · 服务未就绪";
+
+        var whitelist = string.Equals(mode, ActivationPolicy.Whitelist, StringComparison.OrdinalIgnoreCase);
+        if (_foregroundIsSelf)
+            return whitelist ? "设置窗口在前台 · 白名单模式暂停" : "设置窗口在前台 · 黑名单模式暂停";
+
+        var name = _foregroundApplication?.DisplayName;
+        if (string.IsNullOrEmpty(name))
+            return whitelist ? "白名单模式 · 未识别前台程序" : "黑名单模式 · 未识别前台程序";
+
+        return whitelist
+            ? (_serviceActive ? $"白名单命中：{name}" : $"白名单未命中：{name}")
+            : (_serviceActive ? $"黑名单未命中：{name}" : $"黑名单命中：{name}");
+    }
+
+    /// <summary>
+    /// The four mode cards replace the old combo box. Listening to Checked (not Click) keeps the
+    /// keyboard and assistive-technology paths equivalent; the guard makes the sync below a no-op,
+    /// so setting the selection programmatically can never re-enter this handler.
+    /// </summary>
+    private void ActivationModeOption_Checked(object sender, RoutedEventArgs e)
+    {
+        if (_loading || sender is not RadioButton { Tag: string mode })
+            return;
+
+        if (string.Equals(_settings.ActivationMode, mode, StringComparison.OrdinalIgnoreCase))
             return;
 
         SetActivationMode(mode);
         UpdateBackendDetail();
+    }
+
+    private void SyncActivationModeOptions()
+    {
+        var mode = _settings.ActivationMode;
+        ModeAlwaysOn.IsChecked = string.Equals(mode, ActivationPolicy.AlwaysOn, StringComparison.OrdinalIgnoreCase);
+        ModeWhitelist.IsChecked = string.Equals(mode, ActivationPolicy.Whitelist, StringComparison.OrdinalIgnoreCase);
+        ModeBlacklist.IsChecked = string.Equals(mode, ActivationPolicy.Blacklist, StringComparison.OrdinalIgnoreCase);
+        ModeAlwaysOff.IsChecked = string.Equals(mode, ActivationPolicy.AlwaysOff, StringComparison.OrdinalIgnoreCase);
     }
 
     private void SetActivationMode(string mode)
@@ -303,9 +393,7 @@ public partial class MainWindow : Window
             return;
 
         _settings.ActivationMode = mode;
-        _loading = true;
-        ActivationModeCombo.SelectedValue = mode;
-        _loading = false;
+        SyncActivationModeOptions();
         SaveSettings();
         UpdateTrayModeChecks();
         EvaluateActivationState();
@@ -504,7 +592,8 @@ public partial class MainWindow : Window
 
     private void UpdateStatusBadge()
     {
-        StatusBadge.Text = SelectedDevice is null ? "未检测到设备" : "设备已连接";
+        HeaderDeviceText.Text = SelectedDevice?.Name
+            ?? (_devices.Count == 0 ? "未发现触摸板" : "未选择设备");
     }
 
     private void Range_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -540,7 +629,8 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// Draws the active area on the preview canvas straight from the four percentage sliders, so the
-    /// numbers and the picture can never disagree. Axis labels flip with the inversion checkboxes and
+    /// numbers and the picture can never disagree. The surface box inside the canvas follows the
+    /// selected device's real width/height ratio; axis labels flip with the inversion checkboxes and
     /// the block itself rotates with the rotation slider.
     /// </summary>
     private void UpdateAreaPreview()
@@ -548,18 +638,17 @@ public partial class MainWindow : Window
         if (AreaPreviewRect is null || AreaPreviewLabel is null)
             return;
 
-        const double surfaceWidth = 300;
-        const double surfaceHeight = 188;
+        UpdatePreviewSurface();
 
         var left = Math.Clamp(AreaLeftSlider.Value, 0, 100) / 100d;
         var top = Math.Clamp(AreaTopSlider.Value, 0, 100) / 100d;
         var width = Math.Clamp(AreaWidthSlider.Value, 1, 100) / 100d;
         var height = Math.Clamp(AreaHeightSlider.Value, 1, 100) / 100d;
 
-        var x = left * surfaceWidth;
-        var y = top * surfaceHeight;
-        var w = Math.Max(4, Math.Min(width * surfaceWidth, surfaceWidth - x));
-        var h = Math.Max(4, Math.Min(height * surfaceHeight, surfaceHeight - y));
+        var x = _previewSurfaceX + left * _previewSurfaceWidth;
+        var y = _previewSurfaceY + top * _previewSurfaceHeight;
+        var w = Math.Max(4, Math.Min(width * _previewSurfaceWidth, _previewSurfaceWidth * (1 - left)));
+        var h = Math.Max(4, Math.Min(height * _previewSurfaceHeight, _previewSurfaceHeight * (1 - top)));
 
         System.Windows.Controls.Canvas.SetLeft(AreaPreviewRect, x);
         System.Windows.Controls.Canvas.SetTop(AreaPreviewRect, y);
@@ -572,13 +661,23 @@ public partial class MainWindow : Window
             ? System.Windows.Media.Transform.Identity
             : new System.Windows.Media.RotateTransform(rotation);
 
-        AreaPreviewLabel.Text = $"保留 {width * 100:F0}% × {height * 100:F0}%，起点 {left * 100:F0}% / {top * 100:F0}%";
+        var areaText = $"保留 {width * 100:F0}% × {height * 100:F0}%，起点 {left * 100:F0}% / {top * 100:F0}%";
+        if (SelectedDevice is { Width: float deviceWidth, Height: float deviceHeight })
+            areaText += $"（{deviceWidth * width:F1} × {deviceHeight * height:F1} mm）";
+        AreaPreviewLabel.Text = areaText;
+
         if (AreaPreviewUsedLabel is not null)
         {
             System.Windows.Controls.Canvas.SetLeft(AreaPreviewUsedLabel, x + 10);
             System.Windows.Controls.Canvas.SetTop(AreaPreviewUsedLabel, y + 8);
             AreaPreviewUsedLabel.Visibility = w > 70 && h > 34 ? Visibility.Visible : Visibility.Collapsed;
         }
+
+        // Axis hints follow the surface edges, so they stay pinned to the picture at any aspect ratio.
+        System.Windows.Controls.Canvas.SetLeft(AreaPreviewXAxis, _previewSurfaceX + 8);
+        System.Windows.Controls.Canvas.SetTop(AreaPreviewXAxis, _previewSurfaceY + _previewSurfaceHeight - 22);
+        System.Windows.Controls.Canvas.SetLeft(AreaPreviewYAxis, _previewSurfaceX + _previewSurfaceWidth - 42);
+        System.Windows.Controls.Canvas.SetTop(AreaPreviewYAxis, _previewSurfaceY + _previewSurfaceHeight - 22);
 
         var invertX = InvertXCheckBox.IsChecked == true;
         var invertY = InvertYCheckBox.IsChecked == true;
@@ -596,6 +695,50 @@ public partial class MainWindow : Window
             parts.Add($"旋转 {rotation:F0}°");
 
         AreaPreviewDetail.Text = string.Join(" · ", parts);
+    }
+
+    /// <summary>
+    /// The preview canvas is a constant 340x212; the touchpad surface is letterboxed inside it using
+    /// the device's real width/height ratio, so the picture has the same shape as the pad itself.
+    /// </summary>
+    private void UpdatePreviewSurface()
+    {
+        const double canvasWidth = 340;
+        const double canvasHeight = 212;
+        const double maxWidth = 320;
+        const double maxHeight = 196;
+
+        var aspect = SelectedDevice is { Width: float deviceWidth, Height: float deviceHeight }
+                     && deviceWidth > 0 && deviceHeight > 0
+            ? deviceWidth / (double)deviceHeight
+            : 3d / 2d;
+
+        var width = Math.Min(maxWidth, maxHeight * aspect);
+        var height = width / aspect;
+        if (height > maxHeight)
+        {
+            height = maxHeight;
+            width = height * aspect;
+        }
+
+        _previewSurfaceWidth = width;
+        _previewSurfaceHeight = height;
+        _previewSurfaceX = (canvasWidth - width) / 2;
+        _previewSurfaceY = (canvasHeight - height) / 2;
+
+        if (AreaPreviewSurface is not null)
+        {
+            System.Windows.Controls.Canvas.SetLeft(AreaPreviewSurface, _previewSurfaceX);
+            System.Windows.Controls.Canvas.SetTop(AreaPreviewSurface, _previewSurfaceY);
+            AreaPreviewSurface.Width = width;
+            AreaPreviewSurface.Height = height;
+        }
+
+        if (AreaPreviewSurfaceSize is not null)
+            AreaPreviewSurfaceSize.Text =
+                SelectedDevice is { Width: float w, Height: float h }
+                    ? $"{w:F0} × {h:F0} mm"
+                    : "尺寸未知 · 按 3:2 显示";
     }
 
     /// <summary>Rotation is part of the mapping, so it travels with the area settings.</summary>
@@ -649,10 +792,15 @@ public partial class MainWindow : Window
         {
             var risky = string.Equals(_settings.OutputBackend, "tablet", StringComparison.OrdinalIgnoreCase)
                 && string.Equals(_settings.ActivationMode, ActivationPolicy.AlwaysOn, StringComparison.OrdinalIgnoreCase);
+            BackendWarningBox.Visibility = risky ? Visibility.Visible : Visibility.Collapsed;
             BackendWarningText.Visibility = risky ? Visibility.Visible : Visibility.Collapsed;
             BackendWarningText.Text = "当前是“虚拟数位板 + 总是开启”：整个桌面由虚拟笔驱动，触摸板会被当成数位板，"
                 + "菜单里移动就会拖拽。日常使用请把运行模式改成“程序白名单”。";
         }
+
+        HeaderBackendText.Text = string.Equals(_settings.OutputBackend, "tablet", StringComparison.OrdinalIgnoreCase)
+            ? "虚拟数位板"
+            : "VMulti 虚拟笔";
 
         if (!string.Equals(_settings.OutputBackend, "tablet", StringComparison.OrdinalIgnoreCase))
         {
@@ -916,12 +1064,13 @@ public partial class MainWindow : Window
             return;
         }
 
-        const double surfaceWidth = 300;
-        const double surfaceHeight = 188;
+        const double dotRadius = 6;
         var nx = Math.Clamp(points[0].X / 65535d, 0d, 1d);
         var ny = Math.Clamp(points[0].Y / 65535d, 0d, 1d);
-        System.Windows.Controls.Canvas.SetLeft(AreaPreviewTouchDot, (nx * surfaceWidth) - 5);
-        System.Windows.Controls.Canvas.SetTop(AreaPreviewTouchDot, (ny * surfaceHeight) - 5);
+        System.Windows.Controls.Canvas.SetLeft(AreaPreviewTouchDot,
+            _previewSurfaceX + (nx * _previewSurfaceWidth) - dotRadius);
+        System.Windows.Controls.Canvas.SetTop(AreaPreviewTouchDot,
+            _previewSurfaceY + (ny * _previewSurfaceHeight) - dotRadius);
         AreaPreviewTouchDot.Visibility = Visibility.Visible;
     }
 
