@@ -1347,6 +1347,18 @@ public partial class MainWindow : Window
     private void RefreshVMultiStatus()
     {
         var status = VMultiDriverManager.GetStatus();
+
+        // When the virtual tablet owns the pen, this card must describe that device instead of
+        // claiming a live VMulti channel: the two backends are mutually exclusive and users read
+        // this panel to know what is actually mounted.
+        if (_tablet is { IsRunning: true } tablet)
+        {
+            VMultiStatusText.Text = "虚拟数位板已挂载";
+            VMultiDetailText.Text = tablet.Detail + " VMulti 作为备用后端保留，切回后此处会显示它的状态。";
+            InstallVMultiButton.IsEnabled = false;
+            return;
+        }
+
         if (_vmultiOutput is not null)
         {
             VMultiStatusText.Text = "兼容 VMulti 已连接";
