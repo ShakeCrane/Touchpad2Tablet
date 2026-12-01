@@ -75,6 +75,13 @@ osu!lazer，也可用于任何接受 Windows HID 笔的程序。托盘常驻，�
 | 回滚 | 发布保留 `publish\win-x64` 与上一版备份；驱动可用 `install-virtual-tablet.ps1 -Uninstall` 移除 |
 | 不做的事 | 不关闭 Secure Boot / 内存完整性 / 驱动签名强制，不启用测试签名，不覆盖厂商驱动 |
 
+## 6.1 代码在哪
+
+- 本地分支 \main\ 是完整开发线（当前 HEAD），远端同名分支是一条**无共同祖先**的旧历史，没有强推；
+- 远端 \dev\ 分支 = 这条开发线的完整快照；
+- 远端 elease/v1.0.x\ 分支 = 各版本发布时的快照，与 tag 一致；
+- 是否把远端 \main\ 指向新线由维护者决定：\git push --force origin refs/tags/v1.0.10^{}:main\。
+
 ## 7. 发布与分发
 
 - **便携**：解压即用，单文件自包含 exe；
