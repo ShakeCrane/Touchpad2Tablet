@@ -1,0 +1,8 @@
+docs: record when Windows actually registers the virtual pen
+
+Re-checking the verification guide turned up a nuance worth writing down: the PnP node
+("HID-compliant stylus") exists as soon as the device is attached, but GetPointerDevices only
+lists it as an EXTERNAL_PEN once the device starts sending reports. Reproduced with
+usbip-serve --sweep, after which sysinfo shows EXTERNAL_PEN "Touchpad2Tablet Virtual Tablet".
+Without that note the sysinfo step in the guide would look like a failure when the device is
+attached but idle.
