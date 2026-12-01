@@ -70,6 +70,7 @@
 | 热插拔循环 | **PASS（仪器）** | 5 轮 `import → attach → detach` 全部成功且端口复用正常；结束后 `usbip port` 为空、无遗留 `VID_172F` 设备、无残留 usbip/探针进程 |
 | 空转浸泡 + 资源占用 | **PASS（仪器）** | 30 分钟趋势采样：t+10 句柄 778 / 工作集 208.8MB / 私有 131.9MB，t+20 句柄 774 / 204.2MB / 129.0MB（GC 回落），t+38 句柄 775 / 208.8MB / 131.8MB；60 秒 CPU 采样 47ms（约 0.08% 单核）。数据在噪声内波动，未见线性增长 |
 | 用户级安装/卸载 | **PASS（仪器）** | 在 v1.0.3 与 v1.0.4 发布包上各跑一遍：`-Check` 正确识别环境；安装后 7 个文件到位、开始菜单快捷方式存在、`HKCU` 卸载条目版本正确、软件从安装目录启动；`-Uninstall` 停进程、删快捷方式与注册表条目、清掉指向已删 exe 的开机自启项、删除安装目录，并保留 `%LOCALAPPDATA%\Touchpad2Tablet` 的设置与日志（`-Purge` 才删）。全程不需要管理员权限 |
+| 从开始菜单快捷方式启动 | **PASS（仪器）** | 用 v1.0.9 发布包重装后，直接启动开始菜单里的 Touchpad2Tablet.lnk：进程路径为 %LOCALAPPDATA%\\Programs\\Touchpad2Tablet\\Touchpad2Tablet.exe、版本 1.0.9.0，注册表 DisplayVersion=1.0.9.0。分发链路（包 → 安装器 → 快捷方式 → 运行）完整 |
 | 干净机**构建**（CI） | **PASS（CI）** | GitHub Actions `windows-latest`：76/76 单测通过 → 自包含发布 → 打包上传（`Build` 与 `Release` 两个工作流均 success） |
 | Alt+Tab / 锁屏 / 休眠 / 崩溃无残留 | **NOT TESTED** | 锁屏/休眠需要人来解锁，未在无人值守时段执行 |
 | 干净机**运行**安装/卸载/签名流程 | **NOT TESTED** | 无第二台机器；本机已是"设备已发过一次"的状态 |
