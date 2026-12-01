@@ -9,6 +9,8 @@ external tablet are completely unaffected.
 
 **[中文说明 / Chinese documentation: README.md](README.md)**
 
+**Download: [https://github.com/ShakeCrane/Touchpad2Tablet/releases/tag/v1.0.0](https://github.com/ShakeCrane/Touchpad2Tablet/releases/tag/v1.0.0)**
+
 ---
 
 ## Status
