@@ -145,7 +145,7 @@ public sealed class NativeMouseGate : IDisposable
             LastError = "鼠标来源过滤器异常：" + ex.Message;
         }
 
-        _ready.Set();
+        try { _ready.Set(); } catch (ObjectDisposedException) { }
         if (_hook == IntPtr.Zero)
             return;
 
@@ -249,7 +249,10 @@ public sealed class NativeMouseGate : IDisposable
             thread.Join(TimeSpan.FromSeconds(2));
 
         _thread = null;
-        _ready.Dispose();
+
+        // Deliberately not disposed: a hook thread that lost the Join race would hit Set() on a
+        // disposed event and take the process down. The handle is released with the process.
+        // (_ready is a ManualResetEventSlim; leaving it to the GC is the safe choice here.)
         Debug.WriteLine($"NativeMouseGate disposed: suppressed={SuppressedCount} passed={PassedCount}");
     }
 

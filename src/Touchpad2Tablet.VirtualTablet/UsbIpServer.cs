@@ -65,6 +65,7 @@ public sealed class UsbIpServer : IAsyncDisposable
     private long _submitsCompleted;
     private long _unlinksHandled;
     private long _reportsSent;
+    private int _openConnections;
 
     /// <summary>
     /// Creates the server without binding it. Bind and listen with <see cref="Start"/>, then read
@@ -101,6 +102,13 @@ public sealed class UsbIpServer : IAsyncDisposable
 
     /// <summary>How many interrupt IN completions carried a report.</summary>
     public long ReportsSent => Interlocked.Read(ref _reportsSent);
+
+    /// <summary>
+    /// True while at least one USB/IP session socket is open. The client keeps this socket for the
+    /// whole attachment, so it dropping to false means the device was detached underneath us and
+    /// publishing more reports is pointless.
+    /// </summary>
+    public bool HasClient => Volatile.Read(ref _openConnections) > 0;
 
     /// <summary>Binds the loopback port and starts accepting USB/IP clients.</summary>
     public void Start()
@@ -179,6 +187,7 @@ public sealed class UsbIpServer : IAsyncDisposable
                 // opens further sockets (for example while enumerating a device), so handling one
                 // client inline would block every later connection. The device state is shared and
                 // thread safe, and each socket owns its own request/URB bookkeeping.
+                Interlocked.Increment(ref _openConnections);
                 var handler = RunConnectionAsync(client, token);
                 lock (_connections)
                     _connections.Add(handler);
@@ -187,6 +196,7 @@ public sealed class UsbIpServer : IAsyncDisposable
                     {
                         lock (_connections)
                             _connections.Remove(finished);
+                        Interlocked.Decrement(ref _openConnections);
                     },
                     CancellationToken.None,
                     TaskContinuationOptions.ExecuteSynchronously,

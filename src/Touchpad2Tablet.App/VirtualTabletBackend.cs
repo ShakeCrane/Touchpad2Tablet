@@ -30,8 +30,11 @@ internal sealed class VirtualTabletBackend : IDisposable
     /// <summary>Human readable state for the window and the log.</summary>
     public string Detail { get; private set; } = "未启动";
 
-    /// <summary>True while the server is running and the device is attached.</summary>
-    public bool IsRunning => _server is not null && _port != 0;
+    /// <summary>
+    /// True while the server is running, the device is attached and the USB/IP client still holds
+    /// its session socket. The socket check is what notices a detach that happened underneath us.
+    /// </summary>
+    public bool IsRunning => _server is { HasClient: true } && _port != 0;
 
     /// <summary>Path of the USB/IP client, or null when the signed driver is not installed.</summary>
     public static string? ClientPath
@@ -112,8 +115,7 @@ internal sealed class VirtualTabletBackend : IDisposable
 
             var (exitCode, output) = RunClient(
                 client, $"attach -r 127.0.0.1 -b {BusId} -t", TimeSpan.FromSeconds(20));
-            var match = Regex.Match(output, @"\b(\d{1,3})\b");
-            if (exitCode != 0 || !match.Success || !int.TryParse(match.Groups[1].Value, out var port))
+            if (exitCode != 0 || !TryParseAttachedPort(output, out var port))
             {
                 Detail = "attach 失败：" + (output.Trim() is { Length: > 0 } text ? text : $"exit {exitCode}");
                 Stop();
@@ -159,7 +161,9 @@ internal sealed class VirtualTabletBackend : IDisposable
 
         try
         {
-            Release();
+            // Release through the captured reference: _server is already null, so calling Release()
+            // here would silently publish nothing and leave a button pressed on a live device.
+            server?.State.Publish(0, 0, tipDown: false, pressure: 0, inRange: false);
             if (_port != 0 && ClientPath is { } client)
                 RunClient(client, $"detach -p {_port}", TimeSpan.FromSeconds(8));
         }
@@ -189,6 +193,29 @@ internal sealed class VirtualTabletBackend : IDisposable
                 // Ignore: nothing else references it.
             }
         }
+    }
+
+    /// <summary>
+    /// Reads the port number out of `usbip attach` output. The client prints the port on its own line,
+    /// so taking the first number anywhere would happily return part of a version string.
+    /// </summary>
+    internal static bool TryParseAttachedPort(string output, out int port)
+    {
+        foreach (var raw in output.Split('\n').Reverse())
+        {
+            var line = raw.Trim();
+            if (line.Length is > 0 and <= 3
+                && line.All(char.IsAsciiDigit)
+                && int.TryParse(line, out var parsed)
+                && parsed > 0)
+            {
+                port = parsed;
+                return true;
+            }
+        }
+
+        port = 0;
+        return false;
     }
 
     /// <summary>Waits until the HID collection with our identity shows up in Windows.</summary>
@@ -231,14 +258,19 @@ internal sealed class VirtualTabletBackend : IDisposable
         };
 
         process.Start();
-        var output = process.StandardOutput.ReadToEnd() + process.StandardError.ReadToEnd();
+
+        // Read both pipes concurrently: draining stdout first deadlocks as soon as the child fills
+        // stderr, and the timeout could never fire because ReadToEnd blocks first.
+        var stdout = process.StandardOutput.ReadToEndAsync();
+        var stderr = process.StandardError.ReadToEndAsync();
         if (!process.WaitForExit((int)timeout.TotalMilliseconds))
         {
             try { process.Kill(entireProcessTree: true); } catch { }
-            return (-1, output + " (timeout)");
+            return (-1, "(timeout after " + timeout.TotalSeconds.ToString("0") + "s)");
         }
 
-        return (process.ExitCode, output);
+        Task.WaitAll(new Task[] { stdout, stderr }, (int)timeout.TotalMilliseconds);
+        return (process.ExitCode, stdout.Result + stderr.Result);
     }
 
     public void Dispose()
