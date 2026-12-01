@@ -107,8 +107,9 @@ public class TabletDescriptorTests
         var descriptor = TabletDescriptors.ReportDescriptor;
         var hex = Convert.ToHexString(descriptor.AsSpan());
 
-        // Pen collection with report ID 2, then X, Y, status and 16-bit pressure: 8 bytes per report.
-        Assert.StartsWith("050D0902A1018502050109301500261027751095018102", hex);
+        // Digitizer collection (0x0D/0x01, which is what makes Windows treat it as an external pen)
+        // with report ID 2, then X, Y, status and 16-bit pressure: 8 bytes per report.
+        Assert.StartsWith("050D0901A1018502050109301500261027751095018102", hex);
 
         // Logical maxima of the Waltop 5.8": 10000 wide, 6000 high, 1023 pressure levels.
         Assert.Contains("261027", hex);
