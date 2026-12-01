@@ -12,6 +12,7 @@ using System.Windows.Controls;
 using System.Windows.Threading;
 using Touchpad2Tablet.Core.Input;
 using Touchpad2Tablet.Core.Mapping;
+using Touchpad2Tablet.Core.Settings;
 using Touchpad2Tablet.VirtualTablet;
 using WpfListBox = System.Windows.Controls.ListBox;
 using MediaBrush = System.Windows.Media.Brush;
@@ -1785,15 +1786,14 @@ internal static class SettingsStore
             return settings;
         }
 
-        if (settings.SchemaVersion < 1)
+        var migration = SettingsMigration.Apply(settings.SchemaVersion, settings.TipDownOnContact);
+        if (migration.Changed)
         {
-            // Schema 1: the pen tip used to be pressed for every contact. Because a precision
-            // touchpad has no hover state that made every cursor movement a held-button drag, so
-            // stored profiles switch to move-only; the toggle in the window switches it back.
             var wasPressingTip = settings.TipDownOnContact;
-            settings.TipDownOnContact = false;
-            settings.SchemaVersion = AppSettings.CurrentSchema;
-            AppLog.Write($"settings migrated to schema 1: tipDown {wasPressingTip} -> False (move-only)");
+            settings.TipDownOnContact = migration.TipDownOnContact;
+            settings.SchemaVersion = migration.SchemaVersion;
+            AppLog.Write($"settings migrated to schema {migration.SchemaVersion}: "
+                + $"tipDown {wasPressingTip} -> {migration.TipDownOnContact} (move-only)");
             try { Save(settings); } catch { }
         }
 

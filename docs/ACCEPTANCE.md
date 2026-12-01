@@ -38,6 +38,9 @@
 | 前台判定在独占全屏下可用 | **PASS（仪器）** | 游戏独占全屏前台时，软件头部显示"工作中 / 白名单命中：osu!.exe"，日志出现 `capture start` |
 | 采集启动失败后的自动恢复 | **PASS（代码 + 单元）** | 一次静默失败曾导致整个会话不再重试；现在失败会记日志并按 5s 冷却重试，状态变化时立即清空冷却（`MainWindow.xaml.cs` 的 `_receiverRetryAfterUtc`） |
 | 紧急停止 `Ctrl+Alt+F12` | **PASS（仪器）** | 用 `keybd_event` 注入组合键后，日志出现 `touchpad mapping paused (Ctrl+Alt+F12)`（该切换只改内部标志、不写配置，所以为此加了日志） |
+| 前台切换触发启停（Alt+Tab） | **PASS（仪器）** | 白名单模式、osu!stable 前台时日志 `capture start`；Alt+Tab 切走后 `capture stop`；切回后再次 `capture start`，全程无需人工干预 |
+| 运行模式卡片实时生效 | **PASS（仪器）** | 游戏仍在前台时把模式切成「总是关闭」：日志立刻 `capture stop`、头部徽标变为「已暂停」；切回「程序白名单」后行为随前台恢复 |
+| 设置 schema 迁移 | **PASS（仪器 + 单元）** | 手写一份 schema 0 + `TipDownOnContact=true` 的旧配置启动：日志 `settings migrated to schema 1: tipDown True -> False (move-only)`，文件被改写为 schema 1 且仅移动；另有 4 个 `SettingsMigrationTests` 覆盖 4 种组合（旧版按下/旧版仅移动/当前版两种） |
 | 干净配置首启（无 settings.json） | **PASS（仪器）** | 把 `%LOCALAPPDATA%\Touchpad2Tablet` 改名后启动便携版：自动生成安全默认值（白名单、仅移动、过滤开启、VMulti），不再最小化到托盘，并**自动选中触摸板**——本机有两份自称 `HID-compliant touch pad` 的集合（117×75.5mm 与 124×80mm），按"物理面积最大"选到内建 TOPS010（`27C6:0F9A`），日志 `devices: found=2 selectedIndex=1 … using 'HID-compliant touch pad' 27C6:0F9A`。v1.0.2 及更早版本在这里会保持未选中，软件看起来像坏的 |
 | 便携版在含空格与中文的路径下运行 | **PASS（仪器）** | 复制到 `C:\Users\…\Desktop\测试 目录\子目录\` 后正常启动并写日志 |
 | osu!lazer：数位板热插拔识别 / 断开 | **PASS（游戏端）** | 探针运行期间 lazer 日志：`Found tablet 'Waltop Slim Tablet 5.8"'`；探针卸载后：`Device: Device disconnected` + `Remove: 1`，OTD 干净收尾 |
