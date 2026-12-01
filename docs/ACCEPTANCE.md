@@ -22,7 +22,7 @@
 | HidSharp 视图满足 OTD 匹配门槛 | **PASS（仪器）** | `maxIn=8`（= Waltop 配置要求）、`canOpen=True`（EXTERNAL_PEN 不被系统独占） |
 | **lazer 内嵌 OTD 识别虚拟数位板** | **PASS（游戏端）** | `%APPDATA%\osu\logs\1796139752.input.log`：`Tablet detected (vid5935)` → `Initializing device 'Touchpad2Tablet Virtual Tablet'` → `Using report parser type 'Genius.GeniusReportParserV2'` → **`Detect: Found tablet 'Waltop Slim Tablet 5.8"'`**（3 条 feature 初始化写入失败，符合预期且被 OTD 忽略） |
 | 激活时挂载 / 失活自动卸载 | **PASS（仪器）** | lazer 前台时 app 日志 `capture start … 已连接虚拟数位板（端口 1，172F:0032）`；关闭 lazer 后 `capture stop` 且 `usbip port` 为空 |
-| lazer 消费报告后的实际光标移动/区域旋转生效 | **NOT TESTED** | 需要真人手指在触摸板上移动（脚本无法产生 PTP 触点） |
+| lazer：瞄准是否跟随笔的位置 | **NOT TESTED** | 点击被处理已由 B 表两行证明；"笔移到哪、游戏里的准心就到哪"仍需要真人手指移动（lazer 会再按自己的 Tablet 区域映射一次，脚本无法闭环验证） |
 
 ## B. 客户端端到端
 
@@ -53,7 +53,7 @@
 | 便携版在含空格与中文的路径下运行 | **PASS（仪器）** | 复制到 `C:\Users\…\Desktop\测试 目录\子目录\` 后正常启动并写日志 |
 | osu!lazer：数位板热插拔识别 / 断开 | **PASS（游戏端）** | 探针运行期间 lazer 日志：`Found tablet 'Waltop Slim Tablet 5.8"'`；探针卸载后：`Device: Device disconnected` + `Remove: 1`，OTD 干净收尾 |
 | osu!lazer：报告消费的可视化证据 | **部分证据（需真人收尾）** | 设备识别与设置 UI 已由上一行给出游戏内证据；但「肉眼看到光标跟随/点击命中」仍只能靠真人：lazer 会按它自己的 Tablet 区域把笔位置映射到屏幕，所以脚本按客户区分辨率算出的坐标不一定是屏幕上被点中的位置（本次实测即出现"点击落到别处"）。`game-screen-tablet` 的三位置差分也因菜单背景轮播无法单独定论 |
-| 游戏内映射（stable 的绝对输入设置 / lazer 的 OTD 区域） | **NOT TESTED** | lazer 的 Tablet 区域/旋转需真人手指操作后在游戏内观察 |
+| 游戏内映射（lazer 的 OTD 区域） | **PASS（游戏端，配置层）** | `input.json` 里针对本设备保存了 `AreaSize 99.65×59.67mm`（5:3）、`AreaOffset`、`Rotation`、`PressureThreshold`，设置页也把它们画成 5:3 区域框；"改动后瞄准手感如何"仍属真人项 |
 
 ## C. 稳定性与共存
 
@@ -73,8 +73,8 @@
 | 空转浸泡 + 资源占用 | **PASS（仪器）** | 30 分钟趋势采样：t+10 句柄 778 / 工作集 208.8MB / 私有 131.9MB，t+20 句柄 774 / 204.2MB / 129.0MB（GC 回落），t+38 句柄 775 / 208.8MB / 131.8MB；60 秒 CPU 采样 47ms（约 0.08% 单核）。数据在噪声内波动，未见线性增长 |
 | 用户级安装/卸载 | **PASS（仪器）** | 在 v1.0.3 与 v1.0.4 发布包上各跑一遍：`-Check` 正确识别环境；安装后 7 个文件到位、开始菜单快捷方式存在、`HKCU` 卸载条目版本正确、软件从安装目录启动；`-Uninstall` 停进程、删快捷方式与注册表条目、清掉指向已删 exe 的开机自启项、删除安装目录，并保留 `%LOCALAPPDATA%\Touchpad2Tablet` 的设置与日志（`-Purge` 才删）。全程不需要管理员权限 |
 | 从开始菜单快捷方式启动 | **PASS（仪器）** | 用 v1.0.9 发布包重装后，直接启动开始菜单里的 Touchpad2Tablet.lnk：进程路径为 %LOCALAPPDATA%\\Programs\\Touchpad2Tablet\\Touchpad2Tablet.exe、版本 1.0.9.0，注册表 DisplayVersion=1.0.9.0。分发链路（包 → 安装器 → 快捷方式 → 运行）完整 |
-| 干净机**构建**（CI） | **PASS（CI）** | GitHub Actions `windows-latest`：76/76 单测通过 → 自包含发布 → 打包上传（`Build` 与 `Release` 两个工作流均 success） |
-| Alt+Tab / 锁屏 / 休眠 / 崩溃无残留 | **NOT TESTED** | 锁屏/休眠需要人来解锁，未在无人值守时段执行 |
+| 干净机**构建**（CI） | **PASS（CI）** | GitHub Actions `windows-latest`：86/86 单测通过 → 自包含发布 → 打包上传（`Build` 与 `Release` 两个工作流均 success） |
+| 锁屏 / 休眠（实机） | **NOT TESTED** | 账户需要密码且未配置自动登录，锁屏后无法在无人值守时解锁，因此没有执行；对应代码与崩溃兜底见 C 表上一行 |
 | 干净机**运行**安装/卸载/签名流程 | **NOT TESTED** | 无第二台机器；本机已是"设备已发过一次"的状态 |
 
 ## D. 复现命令
