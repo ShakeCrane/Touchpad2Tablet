@@ -54,6 +54,30 @@ Start-Process $probe -ArgumentList 'usbip-serve','3240','120'   # 另开窗口�
 & "C:\Program Files\USBip\usbip.exe" detach --all
 ```
 
+## 3.5 延迟与写入路径（不需要游戏）
+
+```powershell
+& $probe vmulti-latency 800
+```
+
+期望：`write latency (us): min≈2 p50≈2 p95≈3 max<10`，并打印 PASS——虚拟笔写入本身远低于一帧预算。
+真机使用时应用日志里还会每 2 秒出现一行 `latency: frame p50=…us p95=…us`（帧到达窗口 → 报告交出）。
+
+## 3.6 用虚拟数位板点击（不需要真人手指）
+
+```powershell
+& $probe game-click osu! 0.90 0.85 --tablet
+```
+
+探针会自己起 USB/IP 服务、挂载设备、把笔停在客户区指定比例处、按下再抬起、最后卸载。用来验证
+"某个客户端是否消费我们的数位板报告"：画面变化百分比 + 前后帧就是判据。
+
+注意两点：
+
+1. 同一条命令**不能**和另一个占用 3240 端口的 `usbip-serve` 同时跑（探针要自己绑端口）；
+2. 在 lazer 里点击落点会再按**游戏自己的 Tablet 区域**映射一次，所以"按客户区比例算的坐标"不一定是
+   屏幕上被点中的位置——这是特性不是缺陷，要精确点某个控件需要按该映射换算。
+
 ## 4. osu!stable（窗口与独占全屏）
 
 把游戏切到要测的模式（改了配置记得备份），进入歌曲选择界面，然后：
@@ -96,6 +120,7 @@ Get-Content (Get-ChildItem "$env:APPDATA\osu\logs" -Filter '*.input.log' |
 | 端口占用回退 | 先占 3240（`& $probe usbip-serve 3240 60`）再启动软件并选虚拟数位板后端 | 日志记录失败、回退 VMulti，5 秒后 `retry`，端口释放后自动挂上数位板 |
 | 干净首启 | 改名 `%LOCALAPPDATA%\Touchpad2Tablet` 后启动 | 自动生成含安全默认值的 `settings.json`（白名单 / 仅移动 / 过滤开启） |
 | 安装/卸载（用户级） | 解压发布包后 `tools\install-app.ps1`，再 `-Uninstall` | 安装：文件在 `%LOCALAPPDATA%\Programs\Touchpad2Tablet`、开始菜单快捷方式、`HKCU` 卸载条目、软件从安装目录启动；卸载：进程被停、快捷方式与注册表条目消失、设置与日志保留（`-Purge` 才删） |
+| 延迟基准 | `& $probe vmulti-latency 800` | p95 在个位数微秒量级（实测 ~2.5µs） |
 | 单实例 | 再启动一次同一个 exe | 进程数仍是 1，原窗口被唤到前台 |
 
 ## 7. 单元测试
