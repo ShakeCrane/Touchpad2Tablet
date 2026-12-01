@@ -183,7 +183,8 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — 虚拟笔报告协议与实测结论
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — 虚拟数位板身份选择、驱动路线与参数映射
 - [docs/research/](docs/research/) — osu!lazer / osu!stable 输入链与 Windows 绝对笔注入调研
-- [docs/RELEASE-NOTES-v1.0.4.md](docs/RELEASE-NOTES-v1.0.4.md) — 本版发布说明
-- [docs/RELEASE-NOTES-v1.0.2.md](docs/RELEASE-NOTES-v1.0.2.md) — 上一个补丁版
-- [docs/RELEASE-NOTES-v1.0.1.md](docs/RELEASE-NOTES-v1.0.1.md) — 上一个补丁版
+- [docs/RELEASE-NOTES-v1.0.4.md](docs/RELEASE-NOTES-v1.0.4.md) — 本版发布说明（用户级安装器）
+- [docs/RELEASE-NOTES-v1.0.3.md](docs/RELEASE-NOTES-v1.0.3.md) — 首次运行自动选中触摸板
+- [docs/RELEASE-NOTES-v1.0.2.md](docs/RELEASE-NOTES-v1.0.2.md) — 锁屏/重挂载/空引用等崩溃类修复
+- [docs/RELEASE-NOTES-v1.0.1.md](docs/RELEASE-NOTES-v1.0.1.md) — 卸载即释放、断开检测、重试
 - [docs/RELEASE-NOTES-v1.0.0.md](docs/RELEASE-NOTES-v1.0.0.md) — 首个正式版说明
