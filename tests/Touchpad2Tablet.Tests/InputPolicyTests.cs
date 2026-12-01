@@ -106,8 +106,8 @@ public class PenClickControllerTests
     public void MoveOnlyNeverPressesTheTip()
     {
         var controller = new PenClickController { Mode = PenClickMode.MoveOnly };
-        Assert.False(controller.OnFrame(0.1, 0.1, 0));
-        Assert.False(controller.OnFrame(0.9, 0.8, 10));
+        Assert.False(controller.OnFrame(0.1, 0.1));
+        Assert.False(controller.OnFrame(0.9, 0.8));
         Assert.True(controller.TryEndContact(out var x, out var y));
         Assert.Equal(0.9, x, 6);
         Assert.Equal(0.8, y, 6);
@@ -117,8 +117,8 @@ public class PenClickControllerTests
     public void ContactClicksPressesWhileTheFingerIsDown()
     {
         var controller = new PenClickController { Mode = PenClickMode.ContactClicks };
-        Assert.True(controller.OnFrame(0.1, 0.1, 0));
-        Assert.True(controller.OnFrame(0.5, 0.5, 10));
+        Assert.True(controller.OnFrame(0.1, 0.1));
+        Assert.True(controller.OnFrame(0.5, 0.5));
     }
 
     [Fact]
@@ -132,8 +132,8 @@ public class PenClickControllerTests
     public void ContactEndReportsTheLastPosition()
     {
         var controller = new PenClickController { Mode = PenClickMode.ContactClicks };
-        controller.OnFrame(0.25, 0.75, 0);
-        controller.OnFrame(0.30, 0.70, 10);
+        controller.OnFrame(0.25, 0.75);
+        controller.OnFrame(0.30, 0.70);
         Assert.True(controller.TryEndContact(out var x, out var y));
         Assert.Equal(0.30, x, 6);
         Assert.Equal(0.70, y, 6);

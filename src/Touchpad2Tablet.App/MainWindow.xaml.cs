@@ -1065,7 +1065,7 @@ public partial class MainWindow : Window
                     var mapped = CoordinateMapper.Map(points[0], _settings);
                     var x = (ushort)Math.Round(Math.Clamp(mapped.X, 0d, 1d) * 32767d);
                     var y = (ushort)Math.Round(Math.Clamp(mapped.Y, 0d, 1d) * 32767d);
-                    var tipDown = _penClicks.OnFrame(mapped.X, mapped.Y, Environment.TickCount64);
+                    var tipDown = _penClicks.OnFrame(mapped.X, mapped.Y);
                     if (_tablet is { IsRunning: true } tablet)
                     {
                         tablet.Publish(

@@ -33,7 +33,7 @@ internal static class HidSharpProbe
             Console.WriteLine($"    maxIn={SafeGet(device, d => d.GetMaxInputReportLength())} "
                 + $"maxOut={SafeGet(device, d => d.GetMaxOutputReportLength())} "
                 + $"maxFeature={SafeGet(device, d => d.GetMaxFeatureReportLength())} "
-                + $"canOpen={device.TryOpen(out _)}");
+                + $"canOpen={device.TryOpen(out var probeStream) && CloseQuietly(probeStream)}");
         }
 
         if (found == 0)
@@ -67,5 +67,12 @@ internal static class HidSharpProbe
         {
             return -1;
         }
+    }
+
+    /// <summary>Disposes a probe stream; TryOpen must not leave the device held open.</summary>
+    private static bool CloseQuietly(IDisposable? stream)
+    {
+        try { stream?.Dispose(); } catch { }
+        return true;
     }
 }

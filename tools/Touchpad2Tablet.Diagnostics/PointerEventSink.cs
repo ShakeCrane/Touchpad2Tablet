@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
+using Touchpad2Tablet.Core.Input;
 
-namespace Touchpad2Tablet.Core.Input;
+namespace Touchpad2Tablet.Diagnostics;
 
 /// <summary>One message observed by <see cref="PointerEventSink"/>.</summary>
 public sealed record PointerSample(

@@ -52,7 +52,7 @@ internal static class Program
     {
         Console.WriteLine(
             """
-            Touchpad2Tablet.Diagnostics 闁?HID evidence probe
+            Touchpad2Tablet.Diagnostics - HID evidence probe
 
               list [filter]        list every present HID collection with its real caps
               descriptor <filter>  hex dump the report descriptor of matching collections
@@ -62,17 +62,8 @@ internal static class Program
         return 1;
     }
 
-    private static IReadOnlyList<HidDeviceInfo> Enumerate(string? filter)
-    {
-        var devices = HidDeviceEnumerator.Enumerate();
-        if (string.IsNullOrWhiteSpace(filter))
-            return devices;
-
-        return devices.Where(d =>
-                d.DevicePath.Contains(filter, StringComparison.OrdinalIgnoreCase)
-                || d.ProductName.Contains(filter, StringComparison.OrdinalIgnoreCase))
-            .ToArray();
-    }
+    private static IReadOnlyList<HidDeviceInfo> Enumerate(string? filter) =>
+        Filter(HidDeviceEnumerator.Enumerate(), filter);
 
     private static int List(string[] args)
     {
