@@ -35,6 +35,7 @@ internal static class Program
                 "game-screen" => GameScreenProbe.Run(args.Skip(1).ToArray()),
                 "usbip-selftest" => UsbIpSelfTestProbe.Run(),
                 "usbip-serve" => UsbIpServeProbe.Run(args.Skip(1).ToArray()),
+                "hidsharp" => HidSharpProbe.Run(args.Skip(1).ToArray()),
                 _ => Usage()
             };
         }

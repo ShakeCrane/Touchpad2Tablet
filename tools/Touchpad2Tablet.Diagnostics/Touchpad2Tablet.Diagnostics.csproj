@@ -10,6 +10,7 @@
     <NoWarn>$(NoWarn);CA1416;CA2216</NoWarn>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="HidSharp" Version="2.6.4" />
     <ProjectReference Include="..\..\src\Touchpad2Tablet.Core\Touchpad2Tablet.Core.csproj" />
     <ProjectReference Include="..\..\src\Touchpad2Tablet.VirtualTablet\Touchpad2Tablet.VirtualTablet.csproj" />
   </ItemGroup>

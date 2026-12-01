@@ -33,6 +33,7 @@ internal static class UsbIpServeProbe
         try
         {
             var deadline = seconds > 0 ? DateTime.UtcNow.AddSeconds(seconds) : DateTime.MaxValue;
+            var sweep = args.Contains("--sweep", StringComparer.OrdinalIgnoreCase);
             var x = TabletPenReport.MaxX / 2;
             var nextReport = DateTime.UtcNow;
             while (DateTime.UtcNow < deadline)

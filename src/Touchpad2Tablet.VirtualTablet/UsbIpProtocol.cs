@@ -273,10 +273,15 @@ public readonly record struct UsbIpRetSubmitHeader(
     int PacketCount,
     int ErrorCount)
 {
-    /// <summary>Fixed size of a submit completion; IN data is appended to it.</summary>
-    public const int Size = UsbIpUrbHeader.Size + 20;
+    /// <summary>
+    /// Fixed size of a submit completion; IN data is appended to it. The protocol documentation lists
+    /// only the five fields (20 bytes), but every real implementation transmits the whole 48-byte
+    /// union struct with the tail zeroed and clients read a fixed 48 bytes: a 40-byte reply leaves
+    /// the client waiting for eight bytes that never arrive.
+    /// </summary>
+    public const int Size = UsbIpUrbHeader.Size + 28;
 
-    /// <summary>Serialises the completion header.</summary>
+    /// <summary>Serialises the completion header, including its zero padding.</summary>
     public void Write(Span<byte> destination)
     {
         Header.Write(destination);
@@ -285,6 +290,7 @@ public readonly record struct UsbIpRetSubmitHeader(
         UsbIpProtocol.WriteInt32(destination[28..], StartFrame);
         UsbIpProtocol.WriteInt32(destination[32..], PacketCount);
         UsbIpProtocol.WriteInt32(destination[36..], ErrorCount);
+        destination[40..Size].Clear();
     }
 }
 

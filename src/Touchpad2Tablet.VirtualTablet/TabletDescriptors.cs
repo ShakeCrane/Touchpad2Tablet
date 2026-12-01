@@ -103,8 +103,9 @@ public static class TabletDescriptors
     /// The HID report descriptor: one Pen application collection whose first field is the 0x02
     /// tool-report marker the parser switches on, followed by X, Y, a status byte (In Range, Tip
     /// Switch, two side buttons) and 16-bit tip pressure, for a total of exactly 8 bytes per report.
-    /// A two-byte feature report (id 2) exists because the OTD configuration sends three feature
-    /// initialisation reports to this family and a missing report would make those fail.
+    /// There is deliberately no feature report: a report ID on any report would force an ID prefix on
+    /// every report, and Windows rejects such a descriptor for this collection. The three feature
+    /// initialisation writes the OTD configuration sends therefore fail harmlessly.
     /// </summary>
     public static ImmutableArray<byte> ReportDescriptor { get; } =
     [
@@ -162,15 +163,6 @@ public static class TabletDescriptors
         0x75, 0x10,             //   Report Size (16)
         0x95, 0x01,             //   Report Count (1)
         0x81, 0x02,             //   Input (Data, Variable, Absolute): bytes 6..7
-
-        0x06, 0x00, 0xFF,       //   Usage Page (Vendor 0xFF00)
-        0x09, 0x02,             //   Usage (0x02)
-        0x85, 0x02,             //   Report ID (2): the feature report the init bytes address
-        0x15, 0x00,             //   Logical Minimum (0)
-        0x26, 0xFF, 0x00,       //   Logical Maximum (255)
-        0x75, 0x08,             //   Report Size (8)
-        0x95, 0x02,             //   Report Count (2)
-        0xB1, 0x02,             //   Feature (Data, Variable, Absolute)
 
         0xC0                    // End Collection (Application)
     ];

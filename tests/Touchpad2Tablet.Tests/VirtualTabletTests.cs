@@ -115,8 +115,8 @@ public class TabletDescriptorTests
         Assert.Contains("267017", hex);
         Assert.Contains("26FF03", hex);
 
-        // A two-byte feature report id 2 carries the OTD initialisation bytes, then the collection ends.
-        Assert.Contains("0600FF09028502150026FF0075089502B102", hex);
+        // No feature report: a report ID anywhere would force an ID prefix on every report.
+        Assert.DoesNotContain("85", hex);
         Assert.EndsWith("C0", hex);
     }
 
@@ -230,9 +230,11 @@ public class UsbIpProtocolTests
     }
 
     [Fact]
-    public void CompletionHeadersAreFortyAndFortyEightBytes()
+    public void CompletionHeadersAreAllFortyEightBytes()
     {
-        Assert.Equal(40, UsbIpRetSubmitHeader.Size);
+        // The protocol document lists only the fields, but real implementations transmit the whole
+        // 48-byte union struct and clients read a fixed 48 bytes; a 40-byte reply hangs them.
+        Assert.Equal(48, UsbIpRetSubmitHeader.Size);
         Assert.Equal(48, UsbIpRetUnlinkHeader.Size);
         Assert.Equal(48, UsbIpUnlinkHeader.Size);
 
