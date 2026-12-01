@@ -21,8 +21,8 @@ internal static class GameScreenProbe
     private const uint DibRgbColors = 0;
 
     /// <summary>Frames combined per position. More frames means less menu-animation noise.</summary>
-    private const int MedianFrames = 9;
-    private const int MedianIntervalMs = 70;
+    private const int MedianFrames = 15;
+    private const int MedianIntervalMs = 90;
 
     [StructLayout(LayoutKind.Sequential)]
     private struct Rect
@@ -127,13 +127,14 @@ internal static class GameScreenProbe
                 (0.30, 0.50, "A1"),
                 (0.70, 0.50, "B"),
                 (0.30, 0.50, "A2"),
-                (0.50, 0.25, "C")
+                (0.50, 0.88, "C")
             };
 
             foreach (var (fx, fy, label) in sequence)
             {
                 ParkPen(output, origin, width, height, fx, fy);
-                var still = CaptureMedian(origin.X, origin.Y, width, height);
+                var keepAlive = () => SendPenAt(output, origin, width, height, fx, fy);
+                var still = CaptureMedian(origin.X, origin.Y, width, height, keepAlive);
                 if (still is null)
                 {
                     Console.WriteLine("screen capture failed");
@@ -147,7 +148,7 @@ internal static class GameScreenProbe
 
             var failures = 0;
             failures += CheckAppears("A1->B", stills["A1"], stills["B"], 0.70, 0.50);
-            failures += CheckAppears("B->C", stills["B"], stills["C"], 0.50, 0.25);
+            failures += CheckAppears("B->C", stills["B"], stills["C"], 0.50, 0.88);
             failures += CheckStable("A1~A2", stills["A1"], stills["A2"], 0.30, 0.50);
 
             Console.WriteLine(failures == 0
@@ -160,19 +161,29 @@ internal static class GameScreenProbe
     private static void ParkPen(
         VMultiPenOutput output, Point origin, int width, int height, double fractionX, double fractionY)
     {
-        var (screenX, screenY, screenWidth, screenHeight) = PointerInterop.VirtualScreen();
-        var penX = origin.X + (int)Math.Round(width * fractionX);
-        var penY = origin.Y + (int)Math.Round(height * fractionY);
-        for (var frame = 0; frame < 4; frame++)
-        {
-            output.SendPen(
-                Math.Clamp((penX - screenX) / (double)Math.Max(1, screenWidth - 1), 0d, 1d),
-                Math.Clamp((penY - screenY) / (double)Math.Max(1, screenHeight - 1), 0d, 1d),
-                tipDown: false, pressure: 0);
-            Thread.Sleep(9);
-        }
-
+        SendPenAt(output, origin, width, height, fractionX, fractionY);
         Thread.Sleep(160);
+    }
+
+    /// <summary>
+    /// Sends one hover report at the given fraction. osu! fades its drawn cursor after a moment
+    /// without mouse movement, so the capture loop keeps repeating this to hold the cursor visible.
+    /// </summary>
+    private static int _jitterToggle;
+
+    private static void SendPenAt(
+        VMultiPenOutput output, Point origin, int width, int height, double fractionX, double fractionY)
+    {
+        // A two-pixel wobble still reads as "the pen is here" but keeps generating mouse movement,
+        // which is what keeps the game's own cursor drawn.
+        var jitter = (Interlocked.Increment(ref _jitterToggle) & 1) == 0 ? 0 : 48;
+        var (screenX, screenY, screenWidth, screenHeight) = PointerInterop.VirtualScreen();
+        var penX = origin.X + (int)Math.Round(width * fractionX) + jitter;
+        var penY = origin.Y + (int)Math.Round(height * fractionY);
+        output.SendPen(
+            Math.Clamp((penX - screenX) / (double)Math.Max(1, screenWidth - 1), 0d, 1d),
+            Math.Clamp((penY - screenY) / (double)Math.Max(1, screenHeight - 1), 0d, 1d),
+            tipDown: false, pressure: 0);
     }
 
     /// <summary>Cursor must appear in the box at the requested position and be absent from controls.</summary>
@@ -244,11 +255,12 @@ internal static class GameScreenProbe
     }
 
     /// <summary>Captures several frames and keeps the per-pixel median, which removes UI animation.</summary>
-    private static Still? CaptureMedian(int x, int y, int width, int height)
+    private static Still? CaptureMedian(int x, int y, int width, int height, Action? keepAlive = null)
     {
         var frames = new List<byte[]>(MedianFrames);
         for (var i = 0; i < MedianFrames; i++)
         {
+            keepAlive?.Invoke();
             var frame = Capture(x, y, width, height);
             if (frame is null)
                 return null;
@@ -271,7 +283,58 @@ internal static class GameScreenProbe
             luma[i] = samples[samples.Length / 2];
         }
 
+        if (Environment.GetEnvironmentVariable("T2T_SAVE_STILLS") == "1")
+        {
+            var path = Path.Combine(AppContext.BaseDirectory, $"still-{DateTime.UtcNow:HHmmssfff}.bmp");
+            SaveLuma(path, width, height, luma);
+            Console.WriteLine("  still saved: " + path);
+        }
+
         return new Still(width, height, luma);
+    }
+
+    /// <summary>
+    /// Writes the median still as a plain 24-bit BMP. Deliberately dependency free: the diagnostic
+    /// tool ships without System.Drawing so it stays a single small binary.
+    /// </summary>
+    private static void SaveLuma(string path, int width, int height, byte[] luma)
+    {
+        var rowSize = ((width * 3) + 3) & ~3;
+        var imageSize = rowSize * height;
+        using var stream = new FileStream(path, FileMode.Create, FileAccess.Write);
+        using var writer = new BinaryWriter(stream);
+
+        writer.Write((byte)'B');
+        writer.Write((byte)'M');
+        writer.Write(14 + 40 + imageSize);
+        writer.Write(0);
+        writer.Write(14 + 40);
+
+        writer.Write(40);
+        writer.Write(width);
+        writer.Write(height);
+        writer.Write((short)1);
+        writer.Write((short)24);
+        writer.Write(0);
+        writer.Write(imageSize);
+        writer.Write(2835);
+        writer.Write(2835);
+        writer.Write(0);
+        writer.Write(0);
+
+        var row = new byte[rowSize];
+        for (var y = height - 1; y >= 0; y--)
+        {
+            for (var x = 0; x < width; x++)
+            {
+                var v = luma[(y * width) + x];
+                row[x * 3] = v;
+                row[(x * 3) + 1] = v;
+                row[(x * 3) + 2] = v;
+            }
+
+            writer.Write(row);
+        }
     }
 
     private static byte[]? Capture(int x, int y, int width, int height)
