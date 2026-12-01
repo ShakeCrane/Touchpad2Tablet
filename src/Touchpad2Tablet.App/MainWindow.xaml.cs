@@ -1819,8 +1819,10 @@ internal static class DiagnosticReportService
                 name = device.Name,
                 vendorId = $"0x{device.Vendor:X4}",
                 productId = $"0x{device.Product:X4}",
-                usagePage = "0x000D",
-                usage = "0x0005",
+                // Raw Input only hands us PTP devices, so the top-level collection is Digitizer/TouchPad
+                // by construction. Named as expected values so the report never looks like a measurement.
+                expectedUsagePage = "0x000D",
+                expectedUsage = "0x0005",
                 inputReportLength = device.InputLength,
                 physicalWidthMm = device.Width,
                 physicalHeightMm = device.Height,
