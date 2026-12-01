@@ -42,6 +42,7 @@ jobs:
           Copy-Item LICENSE $stage/
           Copy-Item THIRD-PARTY-NOTICES.md $stage/
           Copy-Item tools/install-virtual-tablet.ps1 $stage/tools/
+          Copy-Item tools/install-app.ps1 $stage/tools/
           Copy-Item third_party/OTD-TouchPad-Support/upstream/LICENSE $stage/LICENSE-OpenTabletDriver-LGPL-3.0.txt
           Copy-Item third_party/HidSharp/LICENSE.txt $stage/LICENSE-HidSharp-Apache-2.0.txt
           Copy-Item third_party/HidSharp/NOTICE.txt $stage/NOTICE-HidSharp.txt
