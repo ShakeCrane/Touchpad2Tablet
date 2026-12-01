@@ -19,7 +19,7 @@ public sealed class VirtualTabletState
     private readonly Queue<byte[]> _pending = new();
 
     // A pen that is not on the tablet: no tip, no pressure and out of proximity.
-    private byte[] _latest = GraphireReport.Build(0, 0, tipDown: false, pressure: 0, nearProximity: false);
+    private byte[] _latest = TabletPenReport.Build(0, 0, tipDown: false, pressure: 0, inRange: false);
     private long _version;
     private TaskCompletionSource _published = CreateSignal();
 
@@ -46,9 +46,9 @@ public sealed class VirtualTabletState
         }
     }
 
-    /// <summary>Builds and publishes one Graphire pen report.</summary>
-    public void Publish(ushort x, ushort y, bool tipDown, ushort pressure, bool nearProximity = true) =>
-        PublishReport(GraphireReport.Build(x, y, tipDown, pressure, nearProximity));
+    /// <summary>Builds and publishes one pen report.</summary>
+    public void Publish(ushort x, ushort y, bool tipDown, ushort pressure, bool inRange = true) =>
+        PublishReport(TabletPenReport.Build(x, y, tipDown, pressure, inRange));
 
     /// <summary>Publishes an already built HID report, e.g. one handed over by another producer.</summary>
     public void PublishReport(ReadOnlyMemory<byte> report)

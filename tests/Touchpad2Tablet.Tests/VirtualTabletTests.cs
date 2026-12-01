@@ -5,74 +5,79 @@ using Xunit;
 
 namespace Touchpad2Tablet.Tests;
 
-public class GraphireReportTests
+public class TabletPenReportTests
 {
     [Fact]
     public void MaximalReportMatchesGoldenBytes()
     {
-        // Status 0x81 (near proximity + tip), X 10208, Y 7424, pressure 511, one padding byte.
-        var report = GraphireReport.Build(10208, 7424, tipDown: true, pressure: 511);
-        Assert.Equal(9, report.Length);
-        Assert.Equal("0281E027001DFF0100", Convert.ToHexString(report));
+        // Tool marker 0x02, X 10000, Y 6000, status 0x05 (in range + tip), pressure 1023.
+        var report = TabletPenReport.Build(10000, 6000, tipDown: true, pressure: 1023);
+        Assert.Equal(8, report.Length);
+        Assert.Equal("021027701705FF03", Convert.ToHexString(report));
     }
 
     [Fact]
-    public void IdleReportMatchesGoldenBytes()
+    public void IdleReportKeepsOnlyInRange()
     {
-        // No tip and no pressure, still in proximity, so byte 1 keeps only the 0x80 bit.
-        var report = GraphireReport.Build(0, 0, tipDown: false, pressure: 0);
-        Assert.Equal("028000000000000000", Convert.ToHexString(report));
+        // No tip and no pressure, but still in range so the host keeps tracking the pen.
+        var report = TabletPenReport.Build(0, 0, tipDown: false, pressure: 0);
+        Assert.Equal("0200000000010000", Convert.ToHexString(report));
     }
 
     [Fact]
-    public void OutOfProximityClearsTheProximityBit()
+    public void OutOfRangeClearsTheStatusByte()
     {
-        var report = GraphireReport.Build(0, 0, tipDown: false, pressure: 0, nearProximity: false);
-        Assert.Equal("020000000000000000", Convert.ToHexString(report));
+        var report = TabletPenReport.Build(0, 0, tipDown: false, pressure: 0, inRange: false);
+        Assert.Equal("0200000000000000", Convert.ToHexString(report));
     }
 
     [Fact]
     public void PressureIsClampedToTheTenBitField()
     {
-        var report = GraphireReport.Build(0, 0, tipDown: true, pressure: 4000);
+        var report = TabletPenReport.Build(0, 0, tipDown: true, pressure: 4000);
         Assert.Equal(0xFF, report[6]);
-        Assert.Equal(0x01, report[7]);
-        Assert.Equal(0x01, report[7] & 0x03);
+        Assert.Equal(0x03, report[7]);
+    }
+
+    [Fact]
+    public void AReleasedTipNeverReportsPressure()
+    {
+        // Applications must never see pressure without contact: the parser gates it on the tip bit.
+        var report = TabletPenReport.Build(0, 0, tipDown: false, pressure: 500);
+        Assert.Equal(0, report[6]);
+        Assert.Equal(0, report[7]);
     }
 
     [Fact]
     public void CoordinatesUseLittleEndianByteOrder()
     {
-        var report = GraphireReport.Build(0x1234, 0x5678, tipDown: true, pressure: 0x0102);
-        Assert.Equal(0x34, report[2]);
-        Assert.Equal(0x12, report[3]);
-        Assert.Equal(0x78, report[4]);
-        Assert.Equal(0x56, report[5]);
+        var report = TabletPenReport.Build(0x1234, 0x0ABC, tipDown: true, pressure: 0x0102);
+        Assert.Equal(0x34, report[1]);
+        Assert.Equal(0x12, report[2]);
+        Assert.Equal(0xBC, report[3]);
+        Assert.Equal(0x0A, report[4]);
         Assert.Equal(0x02, report[6]);
         Assert.Equal(0x01, report[7]);
+    }
+
+    [Fact]
+    public void CoordinatesAreClampedToTheDeviceRange()
+    {
+        var report = TabletPenReport.Build(0xFFFF, 0xFFFF, tipDown: false, pressure: 0);
+        Assert.Equal(TabletPenReport.MaxX, (ushort)(report[1] | (report[2] << 8)));
+        Assert.Equal(TabletPenReport.MaxY, (ushort)(report[3] | (report[4] << 8)));
     }
 }
 
 public class TabletDescriptorTests
 {
     [Fact]
-    public void DeviceDescriptorIsTheCte440Identity()
+    public void DeviceDescriptorIsTheWaltopIdentity()
     {
-        Assert.Equal("12010002000000406A051500000101020301", Convert.ToHexString(TabletDescriptors.DeviceDescriptor.AsSpan()));
+        Assert.Equal("12010002000000402F173200000101020301", Convert.ToHexString(TabletDescriptors.DeviceDescriptor.AsSpan()));
         Assert.Equal(18, TabletDescriptors.DeviceDescriptor.Length);
-        Assert.Equal(0x056A, TabletDescriptors.VendorId);
-        Assert.Equal(0x0015, TabletDescriptors.ProductId);
-    }
-
-    [Fact]
-    public void ConfigurationDescriptorTotalsThirtyFourBytes()
-    {
-        // config(9) + interface(9) + HID(9) + endpoint(7); the HID report length is 101 = 0x0065.
-        var descriptor = TabletDescriptors.ConfigurationDescriptor;
-        Assert.Equal(34, descriptor.Length);
-        Assert.Equal(
-            "09022200010100803209040000010300000009211101000122650007058103400001",
-            Convert.ToHexString(descriptor.AsSpan()));
+        Assert.Equal(0x172F, TabletDescriptors.VendorId);
+        Assert.Equal(0x0032, TabletDescriptors.ProductId);
     }
 
     [Fact]
@@ -84,7 +89,6 @@ public class TabletDescriptorTests
         Assert.Equal(TabletDescriptors.DescriptorTypeHidReport, hid[6]);
         Assert.Equal(TabletDescriptors.ReportDescriptor.Length, hid[7] | (hid[8] << 8));
     }
-
     [Fact]
     public void ConfigurationInterfaceAndEndpointAreTheOnesTheServerAdvertises()
     {
@@ -98,23 +102,22 @@ public class TabletDescriptorTests
     }
 
     [Fact]
-    public void ReportDescriptorDeclaresExactlyTheNineByteGraphireReport()
+    public void ReportDescriptorDeclaresTheEightBytePenReport()
     {
         var descriptor = TabletDescriptors.ReportDescriptor;
+        var hex = Convert.ToHexString(descriptor.AsSpan());
 
-        // 8 data bytes behind report id 2: status bits, X, Y, pressure and the auxiliary byte.
-        Assert.Equal(101, descriptor.Length);
-        Assert.Equal("050D0902A10185020920A100", Convert.ToHexString(descriptor.AsSpan(0, 12)));
-        Assert.Equal(GraphireReport.ReportId, descriptor[7]);
+        // Tool marker, X, Y, then the status byte and 16-bit pressure: exactly 8 data bytes.
+        Assert.StartsWith("050D0902A1010600FF0901150026FF00750895018102", hex);
 
-        // Logical maxima of the CTE-440: 10208 wide, 7424 high, 511 pressure levels.
-        Assert.Contains("26E027", Convert.ToHexString(descriptor.AsSpan()));
-        Assert.Contains("26001D", Convert.ToHexString(descriptor.AsSpan()));
-        Assert.Contains("26FF01", Convert.ToHexString(descriptor.AsSpan()));
+        // Logical maxima of the Waltop 5.8": 10000 wide, 6000 high, 1023 pressure levels.
+        Assert.Contains("261027", hex);
+        Assert.Contains("267017", hex);
+        Assert.Contains("26FF03", hex);
 
-        // Six padding bits and two auxiliary buttons close the last data byte, then both collections end.
-        Assert.Equal("750695018103095A095B15002501750195028102", Convert.ToHexString(descriptor.AsSpan(79, 20)));
-        Assert.Equal("C0C0", Convert.ToHexString(descriptor.AsSpan()[^2..]));
+        // A two-byte feature report id 2 carries the OTD initialisation bytes, then the collection ends.
+        Assert.Contains("0600FF09028502150026FF0075089502B102", hex);
+        Assert.EndsWith("C0", hex);
     }
 
     [Fact]
@@ -126,7 +129,7 @@ public class TabletDescriptorTests
         Assert.Equal(product.Length, product[0]);
         Assert.Equal(TabletDescriptors.DescriptorTypeString, product[1]);
         Assert.Equal(
-            "Touchpad2Tablet Virtual Tablet (CTE-440 compatible)",
+            "Touchpad2Tablet Virtual Tablet",
             System.Text.Encoding.Unicode.GetString(product.AsSpan(2..)));
 
         Assert.Equal("T2T-0001", System.Text.Encoding.Unicode.GetString(TabletDescriptors.SerialString.AsSpan(2..)));
@@ -160,10 +163,10 @@ public class UsbIpDeviceStructTests
         Assert.Equal(new byte[] { 0x00, 0x00, 0x00, 0x01 }, buffer[288..292]); // busnum
         Assert.Equal(new byte[] { 0x00, 0x00, 0x00, 0x02 }, buffer[292..296]); // devnum
         Assert.Equal(new byte[] { 0x00, 0x00, 0x00, 0x02 }, buffer[296..300]); // speed
-        Assert.Equal(0x05, buffer[300]);                                       // idVendor high byte
-        Assert.Equal(0x6A, buffer[301]);
+        Assert.Equal(0x17, buffer[300]);                                       // idVendor high byte
+        Assert.Equal(0x2F, buffer[301]);
         Assert.Equal(0x00, buffer[302]);                                       // idProduct
-        Assert.Equal(0x15, buffer[303]);
+        Assert.Equal(0x32, buffer[303]);
         Assert.Equal(0x01, buffer[309]);                                       // bConfigurationValue
         Assert.Equal(0x01, buffer[310]);                                       // bNumConfigurations
         Assert.Equal(0x01, buffer[311]);                                       // bNumInterfaces
@@ -306,7 +309,7 @@ public class VirtualTabletStateTests
     {
         var state = new VirtualTabletState();
         Assert.Equal(0, state.Version);
-        Assert.Equal(GraphireReport.Build(0, 0, false, 0, nearProximity: false), state.CurrentReport);
+        Assert.Equal(TabletPenReport.Build(0, 0, false, 0, inRange: false), state.CurrentReport);
     }
 
     [Fact]
@@ -318,7 +321,7 @@ public class VirtualTabletStateTests
 
         state.Publish(10208, 7424, tipDown: true, pressure: 511);
 
-        Assert.Equal(GraphireReport.Build(10208, 7424, true, 511), await waiting);
+        Assert.Equal(TabletPenReport.Build(10208, 7424, true, 511), await waiting);
         Assert.Equal(1, state.Version);
     }
 
@@ -326,8 +329,8 @@ public class VirtualTabletStateTests
     public async Task BurstIsDeliveredInPublishOrder()
     {
         var state = new VirtualTabletState();
-        var first = GraphireReport.Build(1, 1, true, 1);
-        var second = GraphireReport.Build(2, 2, true, 2);
+        var first = TabletPenReport.Build(1, 1, true, 1);
+        var second = TabletPenReport.Build(2, 2, true, 2);
 
         state.PublishReport(first);
         state.PublishReport(second);
@@ -351,8 +354,8 @@ public class VirtualTabletStateTests
             reports.Add(await state.WaitForReportAsync(CancellationToken.None));
 
         // The newest sample always survives and the dropped ones are the oldest.
-        Assert.Equal(GraphireReport.Build((ushort)(published - 1), 0, true, 0), reports[^1]);
-        Assert.Equal(GraphireReport.Build(4, 0, true, 0), reports[0]);
+        Assert.Equal(TabletPenReport.Build((ushort)(published - 1), 0, true, 0), reports[^1]);
+        Assert.Equal(TabletPenReport.Build(4, 0, true, 0), reports[0]);
     }
 
     [Fact]

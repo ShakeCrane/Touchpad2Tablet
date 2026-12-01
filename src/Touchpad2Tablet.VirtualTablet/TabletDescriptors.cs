@@ -5,21 +5,23 @@ namespace Touchpad2Tablet.VirtualTablet;
 
 /// <summary>
 /// Every byte the virtual tablet hands to the host: a full-speed USB HID device with one interrupt
-/// IN endpoint and a single 9-byte Graphire pen report. The identity is the Wacom CTE-440 config
-/// that ships inside OpenTabletDriver 0.6.7.0, so a stock osu!lazer already knows how to read it.
+/// IN endpoint and a single 8-byte pen report. The identity is the Waltop Slim Tablet 5.8" entry that
+/// ships inside OpenTabletDriver, so a stock osu!lazer already knows how to read it. Waltop is a
+/// defunct OEM, which makes this the least harmful identity a stock lazer will accept.
 /// </summary>
 public static class TabletDescriptors
 {
     /// <summary>
-    /// Compatibility identity borrowed from the Wacom CTE-440 configuration that stock
-    /// osu!lazer's embedded OpenTabletDriver 0.6.7.0 already ships: that driver matches on this
-    /// vendor/product pair and decodes the 9-byte Graphire report this server emits. It is an
-    /// identity only — the product string says virtual device and no Wacom software is involved.
+    /// Compatibility identity borrowed from the Waltop Slim Tablet 5.8" configuration that stock
+    /// osu!lazer's embedded OpenTabletDriver already ships: that driver matches on this
+    /// vendor/product pair and decodes the 8-byte report this server emits. Waltop International is
+    /// defunct (its devices were only ever rebranded by Genius/Trust/Silvercrest), so no active
+    /// product line is being imitated. The product string says virtual device.
     /// </summary>
-    public const ushort VendorId = 0x056A;
+    public const ushort VendorId = 0x172F;
 
-    /// <summary>CTE-440 product id, see <see cref="VendorId"/> for why this pair is reused.</summary>
-    public const ushort ProductId = 0x0015;
+    /// <summary>Waltop Slim Tablet 5.8" product id, see <see cref="VendorId"/>.</summary>
+    public const ushort ProductId = 0x0032;
 
     /// <summary>Device release number, 1.00.</summary>
     public const ushort DeviceVersion = 0x0100;
@@ -76,8 +78,8 @@ public static class TabletDescriptors
         0x00,                   // bDeviceSubClass
         0x00,                   // bDeviceProtocol
         0x40,                   // bMaxPacketSize0: 64 bytes
-        0x6A, 0x05,             // idVendor 0x056A
-        0x15, 0x00,             // idProduct 0x0015
+        0x2F, 0x17,             // idVendor 0x172F
+        0x32, 0x00,             // idProduct 0x0032
         0x00, 0x01,             // bcdDevice 1.00
         0x01,                   // iManufacturer
         0x02,                   // iProduct
@@ -98,69 +100,80 @@ public static class TabletDescriptors
     public static ImmutableArray<byte> ConfigurationDescriptor { get; }
 
     /// <summary>
-    /// The HID report descriptor: a Pen application collection, report ID 2, eight data bytes of
-    /// status bits, X, Y, tip pressure and auxiliary buttons.
+    /// The HID report descriptor: one Pen application collection whose first field is the 0x02
+    /// tool-report marker the parser switches on, followed by X, Y, a status byte (In Range, Tip
+    /// Switch, two side buttons) and 16-bit tip pressure, for a total of exactly 8 bytes per report.
+    /// A two-byte feature report (id 2) exists because the OTD configuration sends three feature
+    /// initialisation reports to this family and a missing report would make those fail.
     /// </summary>
     public static ImmutableArray<byte> ReportDescriptor { get; } =
     [
         0x05, 0x0D,             // Usage Page (Digitizers)
         0x09, 0x02,             // Usage (Pen)
         0xA1, 0x01,             // Collection (Application)
-        0x85, GraphireReport.ReportId, // Report ID (2): the OTD Graphire parser dispatches on it
-        0x09, 0x20,             // Usage (Stylus)
-        0xA1, 0x00,             // Collection (Physical)
 
-        0x05, 0x0D,             //   Usage Page (Digitizers)
-        0x09, 0x42,             //   Usage (Tip Switch):    byte 1 bit 0
-        0x09, 0x32,             //   Usage (In Range):      byte 1 bit 1
-        0x09, 0x44,             //   Usage (Barrel Switch): byte 1 bit 2
-        0x09, 0x45,             //   Usage (Eraser):        byte 1 bit 3
-        0x09, 0x3C,             //   Usage (Invert):        byte 1 bit 4
+        0x06, 0x00, 0xFF,       //   Usage Page (Vendor 0xFF00)
+        0x09, 0x01,             //   Usage (0x01): the tool-report marker, always 0x02
         0x15, 0x00,             //   Logical Minimum (0)
-        0x25, 0x01,             //   Logical Maximum (1)
-        0x75, 0x01,             //   Report Size (1)
-        0x95, 0x05,             //   Report Count (5)
-        0x81, 0x02,             //   Input (Data, Variable, Absolute)
-        0x75, 0x03,             //   Report Size (3)
+        0x26, 0xFF, 0x00,       //   Logical Maximum (255)
+        0x75, 0x08,             //   Report Size (8)
         0x95, 0x01,             //   Report Count (1)
-        0x81, 0x03,             //   Input (Constant): byte 1 bits 5..7 stay zero
+        0x81, 0x02,             //   Input (Data, Variable, Absolute): byte 0
 
         0x05, 0x01,             //   Usage Page (Generic Desktop)
         0x09, 0x30,             //   Usage (X)
         0x15, 0x00,             //   Logical Minimum (0)
-        0x26, 0xE0, 0x27,       //   Logical Maximum (10208): the CTE-440 active width
+        0x26, 0x10, 0x27,       //   Logical Maximum (10000): the Waltop active width
         0x75, 0x10,             //   Report Size (16)
         0x95, 0x01,             //   Report Count (1)
-        0x81, 0x02,             //   Input (Data, Variable, Absolute)
+        0x81, 0x02,             //   Input (Data, Variable, Absolute): bytes 1..2
 
         0x09, 0x31,             //   Usage (Y)
-        0x26, 0x00, 0x1D,       //   Logical Maximum (7424): the CTE-440 active height
+        0x26, 0x70, 0x17,       //   Logical Maximum (6000): the Waltop active height
         0x75, 0x10,             //   Report Size (16)
         0x95, 0x01,             //   Report Count (1)
-        0x81, 0x02,             //   Input (Data, Variable, Absolute)
+        0x81, 0x02,             //   Input (Data, Variable, Absolute): bytes 3..4
 
         0x05, 0x0D,             //   Usage Page (Digitizers)
-        0x09, 0x30,             //   Usage (Tip Pressure)
-        0x26, 0xFF, 0x01,       //   Logical Maximum (511): the CTE-440 pressure range
-        0x75, 0x10,             //   Report Size (16)
-        0x95, 0x01,             //   Report Count (1)
-        0x81, 0x02,             //   Input (Data, Variable, Absolute)
-
-        0x75, 0x06,             //   Report Size (6)
-        0x95, 0x01,             //   Report Count (1)
-        0x81, 0x03,             //   Input (Constant): byte 8 bits 0..5 are padding
-        0x09, 0x5A,             //   Usage (0x5A): auxiliary button 1, byte 8 bit 6
-        0x09, 0x5B,             //   Usage (0x5B): auxiliary button 2, byte 8 bit 7
+        0x09, 0x32,             //   Usage (In Range):      byte 5 bit 0
         0x15, 0x00,             //   Logical Minimum (0)
         0x25, 0x01,             //   Logical Maximum (1)
         0x75, 0x01,             //   Report Size (1)
-        0x95, 0x02,             //   Report Count (2)
+        0x95, 0x01,             //   Report Count (1)
         0x81, 0x02,             //   Input (Data, Variable, Absolute)
+        0x75, 0x01,             //   Report Size (1)
+        0x95, 0x01,             //   Report Count (1)
+        0x81, 0x03,             //   Input (Constant): byte 5 bit 1 is padding
+        0x09, 0x42,             //   Usage (Tip Switch):    byte 5 bit 2, the click signal
+        0x09, 0x44,             //   Usage (Barrel Switch): byte 5 bit 3
+        0x09, 0x45,             //   Usage (Eraser):        byte 5 bit 4
+        0x15, 0x00,             //   Logical Minimum (0)
+        0x25, 0x01,             //   Logical Maximum (1)
+        0x75, 0x01,             //   Report Size (1)
+        0x95, 0x03,             //   Report Count (3)
+        0x81, 0x02,             //   Input (Data, Variable, Absolute)
+        0x75, 0x03,             //   Report Size (3)
+        0x95, 0x01,             //   Report Count (1)
+        0x81, 0x03,             //   Input (Constant): byte 5 bits 5..7 are padding
 
-        0xC0,                   // End Collection (Physical)
+        0x05, 0x0D,             //   Usage Page (Digitizers)
+        0x09, 0x30,             //   Usage (Tip Pressure)
+        0x26, 0xFF, 0x03,       //   Logical Maximum (1023)
+        0x75, 0x10,             //   Report Size (16)
+        0x95, 0x01,             //   Report Count (1)
+        0x81, 0x02,             //   Input (Data, Variable, Absolute): bytes 6..7
+
+        0x06, 0x00, 0xFF,       //   Usage Page (Vendor 0xFF00)
+        0x09, 0x02,             //   Usage (0x02)
+        0x85, 0x02,             //   Report ID (2): the feature report the init bytes address
+        0x15, 0x00,             //   Logical Minimum (0)
+        0x26, 0xFF, 0x00,       //   Logical Maximum (255)
+        0x75, 0x08,             //   Report Size (8)
+        0x95, 0x02,             //   Report Count (2)
+        0xB1, 0x02,             //   Feature (Data, Variable, Absolute)
+
         0xC0                    // End Collection (Application)
     ];
-
     /// <summary>The en-US language descriptor behind string index 0.</summary>
     public static ImmutableArray<byte> LanguageDescriptor { get; } = [0x04, DescriptorTypeString, 0x09, 0x04];
 
@@ -172,7 +185,7 @@ public static class TabletDescriptors
     /// and states that the device is virtual, so it is never mistaken for a Wacom product.
     /// </summary>
     public static ImmutableArray<byte> ProductString { get; } =
-        BuildStringDescriptor("Touchpad2Tablet Virtual Tablet (CTE-440 compatible)");
+        BuildStringDescriptor("Touchpad2Tablet Virtual Tablet");
 
     /// <summary>String index 3: a stable serial number for this virtual device.</summary>
     public static ImmutableArray<byte> SerialString { get; } = BuildStringDescriptor("T2T-0001");

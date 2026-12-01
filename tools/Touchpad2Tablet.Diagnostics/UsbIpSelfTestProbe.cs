@@ -177,8 +177,8 @@ internal static class UsbIpSelfTestProbe
             getProtocol.Status == 0 && getProtocol.Data.Length == 1 && getProtocol.Data[0] == 1,
             $"status={getProtocol.Status} data={Convert.ToHexString(getProtocol.Data)}");
 
-        // wValue 0x0102: input report, report id 2.
-        var getReport = client.ControlIn(0xA1, 0x01, 0x0102, 0, 9);
+        // wValue 0x0100: input report, which carries no report id (the feature report owns id 2).
+        var getReport = client.ControlIn(0xA1, 0x01, 0x0100, 0, TabletPenReport.Length);
         Check(
             "HID GET_REPORT mirrors the current report",
             getReport.Status == 0 && getReport.Data.AsSpan().SequenceEqual(state.CurrentReport),
@@ -213,16 +213,16 @@ internal static class UsbIpSelfTestProbe
     {
         var submitted = client.SubmitInterruptIn(64);
         state.Publish(
-            GraphireReport.MaxX, GraphireReport.MaxY, tipDown: true, pressure: GraphireReport.MaxPressure);
-        var expected = GraphireReport.Build(
-            GraphireReport.MaxX, GraphireReport.MaxY, tipDown: true, pressure: GraphireReport.MaxPressure);
+            TabletPenReport.MaxX, TabletPenReport.MaxY, tipDown: true, pressure: TabletPenReport.MaxPressure);
+        var expected = TabletPenReport.Build(
+            TabletPenReport.MaxX, TabletPenReport.MaxY, tipDown: true, pressure: TabletPenReport.MaxPressure);
 
         var reply = client.ReadSubmit();
         Check(
             "interrupt IN completion",
             reply.Sequence == submitted && reply.Status == 0,
             $"seqnum={reply.Sequence} status={reply.Status}");
-        Check("interrupt IN actual_length", reply.Data.Length == 9, $"actual_length={reply.Data.Length}");
+        Check("interrupt IN actual_length", reply.Data.Length == TabletPenReport.Length, $"actual_length={reply.Data.Length}");
         Check(
             "interrupt IN payload",
             reply.Data.AsSpan().SequenceEqual(expected),
@@ -234,8 +234,8 @@ internal static class UsbIpSelfTestProbe
         var first = client.SubmitInterruptIn(64);
         var second = client.SubmitInterruptIn(64);
 
-        var reportA = GraphireReport.Build(100, 200, tipDown: true, pressure: 10);
-        var reportB = GraphireReport.Build(300, 400, tipDown: true, pressure: 20);
+        var reportA = TabletPenReport.Build(100, 200, tipDown: true, pressure: 10);
+        var reportB = TabletPenReport.Build(300, 400, tipDown: true, pressure: 20);
         state.PublishReport(reportA);
         state.PublishReport(reportB);
 

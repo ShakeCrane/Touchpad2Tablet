@@ -33,49 +33,46 @@ Input/Output/FeatureReportLength、DeviceStrings 正则、WinUsage/Interface 属
 > 本机 lazer 的 0.6.7.0 里连那个类型都不存在（在 `OpenTabletDriver.dll` 与
 > `OpenTabletDriver.Configurations.dll` 中检索 `AsusTouchpad` 均无命中）。
 
-## 3. 因此身份只能"兼容性匹配"一个真实机型
+## 3. 因此身份只能"兼容性匹配"一个真实机型（已选：Waltop Slim Tablet 5.8"）
 
-选型标准：报告布局最简单、无 feature/init 报告、无设备字符串正则、无 WinUsage 属性、
-机型早已停产（减少与在用驱动/防伪系统冲突）、Windows 上走标准 HID 而不是 WinUSB。
+选型标准：报告布局最简单、无设备字符串正则、无 WinUsage 属性、厂商已停产（把商业影响降到最低）、
+Windows 上走标准 HID 而不是 WinUSB。
 
-严格过滤（无 OutputReportLength / 无 FeatureReportLength / 无 DeviceStrings /
-无初始化报告 / 配置无 Attributes）后全库只剩 10 个 identifier，全部是 Wacom。
-其中最简单的是：
-
-```json
-{
-  "Name": "Wacom CTE-440",
-  "Specifications": {
-    "Digitizer": { "Width": 127.6, "Height": 92.8, "MaxX": 10208, "MaxY": 7424 },
-    "Pen": { "MaxPressure": 511, "ButtonCount": 2 },
-    "AuxiliaryButtons": { "ButtonCount": 2 }, "MouseButtons": { "ButtonCount": 3 }
-  },
-  "DigitizerIdentifiers": [
-    { "VendorID": 1386, "ProductID": 21, "InputReportLength": 9,
-      "ReportParser": "OpenTabletDriver.Configurations.Parsers.Wacom.Graphire.GraphireReportParser" }
-  ]
-}
-```
-
-`GraphireReportParser` 对 9 字节报告的要求（实测源码）：
+全库 16 个厂商里，唯一**已经倒闭**的是 **Waltop International（0x172F）**（它的设备只以 Genius/
+Trust/Silvercrest 等贴牌出现）。因此本产品默认借用它的
 
 ```
-[0]=0x02（工具报告）
-[1] bit0=tip  bit1/bit2=笔侧键  bit5=eraser  bit6=mouse  bit7=NearProximity
-[2..3]=X 小端  [4..5]=Y 小端
-[6] | ([7] & 0x03) << 8 = 压力（0..511）
-[7] bit6/bit7 = 辅助按键
+Waltop Slim Tablet 5.8"   VID 0x172F  PID 0x0032  InputReportLength = 8
+GeniusReportParserV2:  [0]=0x02, X=u16@1, Y=u16@3, [5].bit2=?压力有效, 压力=u16@6, 按键=[5].bit3/.bit4
+Digitizer 规格: 127 × 76.2 mm, MaxX 10000, MaxY 6000, MaxPressure 1023
+FeatureInitReport: ["AgQA","AgIA","AhAB"]（发失败只警告，不致命）
 ```
 
-也就是说：我们上报 `Report ID 2` + 8 个数据字节（合计 9 字节），lazer 就会把它当作
-"Wacom CTE-440"识别，`Tablet` 设置里的面积/偏移/旋转/压力阈值全部生效，而且
-`OpenTabletDriverHandler` 会消费绝对坐标的 `ITabletReport`——这正是 AGENT_GOAL 要求的契约。
+我们发的 8 字节报告（`TabletPenReport`）：
 
-**合规声明**：这只借用旧款机型的 VID/PID 作为"兼容性身份"，产品字符串会明确写成
-`Touchpad2Tablet Virtual Tablet (CTE-440 compatible)`，不冒充 Wacom 官方产品，也不提供
-任何厂商私有功能。本机未安装任何 Wacom 驱动包（`pnputil /enum-drivers` 只有 Goodix 与
-HUION/Pentablet 的 vmulti），因此不存在"厂商驱动抢绑"的冲突面。
+```
+[0]=0x02 工具报告标记
+[1..2]=X 小端 0..10000     [3..4]=Y 小端 0..6000
+[5] bit0=In Range（恒 1）  bit2=Tip Switch（= 点击，OTD 用它判断"压力有效"）  bit3/bit4=笔侧键（不用）
+[6..7]=压力 小端 0..1023（接触时数字值，抬起恒 0）
+```
 
+设计要点：OTD 的 `GeniusTabletReport` 没有 in-range 字段，压力只有在 `[5].bit2` 置位时才被解析；
+而 Windows 需要 `In Range`+`Tip Switch` 才把这台设备当笔。所以把 `In Range` 放 bit0、把
+`Tip Switch` 放 bit2：**默认"仅移动"时 bit2=0 → lazer 收到压力 0 → 不点击；需要点按时 bit2=1 →
+lazer 的 PressureThreshold 立刻生效**。osu!stable 走 Windows 提升的鼠标按键，因此仍然能点。
+
+备选身份（同样已跑通，仅需改常数）：Wacom CTE-440（0x056A:0x0015，9 字节 Graphire 报告、无初始化
+报告）。它实现更简单，但 Wacom 是**在用**厂商，所以默认不采用。
+
+**合规声明**：这是"兼容性身份"，产品字符串明确写 `Touchpad2Tablet Virtual Tablet`，不冒充官方产品、
+不提供厂商私有功能；本机未安装任何 Wacom/Waltop 驱动包（`pnputil /enum-drivers` 只有 Goodix 与
+HUION/Pentablet 的 vmulti），因此不存在厂商驱动抢绑。
+
+**更干净但今天做不到的两条路**（已核实）：①向上游 OTD 提交我们自己的设备配置并等 lazer 更新
+（OTD 只读内嵌资源，没有任何外部配置注入点，`Driver.Detect()` 也没有 generic 分支）；
+②像 osu! 社区的 HYKU 开源数位板那样只做"通用 HID 绝对鼠标"——完全不冒充任何厂商，但 lazer 的
+Tablet 设置永远不出现。
 ## 4. 内核侧：唯一可行的已签名路线
 
 Windows 自 10 1607 起不再加载非 Dev Portal 签名的内核驱动；
@@ -99,6 +96,16 @@ Partner Center 认证签名，当前不具备。
   `38cad6d4432b52d5bb9409d9ad03b72fdffc4ada4cd3a48fbeca1a2752a8518a`）；
 - 设备身份是"兼容性借用"，若上游 OTD 收录本产品自有身份，可改用真实自有 VID/PID。
 
+## 5. 与 VMulti 后端的关系
+
+两个后端并存，按可用性选择，**永不假设某一个一定存在**：
+
+| 后端 | 覆盖 | 局限 |
+|---|---|---|
+| VMulti 虚拟笔（现有，已实测 PASS） | osu!stable（提升鼠标 + 光标跟随）、lazer（SDL3 PenHandler 绝对笔；无压感、无区域/旋转） | lazer 的 Tablet 设置不出现 |
+| USB/IP 虚拟数位板（新增，29 项协议自测 PASS） | lazer 的 OTD Tablet 设置（区域/偏移/旋转/压力阈值生效）+ osu!stable 的提升鼠标 | 需要已签名的 usbip-win2 驱动 + 管理员安装，安装后通常需重启 |
+
+同一时刻只启用一个后端，避免两个笔/平板设备同时驱动系统光标。
 ## 6. 触摸板参数 ↔ 数位板参数 映射表
 
 用户提到的"参数一一对应"就是下面这张表：每一个数位板字段，要么来自触摸板真实存在的量，
