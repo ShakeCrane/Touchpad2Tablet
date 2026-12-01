@@ -1,0 +1,113 @@
+# 自己复核一遍（VERIFY）
+
+`docs/ACCEPTANCE.md` 里每一条 PASS 都写在这里怎么重现。命令都在仓库根目录执行，PowerShell 7。
+
+构建诊断工具（所有探针都来自它）：
+
+```powershell
+dotnet build tools\Touchpad2Tablet.Diagnostics\Touchpad2Tablet.Diagnostics.csproj -c Release
+$probe = "tools\Touchpad2Tablet.Diagnostics\bin\Release\net10.0-windows\Touchpad2Tablet.Diagnostics.exe"
+```
+
+## 1. 输入输出链路（不需要游戏，会短暂移动光标）
+
+```powershell
+& $probe pipeline-test
+```
+
+期望：8 项全 PASS —
+
+- 四角 + 中心 + 重复点落点误差 ≤ 4px（实测 ≤ 1.4px）；
+- `legacy cursor ... promotedMouseMessages=3`：不消费 WM_POINTER 的窗口能收到提升鼠标（osu!stable 的路径）；
+- `hover move-only ... promotedButtons=0`：只悬停不会按下。
+
+## 2. 虚拟数位板协议（不需要驱动安装也能跑一部分）
+
+```powershell
+& $probe usbip-selftest
+```
+
+期望：29 项 PASS（DEVLIST / IMPORT / 描述符 / 类请求 / 中断报告 / 顺序 / UNLINK / STALL / 重连）。
+连跑十几遍应该是 0 失败——这条用来排除"偶发端口/句柄问题"。
+
+## 3. Windows 眼里的设备（需要驱动已安装）
+
+```powershell
+# 先用 App 或探针把设备挂上
+Start-Process $probe -ArgumentList 'usbip-serve','3240','120'   # 另开窗口更好
+& "C:\Program Files\USBip\usbip.exe" attach -r 127.0.0.1 -b 1-1 -t
+& $probe hidsharp 172F        # 与 OTD 相同的 HidSharp 视图
+& $probe sysinfo              # GetPointerDevices 视角
+```
+
+期望：
+
+- `usbip port` 显示 `Waltop International Corp. : Slim Tablet 5.8" (172f:0032)`；
+- HidSharp 视图 `maxIn=8`、`canOpen=True`；
+- `sysinfo` 里出现 `EXTERNAL_PEN "Touchpad2Tablet Virtual Tablet"`。
+
+收尾（务必执行，否则设备会留在系统里）：
+
+```powershell
+& "C:\Program Files\USBip\usbip.exe" detach --all
+```
+
+## 4. osu!stable（窗口与独占全屏）
+
+把游戏切到要测的模式（改了配置记得备份），进入歌曲选择界面，然后：
+
+```powershell
+# 用虚拟笔点左上角"返回"按钮，看画面是否切换
+& $probe game-click osu! 0.026 0.024
+```
+
+期望：`changed pixels` ≥ 5%，且 `game-click` 保存的前后帧里该按钮进入悬停态。
+（窗口模式实测 15.1%，独占全屏 93.1%。）
+
+## 5. osu!lazer（设备识别）
+
+```powershell
+& $probe usbip-serve 3240 300      # 另开一个窗口
+# 启动 lazer，等它进主菜单后
+Get-Content (Get-ChildItem "$env:APPDATA\osu\logs" -Filter '*.input.log' |
+  Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName -Tail 8
+```
+
+期望看到：
+
+```
+[OpenTabletDriverHandler] Tablet detected (vid5935) ...
+[OpenTabletDriverHandler] Device: Using report parser type 'Genius.GeniusReportParserV2'
+[OpenTabletDriverHandler] Detect: Found tablet 'Waltop Slim Tablet 5.8"'
+```
+
+然后是 **只能人工确认** 的部分：lazer `设置 → 输入 → Tablet` 里应该能看到设备，并对区域/旋转/压力阈值生效。
+自动化侧可以用 `& $probe game-click osu! 0.90 0.85 --tablet`（探针自己挂设备并点击），但 lazer 主菜单背景会轮播，
+像素差分不能单独作为结论。
+
+## 6. 行为回归（不需要游戏）
+
+| 要测什么 | 怎么做 | 期望 |
+|---|---|---|
+| 外部卸载检测 | 挂上设备后执行 `usbip detach -p 1` | 日志 `virtual tablet detached externally`，随后自动 `capture start` 重新挂载 |
+| 紧急暂停 | 软件工作时按 `Ctrl+Alt+F12` | 徽标变「紧急暂停」，再按一次恢复「工作中」；日志有 `touchpad mapping paused/enabled` |
+| 端口占用回退 | 先占 3240（`& $probe usbip-serve 3240 60`）再启动软件并选虚拟数位板后端 | 日志记录失败、回退 VMulti，5 秒后 `retry`，端口释放后自动挂上数位板 |
+| 干净首启 | 改名 `%LOCALAPPDATA%\Touchpad2Tablet` 后启动 | 自动生成含安全默认值的 `settings.json`（白名单 / 仅移动 / 过滤开启） |
+| 单实例 | 再启动一次同一个 exe | 进程数仍是 1，原窗口被唤到前台 |
+
+## 7. 单元测试
+
+```powershell
+dotnet test tests\Touchpad2Tablet.Tests\Touchpad2Tablet.Tests.csproj -c Release
+```
+
+期望：**76 通过 / 0 失败**。覆盖区域映射、报告字节、鼠标来源过滤策略、激活策略（16 条边界）。
+
+## 8. 出问题时要什么材料
+
+1. `%LOCALAPPDATA%\Touchpad2Tablet\logs\app-*.log`（当天的那份）；
+2. 「设备测试 → 生成诊断报告」生成的 JSON；
+3. `dotnet --info` 与 Windows 版本；
+4. 复现步骤与当时的前台程序。
+
+这些足够定位绝大多数问题——协议层的问题还可以加跑一次 `usbip-selftest` 与 `pipeline-test`。
