@@ -184,6 +184,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 
 - [docs/VERIFY.md](docs/VERIFY.md) — 自己复核每一条验收（命令 + 期望输出）
 - [docs/PROJECT-STATUS.md](docs/PROJECT-STATUS.md) — 支持边界与未验证项（给接手的人看）
+- [docs/UPSTREAM-NOTES.md](docs/UPSTREAM-NOTES.md) — 读 osu!framework 源码得到的上游行为（设备选择、无静默超时、压力滞回、区域默认值）
 - [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) — 逐项验收记录（PASS / NOT TESTED / 证据）
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — 虚拟笔报告协议与实测结论
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — 虚拟数位板身份选择、驱动路线与参数映射

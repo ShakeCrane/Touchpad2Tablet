@@ -40,7 +40,6 @@ public partial class MainWindow : Window
     private long _singleFrames;
     private long _multiFrames;
     private long _penWrites;
-    private long _tabletHeartbeats;
     private readonly DispatcherTimer _statsTimer = new() { Interval = TimeSpan.FromSeconds(2) };
     private const int FrameLatencyMask = 255;
     private readonly int[] _frameLatencyMicroseconds = new int[256];
@@ -79,15 +78,7 @@ public partial class MainWindow : Window
     /// <summary>True once a position was published, so a lift can hover in place.</summary>
     private bool _tabletHasPosition;
 
-    /// <summary>Whether the last published tablet report had the tip down.</summary>
-    private bool _tabletTipDown;
 
-    /// <summary>
-    /// Keeps the virtual pen alive at its last position while the app is idle. Games hand the cursor back
-    /// to their mouse handler when a pen stops reporting, which is what makes the crosshair jump to the
-    /// physical mouse after the finger is lifted; a slow hover keeps the pen in charge instead.
-    /// </summary>
-    private System.Threading.Timer? _tabletHeartbeat;
     /// <summary>True while the virtual tablet backend is being started on the thread pool.</summary>
     private bool _tabletStartInFlight;
     /// <summary>
@@ -1250,45 +1241,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (useTablet)
-            StartTabletHeartbeat();
-
         StartBackgroundCaptureCore();
-    }
-
-    /// <summary>Starts the idle hover that keeps the virtual pen in range while the game is foreground.</summary>
-    private void StartTabletHeartbeat()
-    {
-        _tabletHeartbeat ??= new System.Threading.Timer(_ => TabletHeartbeatTick(), null, 60, 60);
-    }
-
-    private void StopTabletHeartbeat()
-    {
-        _tabletHeartbeat?.Dispose();
-        _tabletHeartbeat = null;
-    }
-
-    private void TabletHeartbeatTick()
-    {
-        try
-        {
-            if (!_serviceActive || _tablet is not { IsRunning: true } tablet)
-                return;
-
-            // Never invent a hover while the tip is pressed: that would lift a held click.
-            if (!_tabletHasPosition || _tabletTipDown)
-                return;
-
-            if (Environment.TickCount64 - _lastPenWriteTick < 120)
-                return;
-
-            tablet.Hover(_tabletX, _tabletY);
-            Interlocked.Add(ref _tabletHeartbeats, 1);
-        }
-        catch
-        {
-            // A heartbeat that cannot be published must never take the app down; the next tick retries.
-        }
     }
 
     /// <summary>Starts the virtual tablet off the UI thread and resumes capture when it is up.</summary>
@@ -1335,7 +1288,6 @@ public partial class MainWindow : Window
                     _tabletRetryAttempts = 0;
                     _tabletReattachAttempts = 0;
                     _lastTabletStartFailure = null;
-            StartTabletHeartbeat();
                     AppLog.Write("tablet backend: ready (" + detail + ")");
                 }
                 else
@@ -1518,7 +1470,6 @@ public partial class MainWindow : Window
                         _tabletX = (ushort)Math.Round(Math.Clamp(mapped.X, 0d, 1d) * TabletPenReport.MaxX);
                         _tabletY = (ushort)Math.Round(Math.Clamp(mapped.Y, 0d, 1d) * TabletPenReport.MaxY);
                         _tabletHasPosition = true;
-                        _tabletTipDown = tipDown;
                         tablet.Publish(
                             _tabletX,
                             _tabletY,
@@ -1546,7 +1497,6 @@ public partial class MainWindow : Window
                     else
                         _tablet?.Release();
 
-                    _tabletTipDown = false;
                     output?.Release();
                     _mouseGate?.ReleasePen();
                     if (contactCount > 1)
@@ -1987,7 +1937,6 @@ public partial class MainWindow : Window
         AppLog.Write($"latency: frame p50={FrameLatencyPercentile(0.50)}us p95={FrameLatencyPercentile(0.95)}us");
         AppLog.Write($"stats: frames={frames} single={Interlocked.Read(ref _singleFrames)} "
             + $"multi={Interlocked.Read(ref _multiFrames)} penWrites={penWrites} "
-            + $"heartbeats={Interlocked.Read(ref _tabletHeartbeats)} "
             + $"gateSuppressed={_mouseGate?.SuppressedCount} gatePassed={_mouseGate?.PassedCount} gatePromoted={_mouseGate?.PromotedCount}");
     }
 
@@ -2015,7 +1964,6 @@ public partial class MainWindow : Window
                 tablet.Hover(_tabletX, _tabletY);
             else
                 _tablet?.Release();
-            _tabletTipDown = false;
         }
         catch { }
         try { _vmultiOutput?.Release(); } catch { }
@@ -2160,8 +2108,6 @@ public partial class MainWindow : Window
     private void StopCapture()
     {
         _tabletStartInFlight = false;
-        StopTabletHeartbeat();
-        _tabletTipDown = false;
         _tabletHasPosition = false;
         Interlocked.Increment(ref _sessionGeneration);
         var receiver = _receiver;
