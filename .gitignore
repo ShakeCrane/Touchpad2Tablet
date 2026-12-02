@@ -14,3 +14,5 @@ release-staging/
 /memdiag/
 # the pinned USB/IP client installer is fetched at packaging time, not stored in history
 tools/drivers/*.exe
+/installer-output/
+/stage/
