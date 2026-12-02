@@ -214,7 +214,7 @@ listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md): touchpad parsing reu
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — pen report protocol and measurements
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — identity choice, driver route, parameter mapping
 - [docs/research/](docs/research/) — osu!/Windows input-chain research
-- [docs/RELEASE-NOTES-v1.1.1.md](docs/RELEASE-NOTES-v1.1.1.md) - **the driver ships with the package** (fixes issue #1): the USB/IP installer is in the zip, so offline installs work
+- [docs/RELEASE-NOTES-v1.1.1.md](docs/RELEASE-NOTES-v1.1.1.md) - the driver installer now fetches the latest GitHub release (fixes issue #1), update checker, multi-monitor refresh
 - [docs/RELEASE-NOTES-v1.1.0.md](docs/RELEASE-NOTES-v1.1.0.md) — **first stable release**: no UI freeze on deactivate, with the evidence matrix
 - [docs/RELEASE-NOTES-v1.0.14.md](docs/RELEASE-NOTES-v1.0.14.md) - fix the filter position when the output range and the virtual tablet are combined
 - [docs/RELEASE-NOTES-v1.0.13.md](docs/RELEASE-NOTES-v1.0.13.md) - trace-reports, a gesture replay probe, and the upstream notes
