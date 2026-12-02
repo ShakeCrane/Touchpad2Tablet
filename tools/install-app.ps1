@@ -33,6 +33,7 @@ param(
     [switch]$Purge,
     [switch]$Desktop,
     [switch]$Check,
+    [switch]$NoDriver,
     [string]$InstallDir = (Join-Path $env:LOCALAPPDATA 'Programs\Touchpad2Tablet')
 )
 
@@ -158,6 +159,38 @@ $installerScript = Join-Path $PSScriptRoot 'install-virtual-tablet.ps1'
 if (Test-Path $installerScript) {
     Copy-Item $installerScript $toolsDir -Force
     Write-Ok 'copied the virtual tablet driver installer'
+}
+
+# The virtual tablet is the default backend, so the driver is part of a complete installation: without it
+# the app would start and quietly produce nothing. Only a missing driver triggers the elevation prompt.
+if (-not $NoDriver) {
+    $usbip = Join-Path ${env:ProgramFiles} 'USBip\usbip.exe'
+    if (Test-Path $usbip) {
+        Write-Ok 'the USB/IP client driver is already installed'
+    }
+    else {
+        $driverScript = Join-Path $toolsDir 'install-virtual-tablet.ps1'
+        Write-Host ''
+        Write-Host 'The virtual tablet needs the signed USB/IP client driver.'
+        Write-Host 'Windows will ask for administrator permission once; nothing else here needs elevation.'
+        try {
+            $arguments = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$driverScript`"")
+            $process = Start-Process powershell.exe -Verb RunAs -Wait -PassThru -ArgumentList $arguments
+            if (Test-Path $usbip) {
+                Write-Ok 'virtual tablet driver installed'
+            }
+            elseif ($process.ExitCode -eq 0) {
+                Write-Warn2 'the driver installer reported success but usbip.exe was not found; a reboot may be required'
+            }
+            else {
+                Write-Warn2 "the driver installer exited with code $($process.ExitCode)"
+            }
+        }
+        catch {
+            Write-Warn2 "driver installation was skipped or denied: $($_.Exception.Message)"
+            Write-Warn2 'you can install it later with tools\install-virtual-tablet.ps1, or switch the app to the VMulti backend'
+        }
+    }
 }
 
 New-Item -ItemType Directory -Force -Path $StartMenuDir | Out-Null

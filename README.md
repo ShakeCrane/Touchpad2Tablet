@@ -98,7 +98,7 @@ powershell -ExecutionPolicy Bypass -File tools\install-app.ps1 -Purge     # 连�
 
 ### 想用 lazer 的 Tablet 设置（虚拟数位板后端）
 
-发布包已**自带**该驱动的安装器（`tools/drivers/`，离线可用），需要一次管理员操作安装（[usbip-win2](https://github.com/vadimgrn/usbip-win2)，WHLK 认证 / 微软签名，BSD-2-Clause）：
+运行 `tools\install-app.ps1` 时会**顺带安装**该驱动（会弹一次 UAC；已装则跳过）。也可以单独运行（[usbip-win2](https://github.com/vadimgrn/usbip-win2)，WHLK 认证 / 微软签名，BSD-2-Clause）：
 
 ```powershell
 # 在本软件目录下，以管理员身份打开 PowerShell
@@ -189,6 +189,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — 虚拟笔报告协议与实测结论
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — 虚拟数位板身份选择、驱动路线与参数映射
 - [docs/research/](docs/research/) — osu!lazer / osu!stable 输入链与 Windows 绝对笔注入调研
+- [docs/RELEASE-NOTES-v1.1.4.md](docs/RELEASE-NOTES-v1.1.4.md) — 虚拟数位板成为默认后端；安装版顺带装驱动；缺驱动时页内一键安装
 - [docs/RELEASE-NOTES-v1.1.3.md](docs/RELEASE-NOTES-v1.1.3.md) — 界面归一为四个页签、新增「一键配置」、首次运行自动配好
 - [docs/RELEASE-NOTES-v1.1.2.md](docs/RELEASE-NOTES-v1.1.2.md) — 绝对笔与触摸板不再抢光标（强制过滤）、钩子去锁、预览不再每帧投递
 - [docs/RELEASE-NOTES-v1.1.1.md](docs/RELEASE-NOTES-v1.1.1.md) — 驱动改为自动取 GitHub 最新版（解决 issue #1）、新增「检查更新」、双屏刷新与提示

@@ -39,11 +39,21 @@ internal sealed class VirtualTabletBackend : IDisposable
     /// </summary>
     public bool IsRunning => _server is { HasClient: true } && _port != 0;
 
-    /// <summary>Path of the USB/IP client, or null when the signed driver is not installed.</summary>
+    /// <summary>
+    /// Path of the USB/IP client, or null when the signed driver is not installed.
+    ///
+    /// The T2T_USBIP_PATH environment variable overrides the search when it is set: portable layouts and
+    /// custom driver locations exist, and a user should not have to move files into Program Files just to be
+    /// found. When the variable points at nothing, the app behaves exactly like "driver not installed".
+    /// </summary>
     public static string? ClientPath
     {
         get
         {
+            var overridePath = Environment.GetEnvironmentVariable("T2T_USBIP_PATH");
+            if (!string.IsNullOrWhiteSpace(overridePath))
+                return File.Exists(overridePath) ? overridePath : null;
+
             var candidates = new[]
             {
                 Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "USBip", "usbip.exe"),
