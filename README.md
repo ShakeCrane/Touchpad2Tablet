@@ -189,12 +189,10 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — 虚拟笔报告协议与实测结论
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — 虚拟数位板身份选择、驱动路线与参数映射
 - [docs/research/](docs/research/) — osu!lazer / osu!stable 输入链与 Windows 绝对笔注入调研
-- [docs/RELEASE-NOTES-v1.0.13.md](docs/RELEASE-NOTES-v1.0.13.md) — 异步启动的会话代数校验
-- [docs/RELEASE-NOTES-v1.0.7.md](docs/RELEASE-NOTES-v1.0.7.md) — 后端异步挂载、重挂载上限
-- [docs/RELEASE-NOTES-v1.0.6.md](docs/RELEASE-NOTES-v1.0.6.md) — 压力按后端换算、超时收紧
-- [docs/RELEASE-NOTES-v1.0.5.md](docs/RELEASE-NOTES-v1.0.5.md) — 钩子崩溃、幽灵设备、界面真实性
-- [docs/RELEASE-NOTES-v1.0.4.md](docs/RELEASE-NOTES-v1.0.4.md) — 用户级安装器
-- [docs/RELEASE-NOTES-v1.0.3.md](docs/RELEASE-NOTES-v1.0.3.md) — 首次运行自动选中触摸板
-- [docs/RELEASE-NOTES-v1.0.2.md](docs/RELEASE-NOTES-v1.0.2.md) — 锁屏/重挂载/空引用等崩溃类修复
-- [docs/RELEASE-NOTES-v1.0.1.md](docs/RELEASE-NOTES-v1.0.1.md) — 卸载即释放、断开检测、重试
-- [docs/RELEASE-NOTES-v1.0.0.md](docs/RELEASE-NOTES-v1.0.0.md) — 首个正式版说明
+- [docs/RELEASE-NOTES-v1.0.13.md](docs/RELEASE-NOTES-v1.0.13.md) — `--trace-reports`、手势回放探针、上游机制笔记
+- [docs/RELEASE-NOTES-v1.0.12.md](docs/RELEASE-NOTES-v1.0.12.md) — 空闲不再每 250ms 重绘：GC 对象停止增长、内存持平
+- [docs/RELEASE-NOTES-v1.0.11.md](docs/RELEASE-NOTES-v1.0.11.md) — 触点测试独立开关、设备页左右分栏+智能检查、对齐预设、多屏输出范围
+- [docs/RELEASE-NOTES-v1.0.10.md](docs/RELEASE-NOTES-v1.0.10.md) — 改为不压缩单文件：多 1.5MB 下载，换回 80MB 内存
+- [docs/RELEASE-NOTES-v1.0.9.md](docs/RELEASE-NOTES-v1.0.9.md) — 延迟统计：把"输出写入有多快"测成数字
+- [docs/RELEASE-NOTES-v1.0.8.md](docs/RELEASE-NOTES-v1.0.8.md) — 异步启动与用户操作的竞态（会话代数校验）
+- 更早的发布说明：`docs/RELEASE-NOTES-v1.0.0.md` … `v1.0.7.md`

@@ -214,12 +214,10 @@ listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md): touchpad parsing reu
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — pen report protocol and measurements
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — identity choice, driver route, parameter mapping
 - [docs/research/](docs/research/) — osu!/Windows input-chain research
-- [docs/RELEASE-NOTES-v1.0.13.md](docs/RELEASE-NOTES-v1.0.13.md) — session generation check for the async start
-- [docs/RELEASE-NOTES-v1.0.7.md](docs/RELEASE-NOTES-v1.0.7.md) — async attach, bounded re-attach
-- [docs/RELEASE-NOTES-v1.0.6.md](docs/RELEASE-NOTES-v1.0.6.md) — per-backend pressure scaling, shorter stalls
-- [docs/RELEASE-NOTES-v1.0.5.md](docs/RELEASE-NOTES-v1.0.5.md) — hook crash, phantom device, honest UI
-- [docs/RELEASE-NOTES-v1.0.4.md](docs/RELEASE-NOTES-v1.0.4.md) — per-user installer
-- [docs/RELEASE-NOTES-v1.0.3.md](docs/RELEASE-NOTES-v1.0.3.md) — first run selects a touchpad
-- [docs/RELEASE-NOTES-v1.0.2.md](docs/RELEASE-NOTES-v1.0.2.md) — crash-class fixes (lock, re-attach, null deref)
-- [docs/RELEASE-NOTES-v1.0.1.md](docs/RELEASE-NOTES-v1.0.1.md) — release-before-detach, detach detection, retries
-- [docs/RELEASE-NOTES-v1.0.0.md](docs/RELEASE-NOTES-v1.0.0.md) — the first stable release
+- [docs/RELEASE-NOTES-v1.0.13.md](docs/RELEASE-NOTES-v1.0.13.md) - trace-reports, a gesture replay probe, and the upstream notes
+- [docs/RELEASE-NOTES-v1.0.12.md](docs/RELEASE-NOTES-v1.0.12.md) - no more 250 ms status re-render: GC objects stop growing, memory flat
+- [docs/RELEASE-NOTES-v1.0.11.md](docs/RELEASE-NOTES-v1.0.11.md) - standalone touch test, split device page with smart checks, area alignment, output range
+- [docs/RELEASE-NOTES-v1.0.10.md](docs/RELEASE-NOTES-v1.0.10.md) - uncompressed single file: +1.5 MB download for 80 MB less RAM
+- [docs/RELEASE-NOTES-v1.0.9.md](docs/RELEASE-NOTES-v1.0.9.md) - latency statistics make "how fast is the write" a number
+- [docs/RELEASE-NOTES-v1.0.8.md](docs/RELEASE-NOTES-v1.0.8.md) - race between async startup and user actions (session generation check)
+- Older notes: `docs/RELEASE-NOTES-v1.0.0.md` ... `v1.0.7.md`
