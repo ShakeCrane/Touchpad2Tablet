@@ -63,6 +63,7 @@ public partial class MainWindow : Window
     private bool _penHeldStale;
     /// <summary>Set when the touchpad reported its own removal; cleared by a device refresh.</summary>
     private bool _deviceRemoved;
+    private volatile bool _captureStopping;
 
     /// <summary>
     /// Mirrors IsVisible for the frame thread, which may not touch WPF state.
@@ -71,10 +72,15 @@ public partial class MainWindow : Window
 
     /// <summary>True while a preview render is already queued, so frames cannot pile up on the UI thread.</summary>
     private volatile bool _previewPostPending;
+    private long _lastPreviewRender;
 
-    /// <summary>Newest frame handed to the preview; replaced as a reference, never mutated.</summary>
-    private volatile IReadOnlyList<TouchPoint>? _pendingPreviewPoints;
-    private volatile uint _pendingPreviewContacts;
+    /// <summary>
+    /// Newest frame handed to the preview. Points and contact count travel together so a render can never
+    /// show a finger from one frame with the count from another.
+    /// </summary>
+    private sealed record PreviewFrame(IReadOnlyList<TouchPoint> Points, uint Contacts);
+
+    private volatile PreviewFrame? _pendingPreview;
     private bool _updateCheckRunning;
     /// <summary>
     /// True while the user is running the touch test from the device page. It listens to the touchpad and
@@ -117,6 +123,7 @@ public partial class MainWindow : Window
     private bool _loading = true;
     private bool _updatingRange;
     private bool _allowExit;
+    private DispatcherTimer? _saveDebounce;
     private string? _reportPath;
     private string? _reportJson;
     private readonly Dictionary<uint, Ellipse> _touchDots = new();
@@ -158,6 +165,7 @@ public partial class MainWindow : Window
         _statsTimer.Tick += StatsTimer_Tick;
         Loaded += MainWindow_Loaded;
         IsVisibleChanged += Window_IsVisibleChanged;
+        StateChanged += Window_StateChanged;
         Closing += MainWindow_Closing;
 
         // Locking the screen, switching user or suspending must not leave a pen mounted over a screen
@@ -1224,6 +1232,30 @@ public partial class MainWindow : Window
 
     private void SaveSettings()
     {
+        // Coalesce bursts: dragging a slider fires ValueChanged dozens of times per second, and a save is a
+        // directory check, a backup copy, a write and a move - tens of milliseconds of synchronous disk work
+        // on the UI thread. The in-memory settings are always current; only the file lags, and Closing
+        // flushes it.
+        _saveDebounce ??= CreateSaveDebounce();
+        _saveDebounce.Stop();
+        _saveDebounce.Start();
+    }
+
+    private DispatcherTimer CreateSaveDebounce()
+    {
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            SaveSettingsNow();
+        };
+        return timer;
+    }
+
+    /// <summary>Writes the settings immediately, e.g. when the window is closing.</summary>
+    private void SaveSettingsNow()
+    {
+        _saveDebounce?.Stop();
         try
         {
             SettingsStore.Save(_settings);
@@ -1387,6 +1419,13 @@ public partial class MainWindow : Window
             if (outputEnabled && gateRequired && _mouseGate is null)
             {
                 _mouseGate = NativeMouseGate.TryInstall(out var gateError);
+        if (_mouseGate is not null)
+        {
+            // Enable it here as well: UpdateActivationStatus() short-circuits when its rendered snapshot did
+            // not change, which happens on every restart with identical settings, and then the new hook
+            // would sit installed but switched off (measured once as "installed" with zero suppressions).
+            _mouseGate.SetEnabled(gateRequired && outputEnabled);
+        }
                 if (useTablet && !_settings.SuppressNativeMouseMove)
                     AppLog.Write("mouse gate installed (forced): the virtual tablet is an absolute pen and "
                         + "must not be mixed with the touchpad's own relative movement");
@@ -1427,9 +1466,21 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
+            // Drop the half-built receiver properly: it owns a raw-input window, its own thread and the
+            // global hotkey, and leaking those makes every later start fail with "hotkey already registered".
+            try
+            {
+                _receiver?.Dispose();
+            }
+            catch
+            {
+                // Nothing useful can be done if even disposal throws.
+            }
+
             _receiver = null;
             try { _vmultiOutput?.Dispose(); } catch { }
             _vmultiOutput = null;
+        _captureStopping = false;
             try { _tablet?.Dispose(); } catch { }
             _tablet = null;
             _receiverStartFailed = true;
@@ -1542,7 +1593,12 @@ public partial class MainWindow : Window
             }
             catch (Exception ex)
             {
-                Dispatcher.BeginInvoke(new Action(() => HandleVMultiOutputFailure(ex)));
+                // A teardown that races a frame is not a backend failure: reporting it as one would set
+                // _vmultiReconnectRequired and disable VMulti for the rest of the session.
+                if (_captureStopping)
+                    AppLog.Write("frame dropped during capture stop: " + ex.GetType().Name);
+                else
+                    Dispatcher.BeginInvoke(new Action(() => HandleVMultiOutputFailure(ex)));
             }
         }
 
@@ -1550,24 +1606,30 @@ public partial class MainWindow : Window
         // Posting one work item per frame (up to several hundred per second) kept the UI thread busy even
         // while the window was hidden; now at most one render is queued and nothing is posted when nobody
         // can see the result.
-        _pendingPreviewPoints = points;
-        _pendingPreviewContacts = contactCount;
+        _pendingPreview = new PreviewFrame(points, contactCount);
 
-        if (!_previewVisible || _previewPostPending)
+        // Rate limit to roughly one render per display frame, and never render for a window nobody can see
+        // (minimised windows still report IsVisible, and AlwaysOn keeps frames coming while the app is up).
+        if (!_previewVisible || _previewPostPending || IsMinimized)
+            return;
+
+        var now = Environment.TickCount64;
+        if (now - _lastPreviewRender < 16)
             return;
 
         _previewPostPending = true;
         Dispatcher.BeginInvoke(new Action(() =>
         {
             _previewPostPending = false;
-            var latest = _pendingPreviewPoints;
-            if (_receiver is null || latest is null || !IsVisible)
+            var latest = _pendingPreview;
+            if (_receiver is null || latest is null || !IsVisible || IsMinimized)
                 return;
 
-            UpdateAreaPreviewDot(latest, _pendingPreviewContacts);
+            _lastPreviewRender = Environment.TickCount64;
+            UpdateAreaPreviewDot(latest.Points, latest.Contacts);
 
             if (DeviceTestTab.IsSelected)
-                UpdateTouchPreview(latest, _pendingPreviewContacts);
+                UpdateTouchPreview(latest.Points, latest.Contacts);
         }));
     }
 
@@ -1675,11 +1737,10 @@ public partial class MainWindow : Window
     /// </summary>
     private void DeviceTestTab_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
     {
+        // Hiding to the tray must not silently end a running test: only leaving the page does. The tab
+        // keeps its state, so the user comes back to a live test instead of a frozen one.
         if (e.NewValue is not true)
-        {
-            StopTouchTestIfIdle();
             return;
-        }
 
         UpdateTouchTestButton();
         UpdateChecklist(force: true);
@@ -2055,6 +2116,10 @@ public partial class MainWindow : Window
             AppLog.Write($"virtual tablet still detached after {MaxTabletReattachAttempts} attempts; "
                 + "leaving capture stopped until the activation state changes");
             _receiverStartFailed = true;
+
+            // Actually latch it. Without this the 250 ms watchdog restarted capture within seconds, which
+            // turned "give up" into an endless attach/detach loop against the driver.
+            _receiverRetryAfterUtc = DateTime.MaxValue;
             StopCapture();
             UpdateActivationStatus();
             return;
@@ -2168,18 +2233,26 @@ public partial class MainWindow : Window
 
     private void StopCapture()
     {
-        _tabletStartInFlight = false;
+        // _tabletStartInFlight is deliberately left alone: an attach may still be running on the pool, and
+        // clearing the flag here is what let a second Start() race it over the fixed USB/IP port. The async
+        // completion always clears it.
         _tabletHasPosition = false;
         Interlocked.Increment(ref _sessionGeneration);
         var receiver = _receiver;
         var wasCapturing = receiver is not null;
         _receiver = null;
 
-        // Order matters: stop filtering and release the pen before the raw input window goes away.
+        // Order matters twice over: mark the session as stopping so an in-flight frame keeps quiet, then
+        // stop the producer before its sinks are disposed, and only then filter/release.
+        _captureStopping = true;
+
         var sessionSummary = $"capture stop: frames={Interlocked.Read(ref _frameCount)} "
             + $"single={Interlocked.Read(ref _singleFrames)} multi={Interlocked.Read(ref _multiFrames)} "
             + $"penWrites={Interlocked.Read(ref _penWrites)} "
             + $"gateSuppressed={_mouseGate?.SuppressedCount} gatePassed={_mouseGate?.PassedCount} gatePromoted={_mouseGate?.PromotedCount}";
+        try { receiver?.Dispose(); } catch (Exception ex) { AppLog.Write("receiver dispose failed: " + ex.Message); }
+        receiver = null;
+
         DisposeMouseGate();
         try { _tablet?.Release(); } catch { }
         try { _tablet?.Stop(); } catch { }
@@ -2293,9 +2366,42 @@ public partial class MainWindow : Window
         }
     }
 
+    private bool _vmultiStatusInFlight;
+
+    /// <summary>
+    /// Refreshes the driver card. The probe enumerates HID devices, so it runs on the thread pool and the
+    /// result is applied back on the UI thread; doing it inline froze the window whenever a game was
+    /// entered or left.
+    /// </summary>
     private void RefreshVMultiStatus()
     {
-        var status = VMultiDriverManager.GetStatus();
+        if (_vmultiStatusInFlight)
+            return;
+
+        _vmultiStatusInFlight = true;
+        _ = Task.Run(() =>
+        {
+            VMultiDriverStatus status;
+            try
+            {
+                status = VMultiDriverManager.GetStatus();
+            }
+            catch
+            {
+                _vmultiStatusInFlight = false;
+                return;
+            }
+
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                _vmultiStatusInFlight = false;
+                ApplyVMultiStatus(status);
+            }));
+        });
+    }
+
+    private void ApplyVMultiStatus(VMultiDriverStatus status)
+    {
 
         // When the virtual tablet owns the pen, this card must describe that device instead of
         // claiming a live VMulti channel: the two backends are mutually exclusive and users read
@@ -2692,6 +2798,10 @@ public partial class MainWindow : Window
     private void Window_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e) =>
         _previewVisible = e.NewValue is true;
 
+    private bool IsMinimized => WindowState == WindowState.Minimized;
+
+    private void Window_StateChanged(object? sender, EventArgs e) => _previewVisible = IsVisible && !IsMinimized;
+
     private void MainWindow_DisplaySettingsChanged(object? sender, EventArgs e)
     {
         Dispatcher.BeginInvoke(new Action(() =>
@@ -2757,6 +2867,11 @@ public partial class MainWindow : Window
 
     private void MainWindow_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
+        // A settings write may still be waiting on the debounce timer; flush it so a quick exit keeps the
+        // last change.
+        if (_saveDebounce?.IsEnabled == true)
+            SaveSettingsNow();
+
         if (!_allowExit)
         {
             e.Cancel = true;

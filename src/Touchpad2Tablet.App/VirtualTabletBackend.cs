@@ -104,11 +104,41 @@ internal sealed class VirtualTabletBackend : IDisposable
     /// Starts the server and attaches the device, waiting until Windows really has the HID
     /// collection. Returns false with a reason in <see cref="Detail"/> when anything fails.
     /// </summary>
+    /// <summary>Serialises attach/detach across instances: the USB/IP server binds a fixed port.</summary>
+    private static readonly SemaphoreSlim StartGate = new(1, 1);
+
     public bool Start()
     {
-        // A stop queued moments ago may still be detaching this device; waiting here avoids an
-        // attach that fails only because the old session is still being torn down.
-        WaitForShutdown(TimeSpan.FromSeconds(5));
+        // One start at a time. Without this, a second Start() during an in-flight attach binds the same
+        // fixed port, fails, and its failure path detaches the device the first attempt had just mounted.
+        // Bounded: a wedged attach must not make every later start wait for ever. Only background threads
+        // call Start(), so waiting here can never freeze the window.
+        if (!StartGate.Wait(TimeSpan.FromSeconds(20)))
+        {
+            Detail = "上一次虚拟数位板挂载还没结束，本次跳过。";
+            return false;
+        }
+
+        try
+        {
+            return StartCore();
+        }
+        finally
+        {
+            StartGate.Release();
+        }
+    }
+
+    private bool StartCore()
+    {
+        // A stop queued moments ago may still be detaching this device. Wait for it and, if it does not
+        // finish, refuse to attach: a late "detach -p N" would tear down the device we just mounted,
+        // because the port number gets reused.
+        if (!WaitForShutdown(TimeSpan.FromSeconds(8)))
+        {
+            Detail = "上一次卸载还没完成，本次不挂载虚拟数位板（避免端口号复用把新设备拆掉）。";
+            return false;
+        }
 
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (IsRunning)
@@ -132,7 +162,18 @@ internal sealed class VirtualTabletBackend : IDisposable
             }
 
             var server = new UsbIpServer();
-            server.Start();
+            var serverBound = false;
+            try
+            {
+                server.Start();
+                serverBound = true;
+            }
+            catch
+            {
+                serverBound = false;
+                throw;
+            }
+
             _server = server;
 
             // Out of range until the first real frame arrives.
@@ -142,9 +183,12 @@ internal sealed class VirtualTabletBackend : IDisposable
                 client, $"attach -r 127.0.0.1 -b {BusId} -t", TimeSpan.FromSeconds(8));
             if (exitCode != 0 || !TryParseAttachedPort(output, out var port))
             {
-                // The CLI can have attached the device before failing or timing out, and then we do
-                // not know its port. Look it up by identity so no phantom pen stays in the system.
-                TryDetachOurDevice(client);
+                // The CLI can have attached the device before failing or timing out, and then we do not
+                // know its port. Look it up by identity so no phantom pen stays in the system - but only
+                // when this attempt really created the server: if binding failed (another instance owns the
+                // port) the mounted device belongs to that instance, not to us.
+                if (serverBound)
+                    TryDetachOurDevice(client);
                 Detail = "attach 失败：" + (output.Trim() is { Length: > 0 } text ? text : $"exit {exitCode}");
                 Stop();
                 return false;
@@ -246,40 +290,51 @@ internal sealed class VirtualTabletBackend : IDisposable
             await ShutdownGate.WaitAsync().ConfigureAwait(false);
             try
             {
+                // The driver call gets its own guard: if usbip.exe has been uninstalled or renamed, the
+                // listener below must still be released, otherwise port 3240 stays taken for the whole
+                // process lifetime and every later start fails with no explanation.
                 if (client is not null)
                 {
-                    if (port != 0)
-                        RunClient(client, $"detach -p {port}", TimeSpan.FromSeconds(8));
-                    else
-                        TryDetachOurDevice(client);
-                }
-
-                if (server is not null)
-                {
                     try
                     {
-                        await server.StopAsync().ConfigureAwait(false);
+                        if (port != 0)
+                            RunClient(client, $"detach -p {port}", TimeSpan.FromSeconds(8));
+                        else
+                            TryDetachOurDevice(client);
                     }
-                    catch
+                    catch (Exception ex)
                     {
-                    }
-
-                    try
-                    {
-                        await server.DisposeAsync().ConfigureAwait(false);
-                    }
-                    catch
-                    {
+                        AppLog.Write("usbip detach failed (continuing with the listener teardown): " + ex.Message);
                     }
                 }
-            }
-            catch
-            {
-                // Nothing here is allowed to surface: the session is already over.
             }
             finally
             {
-                ShutdownGate.Release();
+                try
+                {
+                    if (server is not null)
+                    {
+                        try
+                        {
+                            await server.StopAsync().ConfigureAwait(false);
+                        }
+                        catch
+                        {
+                        }
+
+                        try
+                        {
+                            await server.DisposeAsync().ConfigureAwait(false);
+                        }
+                        catch
+                        {
+                        }
+                    }
+                }
+                finally
+                {
+                    ShutdownGate.Release();
+                }
             }
         });
     }
