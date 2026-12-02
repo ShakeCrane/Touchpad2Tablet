@@ -63,6 +63,11 @@ Source: "{#SourceDir}\LICENSE-*.txt"; DestDir: "{app}"; Flags: ignoreversion ski
 Source: "{#SourceDir}\NOTICE-*.txt"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "{#SourceDir}\tools\install-virtual-tablet.ps1"; DestDir: "{app}\tools"; Flags: ignoreversion
 
+[InstallDelete]
+; The older script-based installer put its shortcut straight into Programs; this one uses a group
+; folder. Without this line an upgrade leaves a dead shortcut behind next to the new one.
+Type: files; Name: "{userprograms}\Touchpad2Tablet.lnk"
+
 [Registry]
 ; A previous script-based install leaves a separate uninstall entry behind for the same directory, which
 ; makes the product appear twice in "Apps & features" and lets two uninstallers fight over one folder.
