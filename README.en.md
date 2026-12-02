@@ -60,6 +60,13 @@ unmounts the virtual device immediately.
   *click on contact* (tablet-style tap).
 - **Area mapping**: left/top offset plus width/height percentages, X/Y inversion, ±45° rotation, with a
   **live preview** that shows physical size and the current finger position.
+- **One-click alignment**: fill / 16:9 / 4:3 / 1:1 / the current output display's aspect - picks a centred
+  region of that shape on the pad.
+- **Output range**: the whole virtual desktop, the primary display, or one specific display.
+- **Standalone touch test** on the device page: a listen-only session that opens no output backend, installs
+  no mouse filter and is independent of the activation mode.
+- **Rescue paths**: `--safe` (ignores dangerous settings and writes nothing), automatic recovery from a
+  degenerate mapping area, and a `settings.json.bak` written before every save.
 - **Native input filter**: filters the touchpad's own relative motion only while the app works, only
   swallows pen-promoted events, never real mouse buttons, and expires 250 ms after the last pen report.
 - **Four activation modes**: always on / whitelist (default) / blacklist / always off, switchable from
