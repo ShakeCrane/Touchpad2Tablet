@@ -1454,15 +1454,16 @@ public partial class MainWindow : Window
                 if (TouchpadControl.Enabled && contactCount == 1 && points.Length == 1)
                 {
                     var mapped = CoordinateMapper.Map(points[0], _settings);
-                    var x = (ushort)Math.Round(Math.Clamp(mapped.X, 0d, 1d) * 32767d);
-                    var y = (ushort)Math.Round(Math.Clamp(mapped.Y, 0d, 1d) * 32767d);
                     var tipDown = _penClicks.OnFrame(mapped.X, mapped.Y);
 
                     // VMulti/OS absolute input spans the whole virtual desktop, so restricting the pen to
                     // one display means publishing inside that display's share of the desktop. The
                     // virtual tablet keeps the plain 0..1 range: there the game's own Tablet area decides
-                    // where on screen the pen lands.
-                    var (mappedForOutput, gateMapped) = ApplyOutputMonitor(mapped);
+                    // where on screen the pen lands, and applying the display remap to it would only
+                    // shrink the tablet's usable area. The mouse filter has to compare against whichever
+                    // position is actually published, otherwise it guards the wrong pixel.
+                    var usingTablet = _tablet is { IsRunning: true };
+                    var (mappedForOutput, gateMapped) = usingTablet ? (mapped, mapped) : ApplyOutputMonitor(mapped);
                     if (_tablet is { IsRunning: true } tablet)
                     {
                         // The stored pressure is 15-bit (the VMulti pen's range). The tablet report is
