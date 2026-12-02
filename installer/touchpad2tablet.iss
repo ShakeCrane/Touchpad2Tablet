@@ -1,4 +1,4 @@
-; Touchpad2Tablet installer.
+﻿; Touchpad2Tablet installer.
 ;
 ; Per-user by design: everything the app needs (the exe, the scripts, the shortcuts) lives under
 ; %LOCALAPPDATA%, so installing and upgrading never needs an administrator. The one thing that does need
@@ -43,7 +43,9 @@ LicenseFile=..\LICENSE
 MinVersion=10.0.17763
 
 [Languages]
-Name: "chinesesimplified"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
+; Inno Setup 6 does not ship a Simplified Chinese message file (it lives in the unofficial translations
+; project), so the wizard itself is English. Everything the wizard shows from this script - task names,
+; status messages - is written in Chinese where it matters, and the application is Chinese throughout.
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
