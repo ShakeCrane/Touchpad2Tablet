@@ -215,7 +215,7 @@ listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md): touchpad parsing reu
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — identity choice, driver route, parameter mapping
 - [docs/research/](docs/research/) — osu!/Windows input-chain research
 - [docs/RELEASE-NOTES-v1.1.0.md](docs/RELEASE-NOTES-v1.1.0.md) — **first stable release**: no UI freeze on deactivate, with the evidence matrix
-- [docs/RELEASE-NOTES-v1.1.0.md](docs/RELEASE-NOTES-v1.1.0.md) - fix the filter position when the output range and the virtual tablet are combined
+- [docs/RELEASE-NOTES-v1.0.14.md](docs/RELEASE-NOTES-v1.0.14.md) - fix the filter position when the output range and the virtual tablet are combined
 - [docs/RELEASE-NOTES-v1.0.13.md](docs/RELEASE-NOTES-v1.0.13.md) - trace-reports, a gesture replay probe, and the upstream notes
 - [docs/RELEASE-NOTES-v1.0.12.md](docs/RELEASE-NOTES-v1.0.12.md) - no more 250 ms status re-render: GC objects stop growing, memory flat
 - [docs/RELEASE-NOTES-v1.0.11.md](docs/RELEASE-NOTES-v1.0.11.md) - standalone touch test, split device page with smart checks, area alignment, output range
