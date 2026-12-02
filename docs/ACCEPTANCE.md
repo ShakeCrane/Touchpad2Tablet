@@ -82,7 +82,8 @@
 | 区域退化自动回退 | **PASS（仪器）** | 手写 `40,40 2x2` 的细条区域后启动：日志 `mapping area looked unusable (40,40 2x2); falling back to the full area`，设置被复位为 `0,0 100x100`，并生成 `settings.json.bak` |
 | 空闲资源（两处修复后） | **PASS（仪器）** | ① 句柄/GDI/USER 在 60 分钟内**完全不变**（780 / 36 / 50）；② 修复前 GC 堆每 12 分钟增加约 **2 700 个对象**（250ms 看门狗无条件重绘状态文本）；改为"内容没变就不渲染"后，同样 12 分钟对象数 **51 274 → 50 192（反而减少）**、私有内存 125.3 → 124.8MB 持平；③ 空闲 CPU 0.1–0.3% 单核。诊断方法：`dotnet-gcdump collect/report` 对比两次快照 + `tools/gui-res.ps1` |
 | 干净机**构建**（CI） | **PASS（CI）** | GitHub Actions `windows-latest`：86/86 单测通过 → 自包含发布 → 打包上传（`Build` 与 `Release` 两个工作流均 success） |
-| 锁屏 / 休眠（实机） | **NOT TESTED** | 账户需要密码且未配置自动登录，锁屏后无法在无人值守时解锁，因此没有执行；对应代码与崩溃兜底见 C 表上一行 |
+| 锁屏期间软件保持休眠 | **PASS（仪器，锁定态启动）** | 会话被锁（`LogonUI` 在运行、`GetForegroundWindow()=0`）时启动应用，并把运行模式设为「总是开启」：日志只有 `devices: … / started … / output monitor: all` 三行，**没有** `capture start`、**没有**挂载虚拟数位板（`usbip port` 为空）、CPU 0%、句柄与私有内存持平。原因是有意为之：`ActivationPolicy` 对「总是开启」也要求前台可读（`isOwnProcess || processName is not null`），锁屏时前台不可读 → 判定为不激活，避免把笔留在用户看不见的屏幕上 |
+| 激活状态下被锁屏 / 休眠 | **NOT TESTED** | 需要"运行中 → 锁屏"的真实切换；本机账户有密码，锁屏后无法在无人值守时解锁，因此未执行。代码路径：`SystemEvents.SessionSwitch` → `SuspendForSession` → 停采集并卸载设备 |
 | 干净机**运行**安装/卸载/签名流程 | **NOT TESTED** | 无第二台机器；本机已是"设备已发过一次"的状态 |
 
 ## D. 复现命令
