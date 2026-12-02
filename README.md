@@ -98,7 +98,7 @@ powershell -ExecutionPolicy Bypass -File tools\install-app.ps1 -Purge     # 连�
 
 ### 想用 lazer 的 Tablet 设置（虚拟数位板后端）
 
-需要一次管理员操作安装已签名的 USB/IP 客户端驱动（[usbip-win2](https://github.com/vadimgrn/usbip-win2)，WHLK 认证 / 微软签名，BSD-2-Clause）：
+发布包已**自带**该驱动的安装器（`tools/drivers/`，离线可用），需要一次管理员操作安装（[usbip-win2](https://github.com/vadimgrn/usbip-win2)，WHLK 认证 / 微软签名，BSD-2-Clause）：
 
 ```powershell
 # 在本软件目录下，以管理员身份打开 PowerShell
@@ -189,6 +189,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — 虚拟笔报告协议与实测结论
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — 虚拟数位板身份选择、驱动路线与参数映射
 - [docs/research/](docs/research/) — osu!lazer / osu!stable 输入链与 Windows 绝对笔注入调研
+- [docs/RELEASE-NOTES-v1.1.1.md](docs/RELEASE-NOTES-v1.1.1.md) — **驱动随包分发**（解决 issue #1）：zip 内含 USB/IP 安装器，离线可装
 - [docs/RELEASE-NOTES-v1.1.0.md](docs/RELEASE-NOTES-v1.1.0.md) — **第一个稳定版**：失活不再冻结界面，附稳定版证据矩阵
 - [docs/RELEASE-NOTES-v1.0.14.md](docs/RELEASE-NOTES-v1.0.14.md) — 修「输出范围」与虚拟数位板同时使用时的过滤坐标不一致
 - [docs/RELEASE-NOTES-v1.0.13.md](docs/RELEASE-NOTES-v1.0.13.md) — `--trace-reports`、手势回放探针、上游机制笔记

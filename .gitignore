@@ -12,3 +12,5 @@ release-staging/
 *.bmp
 /release/
 /memdiag/
+# the pinned USB/IP client installer is fetched at packaging time, not stored in history
+tools/drivers/*.exe
