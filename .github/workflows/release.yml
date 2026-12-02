@@ -59,6 +59,26 @@ jobs:
             "ASSET_NAME=$asset" | Out-File -FilePath "$env:GITHUB_ENV" -Append
           }
 
+      - name: Build the Windows installer
+        shell: pwsh
+        run: |
+          # Inno Setup turns the same stage directory into a double-click installer, so a player never has
+          # to open PowerShell. The per-user install needs no administrator; only the optional driver task
+          # elevates, and it does that through the shipped script.
+          choco install innosetup --no-progress -y | Out-Null
+          $iscc = (Get-ChildItem 'C:\Program Files*\Inno Setup*\ISCC.exe' | Select-Object -First 1).FullName
+          if (-not $iscc) { throw 'ISCC.exe not found after installing Inno Setup' }
+
+          $version = "${{ github.ref_name }}"
+          $stage = Join-Path $PWD "release-package/Touchpad2Tablet-$version"
+          & $iscc "/DAppVersion=$version" "/DSourceDir=$stage" 'installer/touchpad2tablet.iss'
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit code $LASTEXITCODE" }
+
+          $setup = Get-ChildItem installer-output -Filter '*-setup.exe' | Select-Object -First 1
+          if (-not $setup) { throw 'the installer was not produced' }
+          $hash = (Get-FileHash $setup.FullName -Algorithm SHA256).Hash
+          Write-Host ("Created {0} ({1:N1} MB, sha256 {2})" -f $setup.Name, ($setup.Length / 1MB), $hash)
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
@@ -67,4 +87,6 @@ jobs:
           generate_release_notes: false
           draft: false
           prerelease: false
-          files: Touchpad2Tablet-*-win-x64.zip
+          files: |
+            Touchpad2Tablet-*-win-x64.zip
+            installer-output/Touchpad2Tablet-*-setup.exe

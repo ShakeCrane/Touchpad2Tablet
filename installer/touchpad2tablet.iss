@@ -1,0 +1,84 @@
+; Touchpad2Tablet installer.
+;
+; Per-user by design: everything the app needs (the exe, the scripts, the shortcuts) lives under
+; %LOCALAPPDATA%, so installing and upgrading never needs an administrator. The one thing that does need
+; one - the kernel driver for the virtual tablet - is an optional task that elevates on its own through
+; the shipped script, which is also what keeps this installer honest about what it is doing.
+
+#ifndef AppVersion
+  #define AppVersion "0.0.0"
+#endif
+
+#ifndef SourceDir
+  #define SourceDir "..\stage"
+#endif
+
+[Setup]
+AppId={{8F2B7A54-3C4D-4E8B-9A61-2D7F4C1B9E30}
+AppName=Touchpad2Tablet
+AppVersion={#AppVersion}
+AppVerName=Touchpad2Tablet {#AppVersion}
+AppPublisher=ShakeCrane
+AppPublisherURL=https://github.com/ShakeCrane/Touchpad2Tablet
+AppSupportURL=https://github.com/ShakeCrane/Touchpad2Tablet/issues
+AppUpdatesURL=https://github.com/ShakeCrane/Touchpad2Tablet/releases
+DefaultDirName={autopf}\Touchpad2Tablet
+DefaultGroupName=Touchpad2Tablet
+DisableProgramGroupPage=yes
+UninstallDisplayName=Touchpad2Tablet
+UninstallDisplayIcon={app}\Touchpad2Tablet.exe
+PrivilegesRequired=lowest
+PrivilegesRequiredOverridesAllowed=dialog
+OutputDir=..\installer-output
+OutputBaseFilename=Touchpad2Tablet-{#AppVersion}-setup
+SetupIconFile=..\assets\icon.ico
+Compression=lzma2/max
+SolidCompression=yes
+WizardStyle=modern
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+CloseApplications=yes
+RestartApplications=no
+LicenseFile=..\LICENSE
+MinVersion=10.0.17763
+
+[Languages]
+Name: "chinesesimplified"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
+Name: "english"; MessagesFile: "compiler:Default.isl"
+
+[Tasks]
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+Name: "installdriver"; Description: "安装虚拟数位板驱动（需要一次管理员授权，推荐）"; GroupDescription: "虚拟数位板："; Flags: checkedonce
+
+[Files]
+Source: "{#SourceDir}\Touchpad2Tablet.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SourceDir}\README.md"; DestDir: "{app}"; Flags: ignoreversion isreadme
+Source: "{#SourceDir}\README.en.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SourceDir}\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SourceDir}\THIRD-PARTY-NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SourceDir}\RELEASE-NOTES.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SourceDir}\LICENSE-*.txt"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
+Source: "{#SourceDir}\NOTICE-*.txt"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
+Source: "{#SourceDir}\tools\*.ps1"; DestDir: "{app}\tools"; Flags: ignoreversion
+
+[Icons]
+Name: "{group}\Touchpad2Tablet"; Filename: "{app}\Touchpad2Tablet.exe"
+Name: "{group}\{cm:UninstallProgram,Touchpad2Tablet}"; Filename: "{uninstallexe}"
+Name: "{autodesktop}\Touchpad2Tablet"; Filename: "{app}\Touchpad2Tablet.exe"; Tasks: desktopicon
+
+[Run]
+; The driver script elevates itself when it needs to, so this row runs as the plain user.
+Filename: "powershell.exe"; \
+  Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\tools\install-virtual-tablet.ps1"""; \
+  StatusMsg: "正在安装虚拟数位板驱动（如出现询问请允许）…"; \
+  Flags: runascurrentuser waituntilterminated; Tasks: installdriver
+
+Filename: "{app}\Touchpad2Tablet.exe"; Description: "{cm:LaunchProgram,Touchpad2Tablet}"; \
+  Flags: nowait postinstall skipifsilent
+
+[UninstallRun]
+; Stop the app before its files disappear; failures here are not fatal.
+Filename: "{cmd}"; Parameters: "/c taskkill /IM Touchpad2Tablet.exe /F"; Flags: runhidden; RunOnceId: "StopApp"
+
+[UninstallDelete]
+Type: filesandordirs; Name: "{app}"
