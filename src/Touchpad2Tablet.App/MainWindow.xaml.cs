@@ -10,6 +10,7 @@ using System.Text.Json.Serialization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
+using Touchpad2Tablet.Core.Hid;
 using Touchpad2Tablet.Core.Input;
 using Touchpad2Tablet.Core.Mapping;
 using Touchpad2Tablet.Core.Output;
@@ -61,6 +62,19 @@ public partial class MainWindow : Window
     private bool _penHeldStale;
     /// <summary>Set when the touchpad reported its own removal; cleared by a device refresh.</summary>
     private bool _deviceRemoved;
+    /// <summary>
+    /// True while the user is running the touch test from the device page. It listens to the touchpad and
+    /// drives the preview, but never opens an output backend and never installs the mouse filter, so it is
+    /// independent of the activation mode.
+    /// </summary>
+    private bool _testListening;
+    private string? _checklistSignature;
+    private (long AtTicks, string? Summary)? _externalTabletCache;
+    /// <summary>Last position published to the virtual tablet, in device units.</summary>
+    private ushort _tabletX;
+    private ushort _tabletY;
+    /// <summary>True once a position was published, so a lift can hover in place.</summary>
+    private bool _tabletHasPosition;
     /// <summary>True while the virtual tablet backend is being started on the thread pool.</summary>
     private bool _tabletStartInFlight;
     /// <summary>
@@ -94,6 +108,7 @@ public partial class MainWindow : Window
         MediaBrushes.Violet, MediaBrushes.Coral, MediaBrushes.Cyan
     };
     private static readonly MediaBrush OkDotBrush = Frozen(0x9B, 0xD1, 0x3A);
+    private static readonly MediaBrush AccentDotBrush = Frozen(0xFF, 0x66, 0xAA);
     private static readonly MediaBrush PauseDotBrush = Frozen(0xFF, 0xCC, 0x22);
     private static readonly MediaBrush OkTextBrush = Frozen(0xA6, 0xD9, 0x40);
     private static readonly MediaBrush PauseTextBrush = Frozen(0xFF, 0xCC, 0x22);
@@ -226,6 +241,7 @@ public partial class MainWindow : Window
         BackendCombo.SelectedValue = string.Equals(_settings.OutputBackend, "tablet", StringComparison.OrdinalIgnoreCase)
             ? "tablet"
             : "vmulti";
+        RefreshMonitorChoices();
         RotationSlider.Value = Math.Clamp(_settings.RotationDegrees, RotationSlider.Minimum, RotationSlider.Maximum);
         RotationValue.Text = $"{RotationSlider.Value:F0}°";
         UpdateAreaPreview();
@@ -335,11 +351,21 @@ public partial class MainWindow : Window
             _tabletRetryAtUtc = DateTime.MinValue;
             _tabletRetryAttempts = 0;
             if (_serviceActive)
+            {
+                if (_testListening)
+                {
+                    AppLog.Write("touch test: stopping, a real activation needs the output backend");
+                    _testListening = false;
+                    UpdateTouchTestButton();
+                    StopCapture();
+                }
+
                 StartBackgroundCapture();
+            }
             else
                 StopCapture();
         }
-        else if (_serviceActive && _receiver is null && DateTime.UtcNow >= _receiverRetryAfterUtc)
+        else if ((_serviceActive || _testListening) && _receiver is null && DateTime.UtcNow >= _receiverRetryAfterUtc)
         {
             StartBackgroundCapture();
         }
@@ -400,7 +426,11 @@ public partial class MainWindow : Window
             ServiceStatusText.Text = "后台输入监听启动失败；请刷新设备或检查兼容性。";
         else
             ServiceStatusText.Text = "正在启动后台输入监听…";
-    }
+    
+        // Keep the device-test page in step with whatever the state machine just decided.
+        UpdateChecklist();
+        UpdateTouchCanvasSize();
+}
 
     /// <summary>
     /// One short line for the header: which rule decided the current state. Reads the same state the
@@ -620,6 +650,7 @@ public partial class MainWindow : Window
 
         UpdateDeviceSummary();
         UpdateStatusBadge();
+        UpdateTouchCanvasSize();
         SaveSettings();
         EvaluateActivationState();
     }
@@ -815,7 +846,7 @@ public partial class MainWindow : Window
         var aspect = SelectedDevice is { Width: float deviceWidth, Height: float deviceHeight }
                      && deviceWidth > 0 && deviceHeight > 0
             ? deviceWidth / (double)deviceHeight
-            : 3d / 2d;
+            : 16d / 9d;
 
         var width = Math.Min(maxWidth, maxHeight * aspect);
         var height = width / aspect;
@@ -860,6 +891,99 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Puts the mapping back to the whole touchpad surface in one click.</summary>
+    /// <summary>Pushes the stored area back into the four sliders without re-entering the handlers.</summary>
+    private void SyncAreaSlidersFromSettings()
+    {
+        if (AreaLeftSlider is null)
+            return;
+
+        _updatingRange = true;
+        try
+        {
+            AreaLeftSlider.Value = Math.Clamp(_settings.AreaLeft, 0, 99);
+            AreaTopSlider.Value = Math.Clamp(_settings.AreaTop, 0, 99);
+            AreaWidthSlider.Maximum = Math.Max(5, 100 - AreaLeftSlider.Value);
+            AreaHeightSlider.Maximum = Math.Max(5, 100 - AreaTopSlider.Value);
+            AreaWidthSlider.Value = Math.Clamp(_settings.AreaWidth, 5, AreaWidthSlider.Maximum);
+            AreaHeightSlider.Value = Math.Clamp(_settings.AreaHeight, 5, AreaHeightSlider.Maximum);
+            AreaLeftValue.Text = $"{AreaLeftSlider.Value:F0}%";
+            AreaTopValue.Text = $"{AreaTopSlider.Value:F0}%";
+            AreaWidthValue.Text = $"{AreaWidthSlider.Value:F0}%";
+            AreaHeightValue.Text = $"{AreaHeightSlider.Value:F0}%";
+        }
+        finally
+        {
+            _updatingRange = false;
+        }
+    }
+
+    /// <summary>
+    /// Fits the kept area to a target aspect ratio, centred, so the mapped region matches a game window or
+    /// a common screen shape instead of being a hand-dragged rectangle.
+    /// </summary>
+    private void ApplyAspectPreset(double? targetAspect, string label)
+    {
+        if (targetAspect is null || targetAspect <= 0)
+        {
+            // "fill": keep the whole touchpad.
+            _settings.AreaLeft = 0;
+            _settings.AreaTop = 0;
+            _settings.AreaWidth = 100;
+            _settings.AreaHeight = 100;
+        }
+        else
+        {
+            var deviceAspect = SelectedDevice is { Width: float w, Height: float h } && w > 0 && h > 0
+                ? w / h
+                : 16d / 9d;
+            var target = targetAspect.Value;
+
+            double widthPercent;
+            double heightPercent;
+            if (target >= deviceAspect)
+            {
+                // Wider than the pad: span the full width and letterbox vertically.
+                widthPercent = 100;
+                heightPercent = deviceAspect / target * 100;
+            }
+            else
+            {
+                // Taller than the pad: span the full height and pillarbox horizontally.
+                heightPercent = 100;
+                widthPercent = target / deviceAspect * 100;
+            }
+
+            _settings.AreaWidth = Math.Round(widthPercent, 1);
+            _settings.AreaHeight = Math.Round(heightPercent, 1);
+            _settings.AreaLeft = Math.Round((100 - _settings.AreaWidth) / 2, 1);
+            _settings.AreaTop = Math.Round((100 - _settings.AreaHeight) / 2, 1);
+        }
+
+        SyncAreaSlidersFromSettings();
+        SaveSettings();
+        UpdateAreaPreview();
+        FooterStatus.Text = label;
+        AppLog.Write($"area preset: {label} -> {_settings.AreaLeft},{_settings.AreaTop} "
+            + $"{_settings.AreaWidth}x{_settings.AreaHeight}");
+    }
+
+    private void AlignFill_Click(object sender, RoutedEventArgs e) => ApplyAspectPreset(null, "已对齐：铺满整块触摸板");
+
+    private void Align16By9_Click(object sender, RoutedEventArgs e) => ApplyAspectPreset(16d / 9d, "已对齐：16:9（居中）");
+
+    private void Align4By3_Click(object sender, RoutedEventArgs e) => ApplyAspectPreset(4d / 3d, "已对齐：4:3（居中）");
+
+    private void Align1By1_Click(object sender, RoutedEventArgs e) => ApplyAspectPreset(1d, "已对齐：1:1（居中）");
+
+    private void AlignGame_Click(object sender, RoutedEventArgs e)
+    {
+        // The display the pen is mapped to is the one whose shape the aim should match.
+        var (_, _, width, height) = MonitorTargets.Resolve(
+            _settings.OutputMonitorMode, _settings.OutputMonitorIndex, MonitorLists());
+        ApplyAspectPreset(height > 0 ? width / (double)height : 16d / 9d,
+            $"已对齐：当前输出显示器的宽高比（{width}×{height}）");
+    }
+
     private void ResetArea_Click(object sender, RoutedEventArgs e)
     {
         _loading = true;
@@ -917,6 +1041,72 @@ public partial class MainWindow : Window
             ? "虚拟数位板驱动可用：激活时会临时挂载一块 8 字节报告的虚拟笔数位板，lazer 可识别并按你的区域/旋转设置工作；"
               + "失活立即卸载，桌面不受影响。"
             : detail;
+    }
+
+    /// <summary>Fills the "output range" picker with the desktop and every connected display.</summary>
+    private void RefreshMonitorChoices()
+    {
+        if (MonitorCombo is null)
+            return;
+
+        var monitors = MonitorTargets.Enumerate();
+        MonitorCombo.Items.Clear();
+        MonitorCombo.Items.Add(new ComboBoxItem { Content = "整个虚拟桌面（多屏时横跨全部）", Tag = "all" });
+
+        var primary = monitors.FirstOrDefault(m => m.IsPrimary);
+        if (primary.Width > 0)
+            MonitorCombo.Items.Add(new ComboBoxItem { Content = $"仅主显示器（{primary.Width} × {primary.Height}）", Tag = "primary" });
+
+        for (var i = 0; i < monitors.Count; i++)
+        {
+            var monitor = monitors[i];
+            MonitorCombo.Items.Add(new ComboBoxItem
+            {
+                Content = "仅 " + monitor.Name,
+                Tag = $"index:{i}"
+            });
+        }
+
+        var wanted = _settings.OutputMonitorMode switch
+        {
+            "primary" => "primary",
+            "index" => $"index:{Math.Clamp(_settings.OutputMonitorIndex, 0, Math.Max(0, monitors.Count - 1))}",
+            _ => "all"
+        };
+
+        MonitorCombo.SelectedValue = wanted;
+        if (MonitorCombo.SelectedIndex < 0)
+            MonitorCombo.SelectedIndex = 0;
+
+        if (MonitorDetailText is not null)
+            MonitorDetailText.Text = monitors.Count > 1
+                ? $"检测到 {monitors.Count} 块显示器。选定范围后，触摸板的整块映射区域都会落在该范围内。"
+                : "当前只有一块显示器；接入第二块屏后这里会出现「仅显示器 2」等选项。";
+    }
+
+    private void MonitorCombo_Loaded(object sender, RoutedEventArgs e) => RefreshMonitorChoices();
+
+    private void OutputMonitor_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading || MonitorCombo?.SelectedValue is not string tag)
+            return;
+
+        if (tag.StartsWith("index:", StringComparison.OrdinalIgnoreCase))
+        {
+            _settings.OutputMonitorMode = "index";
+            _settings.OutputMonitorIndex = int.TryParse(tag[6..], out var index) ? index : 0;
+        }
+        else
+        {
+            _settings.OutputMonitorMode = tag;
+            _settings.OutputMonitorIndex = 0;
+        }
+
+        _monitorLists = null;
+        SaveSettings();
+        AppLog.Write($"output monitor: mode={_settings.OutputMonitorMode} index={_settings.OutputMonitorIndex}");
+        FooterStatus.Text = "输出范围已更新；触摸板的落点会按新的范围重新计算。";
+        UpdateAreaPreview();
     }
 
     private void OutputBackend_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -1013,13 +1203,15 @@ public partial class MainWindow : Window
         // _receiverStartFailed is deliberately not part of this guard: the cooldown timestamp set by
         // the failure path is what paces retries, otherwise one transient error disables input for
         // the rest of the session (which is exactly what happened in the field).
-        if (!_serviceActive || _receiver is not null || _deviceRemoved)
+        if ((!_serviceActive && !_testListening) || _receiver is not null || _deviceRemoved)
             return;
 
         if (SelectedDevice is null)
             return;
 
-        var useTablet = string.Equals(_settings.OutputBackend, "tablet", StringComparison.OrdinalIgnoreCase);
+        // A listen-only test must never mount the virtual tablet: that is an output device.
+        var useTablet = _serviceActive
+            && string.Equals(_settings.OutputBackend, "tablet", StringComparison.OrdinalIgnoreCase);
         if (useTablet && _tablet is null)
         {
             if (_tabletStartInFlight)
@@ -1101,8 +1293,9 @@ public partial class MainWindow : Window
     {
         // _receiverStartFailed is deliberately not part of this guard: the cooldown timestamp set by
         // the failure path is what paces retries, otherwise one transient error disables input for
-        // the rest of the session (which is exactly what happened in the field).
-        if (!_serviceActive || _receiver is not null || _deviceRemoved)
+        // the rest of the session (which is exactly what happened in the field). A listen-only test
+        // also gets through here - it simply opens no output backend.
+        if ((!_serviceActive && !_testListening) || _receiver is not null || _deviceRemoved)
             return;
 
         if (SelectedDevice is not { } device)
@@ -1119,7 +1312,10 @@ public partial class MainWindow : Window
         try
         {
             var outputMessage = "上一轮虚拟笔输出连接失败，请刷新驱动状态后重试。";
-            var useTablet = string.Equals(_settings.OutputBackend, "tablet", StringComparison.OrdinalIgnoreCase);
+            var useTablet = _serviceActive
+                && string.Equals(_settings.OutputBackend, "tablet", StringComparison.OrdinalIgnoreCase);
+            if (!_serviceActive)
+                outputMessage = "触点测试：只读取触摸板并显示触点，不输出笔输入。";
             // The tablet backend is started asynchronously (see StartBackgroundCapture), so by the
             // time we get here it is either already running or the attempt failed and was recorded.
             if (useTablet && _tablet is { IsRunning: true } runningTablet)
@@ -1132,7 +1328,7 @@ public partial class MainWindow : Window
                 outputMessage = _lastTabletStartFailure ?? outputMessage;
             }
 
-            if (!useTablet && !_vmultiReconnectRequired)
+            if (_serviceActive && !useTablet && !_vmultiReconnectRequired)
                 VMultiOutputDevice.TryOpen(out _vmultiOutput, out outputMessage);
 
             var outputEnabled = _tablet is { IsRunning: true } || _vmultiOutput is not null;
@@ -1240,23 +1436,34 @@ public partial class MainWindow : Window
                     var x = (ushort)Math.Round(Math.Clamp(mapped.X, 0d, 1d) * 32767d);
                     var y = (ushort)Math.Round(Math.Clamp(mapped.Y, 0d, 1d) * 32767d);
                     var tipDown = _penClicks.OnFrame(mapped.X, mapped.Y);
+
+                    // VMulti/OS absolute input spans the whole virtual desktop, so restricting the pen to
+                    // one display means publishing inside that display's share of the desktop. The
+                    // virtual tablet keeps the plain 0..1 range: there the game's own Tablet area decides
+                    // where on screen the pen lands.
+                    var (mappedForOutput, gateMapped) = ApplyOutputMonitor(mapped);
                     if (_tablet is { IsRunning: true } tablet)
                     {
                         // The stored pressure is 15-bit (the VMulti pen's range). The tablet report is
                         // 10-bit, so the same number has to be scaled instead of cast, otherwise a
                         // threshold tuned on one backend means something else on the other.
+                        _tabletX = (ushort)Math.Round(Math.Clamp(mapped.X, 0d, 1d) * TabletPenReport.MaxX);
+                        _tabletY = (ushort)Math.Round(Math.Clamp(mapped.Y, 0d, 1d) * TabletPenReport.MaxY);
+                        _tabletHasPosition = true;
                         tablet.Publish(
-                            (ushort)Math.Round(Math.Clamp(mapped.X, 0d, 1d) * TabletPenReport.MaxX),
-                            (ushort)Math.Round(Math.Clamp(mapped.Y, 0d, 1d) * TabletPenReport.MaxY),
+                            _tabletX,
+                            _tabletY,
                             tipDown,
                             tipDown ? PressureScale.ToTarget(_settings.PenPressure, TabletPenReport.MaxPressure) : (ushort)0);
                     }
                     else
                     {
-                        output!.SendPen(x, y, tipDown, tipDown ? (ushort)_settings.PenPressure : (ushort)0);
+                        var outX = (ushort)Math.Round(Math.Clamp(mappedForOutput.X, 0d, 1d) * 32767d);
+                        var outY = (ushort)Math.Round(Math.Clamp(mappedForOutput.Y, 0d, 1d) * 32767d);
+                        output!.SendPen(outX, outY, tipDown, tipDown ? (ushort)_settings.PenPressure : (ushort)0);
                     }
                     TouchpadControl.NotifyAbsoluteOutput();
-                    UpdateGate(mapped);
+                    UpdateGate(gateMapped);
                     _lastPenWriteTick = Environment.TickCount64;
                     _penHeldStale = false;
                     Interlocked.Increment(ref _singleFrames);
@@ -1265,7 +1472,10 @@ public partial class MainWindow : Window
                 else
                 {
                     _penClicks.TryEndContact(out _, out _);
-                    _tablet?.Release();
+                    if (_tablet is { IsRunning: true } tabletOnLift && _tabletHasPosition)
+                        tabletOnLift.Hover(_tabletX, _tabletY);
+                    else
+                        _tablet?.Release();
                     output?.Release();
                     _mouseGate?.ReleasePen();
                     if (contactCount > 1)
@@ -1333,6 +1543,308 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Keeps the source filter aligned with the exact pixel position the pen was sent to.</summary>
+    /// <summary>Severity of one checklist row: 0 good, 1 worth knowing, 2 needs action.</summary>
+    private sealed record CheckRow(int Level, string Text);
+
+    private void RefreshChecklist_Click(object sender, RoutedEventArgs e) => UpdateChecklist(force: true);
+
+    /// <summary>
+    /// Starts or stops a listen-only touch test. It is deliberately independent of the activation mode: the
+    /// receiver runs and the preview follows the finger, but no output backend is opened and the mouse
+    /// filter stays off, so testing a touchpad can never make the pointer behave differently.
+    /// </summary>
+    private void ToggleTouchTest_Click(object sender, RoutedEventArgs e)
+    {
+        _testListening = !_testListening;
+        AppLog.Write(_testListening ? "touch test: listening (preview only)" : "touch test: stopped");
+
+        if (_testListening)
+        {
+            _deviceRemoved = false;
+            _receiverStartFailed = false;
+            _receiverRetryAfterUtc = DateTime.MinValue;
+            StartBackgroundCapture();
+        }
+        else if (!_serviceActive)
+        {
+            StopCapture();
+        }
+
+        UpdateTouchTestButton();
+        UpdateChecklist(force: true);
+        UpdateActivationStatus();
+    }
+
+    private void UpdateTouchTestButton()
+    {
+        if (TouchTestButton is null)
+            return;
+
+        TouchTestButton.Content = _testListening ? "停止触点测试" : "开始触点测试";
+        TouchTestButton.Style = (Style)FindResource(_testListening ? "PrimaryButton" : "BaseButton");
+    }
+
+    /// <summary>Stops a test session when the page is left, so nothing keeps listening in the background.</summary>
+    private void StopTouchTestIfIdle()
+    {
+        if (!_testListening)
+            return;
+
+        _testListening = false;
+        AppLog.Write("touch test: stopped because the page was left");
+        if (!_serviceActive)
+            StopCapture();
+
+        UpdateTouchTestButton();
+    }
+
+
+
+    /// <summary>
+    /// TabControl realises its content lazily, so the first refresh of this page happens when the user
+    /// opens it rather than when the state machine last changed.
+    /// </summary>
+    private void DeviceTestTab_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (e.NewValue is not true)
+        {
+            StopTouchTestIfIdle();
+            return;
+        }
+
+        UpdateTouchTestButton();
+        UpdateChecklist(force: true);
+        UpdateTouchCanvasSize();
+    }
+
+    /// <summary>Fits the touch-test canvas to the selected touchpad's real proportions.</summary>
+    private void UpdateTouchCanvasSize()
+    {
+        if (TouchCanvas is null)
+            return;
+
+        const double maxWidth = 420;
+        const double maxHeight = 236;
+
+        var hasSize = SelectedDevice is { Width: float deviceWidth, Height: float deviceHeight }
+                      && deviceWidth > 0 && deviceHeight > 0;
+        var aspect = hasSize ? SelectedDevice!.Width!.Value / SelectedDevice.Height!.Value : 16d / 9d;
+
+        var width = Math.Min(maxWidth, maxHeight * aspect);
+        var height = width / aspect;
+        if (height > maxHeight)
+        {
+            height = maxHeight;
+            width = height * aspect;
+        }
+
+        TouchCanvas.Width = Math.Round(width);
+        TouchCanvas.Height = Math.Round(height);
+
+        if (TouchScaleText is not null)
+            TouchScaleText.Text = hasSize
+                ? $"按触摸板真实比例显示：{SelectedDevice!.Width:F0} × {SelectedDevice.Height:F0} mm（{aspect:F2}:1）。把手指放上去移动，圆点应跟随手指位置。"
+                : "触摸板尺寸未知，画布按 16:9 显示。把手指放上去移动，圆点应跟随手指位置。";
+    }
+
+    /// <summary>
+    /// Rebuilds the "what should I do" list next to the touch test. Every row is derived from state the
+    /// window already knows, so the user does not have to interpret logs or guess why input is missing.
+    /// </summary>
+    private void UpdateChecklist(bool force = false)
+    {
+        if (ChecklistPanel is null || ChecklistSummary is null)
+            return;
+
+        var rows = new List<CheckRow>();
+
+        // 1. Device
+        var deviceCount = _devices.Count;
+        if (SelectedDevice is { } device)
+        {
+            rows.Add(new CheckRow(0, deviceCount > 1
+                ? $"已选择「{device.Name}」（共发现 {deviceCount} 个触摸板，可在「转换范围」页切换）"
+                : $"已选择「{device.Name}」"));
+        }
+        else if (deviceCount == 0)
+        {
+            rows.Add(new CheckRow(2, "没有发现可读取的 Precision Touchpad：检查触摸板在设备管理器里是否正常、是否被其他程序独占。"));
+        }
+        else
+        {
+            rows.Add(new CheckRow(2, $"发现 {deviceCount} 个触摸板但都没有选中，请到「转换范围」页选择一个。"));
+        }
+
+        // 2. Output backend
+        var tabletSelected = string.Equals(_settings.OutputBackend, "tablet", StringComparison.OrdinalIgnoreCase);
+        if (tabletSelected)
+        {
+            if (VirtualTabletBackend.ClientPath is null)
+                rows.Add(new CheckRow(2, "已选虚拟数位板后端，但没找到 usbip.exe：先运行 tools\\install-virtual-tablet.ps1 安装驱动，或切回 VMulti。"));
+            else if (_tablet is { IsRunning: true })
+                rows.Add(new CheckRow(0, "虚拟数位板已挂载，lazer 的 Tablet 设置可用。"));
+            else
+                rows.Add(new CheckRow(1, "虚拟数位板尚未挂载：它只在白名单里的程序（例如 osu!.exe）处于前台时挂载。"));
+        }
+        else if (_vmultiOutput is not null)
+        {
+            rows.Add(new CheckRow(0, "VMulti 虚拟笔已连接。"));
+        }
+        else
+        {
+            rows.Add(new CheckRow(2, "没有连上兼容的 VMulti 虚拟笔：点「笔输出 → 刷新并重连」，或改用虚拟数位板后端。"));
+        }
+
+        // 3. Activation mode
+        var mode = ActivationPolicy.Normalize(_settings.ActivationMode);
+        if (mode == ActivationPolicy.AlwaysOff)
+            rows.Add(new CheckRow(2, "运行模式是「总是关闭」：软件不会输出任何笔输入。"));
+        else if (mode == ActivationPolicy.Whitelist && _settings.WhitelistApplications.Count == 0)
+            rows.Add(new CheckRow(2, "白名单是空的：任何程序都不会触发输出，请添加游戏或改用「总是开启」。"));
+        else if (mode == ActivationPolicy.AlwaysOn)
+            rows.Add(new CheckRow(1, "运行模式是「总是开启」：桌面上的任何程序都会收到笔输入，菜单里移动可能变成拖拽。"));
+        else
+            rows.Add(new CheckRow(0, $"运行模式：{_settings.ActivationMode}，命中前台程序时才输出。"));
+
+        // 4. Click behaviour
+        rows.Add(_settings.TipDownOnContact
+            ? new CheckRow(0, "点击语义：单指接触即按下笔尖（适合数位板式点按）。")
+            : new CheckRow(1, "点击语义：仅移动，触摸不会点击。需要点按请在「笔输出」页打开「单指接触时按下笔尖」，或用键盘击打。"));
+
+        // 5. Native input filter
+        rows.Add(_settings.SuppressNativeMouseMove
+            ? new CheckRow(0, "已过滤触摸板自身的相对鼠标移动，避免和绝对笔互相拉扯。")
+            : new CheckRow(1, "未过滤触摸板自身的相对鼠标移动：指针可能被两路输入同时推动，建议打开过滤。"));
+
+        // 6. Area
+        var kept = _settings.AreaWidth / 100d * _settings.AreaHeight / 100d;
+        if (kept < 0.3)
+            rows.Add(new CheckRow(1, $"保留的映射区域只有整块触摸板的 {kept * 100:F0}%：如果指针够不到屏幕边缘，请调大区域或按「铺满」。"));
+        else if (_settings.RotationDegrees != 0)
+            rows.Add(new CheckRow(0, $"映射区域已旋转 {_settings.RotationDegrees:F0}°。"));
+
+        // 7. Live input evidence
+        var frames = Interlocked.Read(ref _frameCount);
+        var writes = Interlocked.Read(ref _penWrites);
+        if (_receiver is null)
+            rows.Add(new CheckRow(1, "当前没有在监听触摸板（未激活）。把鼠标移到游戏窗口或临时切到「总是开启」即可看到实时触点。"));
+        else if (frames == 0)
+            rows.Add(new CheckRow(1, "监听已启动，但还没收到触点：把手指放到触摸板上移动一下。"));
+        else if (_testListening)
+            rows.Add(new CheckRow(0, $"触点测试中：已收到 {frames} 帧触点（测试模式不统计笔输出）。"));
+        else if (writes == 0)
+            rows.Add(new CheckRow(1, $"收到 {frames} 帧触点但没有输出笔：多半是多指接触（会被立即抬笔），请用单指。"));
+        else
+            rows.Add(new CheckRow(0, $"正在输出：{frames} 帧触点 / {writes} 次笔写入。"));
+
+        // 8. Another physical tablet competes with the virtual one inside lazer
+        if (tabletSelected && FindForeignPen() is { } foreign)
+            rows.Add(new CheckRow(1, $"检测到外接数位板（{foreign}）：lazer 的内嵌 OTD 会优先使用它，想在游戏里用虚拟数位板请先拔掉外接板。"));
+
+        var problems = rows.Count(r => r.Level == 2);
+        var notes = rows.Count(r => r.Level == 1);
+        var summary = problems > 0
+            ? $"有 {problems} 项需要处理，" + (notes > 0 ? $"另有 {notes} 项提示。" : "其余正常。")
+            : notes > 0
+                ? $"链路可用，有 {notes} 项提示供参考。"
+                : "链路正常：设备、输出与模式都匹配。";
+
+        var signature = summary + "|" + string.Join("|", rows.Select(r => r.Level + r.Text));
+        if (!force && signature == _checklistSignature)
+            return;
+
+        _checklistSignature = signature;
+        ChecklistSummary.Text = summary;
+        ChecklistPanel.Children.Clear();
+
+        foreach (var row in rows)
+        {
+            var line = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 7) };
+            var dot = new System.Windows.Shapes.Ellipse
+            {
+                Width = 8,
+                Height = 8,
+                Margin = new Thickness(0, 5, 8, 0),
+                VerticalAlignment = VerticalAlignment.Top,
+                Fill = row.Level switch
+                {
+                    0 => OkDotBrush,
+                    1 => PauseDotBrush,
+                    _ => AccentDotBrush
+                }
+            };
+            var text = new TextBlock
+            {
+                Text = row.Text,
+                TextWrapping = TextWrapping.Wrap,
+                MaxWidth = 330,
+                Foreground = row.Level switch
+                {
+                    0 => OkTextBrush,
+                    1 => PauseTextBrush,
+                    _ => AccentDotBrush
+                }
+            };
+            line.Children.Add(dot);
+            line.Children.Add(text);
+            ChecklistPanel.Children.Add(line);
+        }
+    }
+
+    /// <summary>
+    /// Name of a non-virtual HID pen/tablet currently present, or null. Cached briefly because it needs a
+    /// HID enumeration and the checklist is refreshed on every state change.
+    /// </summary>
+    private string? FindForeignPen()
+    {
+        var now = Environment.TickCount64;
+        if (_externalTabletCache is { } cached && now - cached.AtTicks < 30_000)
+            return cached.Summary;
+
+        string? found = null;
+        try
+        {
+            foreach (var hid in HidDeviceEnumerator.Enumerate().Where(d => d.HasPenCollection))
+            {
+                // 0x172F is our virtual tablet, 0x00FF is the VMulti pen: neither is a physical device.
+                if (hid.VendorId is 0x172F or 0x00FF)
+                    continue;
+
+                found = $"{hid.ProductName}（{hid.VendorId:X4}:{hid.ProductId:X4}）";
+                break;
+            }
+        }
+        catch
+        {
+            // Enumeration is best effort; a failure must not disturb the checklist.
+        }
+
+        _externalTabletCache = (now, found);
+        return found;
+    }
+
+    /// <summary>
+    /// Maps a pen position inside the kept area onto the configured display. Returns the value to publish
+    /// and the value the mouse-filter should compare against (both in desktop-normalised space).
+    /// </summary>
+    private ((double X, double Y) Output, (double X, double Y) Gate) ApplyOutputMonitor((double X, double Y) mapped)
+    {
+        var mode = _settings.OutputMonitorMode;
+        if (string.IsNullOrEmpty(mode) || mode.Equals("all", StringComparison.OrdinalIgnoreCase))
+            return (mapped, mapped);
+
+        var (vx, vy, vw, vh) = PointerInterop.VirtualScreen();
+        var (tx, ty, tw, th) = MonitorTargets.Resolve(mode, _settings.OutputMonitorIndex, MonitorLists());
+
+        var x = ((tx - vx) + (mapped.X * tw)) / Math.Max(1d, vw);
+        var y = ((ty - vy) + (mapped.Y * th)) / Math.Max(1d, vh);
+        return ((Math.Clamp(x, 0d, 1d), Math.Clamp(y, 0d, 1d)), (Math.Clamp(x, 0d, 1d), Math.Clamp(y, 0d, 1d)));
+    }
+
+    private IReadOnlyList<MonitorTarget>? _monitorLists;
+
+    private IReadOnlyList<MonitorTarget> MonitorLists() => _monitorLists ??= MonitorTargets.Enumerate();
+
     private void UpdateGate((double X, double Y) mapped)
     {
         var gate = _mouseGate;
@@ -1425,7 +1937,14 @@ public partial class MainWindow : Window
             return;
 
         _penHeldStale = true;
-        try { _tablet?.Release(); } catch { }
+        try
+        {
+            if (_tablet is { IsRunning: true } tablet && _tabletHasPosition)
+                tablet.Hover(_tabletX, _tabletY);
+            else
+                _tablet?.Release();
+        }
+        catch { }
         try { _vmultiOutput?.Release(); } catch { }
         _mouseGate?.ReleasePen();
         _penClicks.TryEndContact(out _, out _);
@@ -1568,6 +2087,7 @@ public partial class MainWindow : Window
     private void StopCapture()
     {
         _tabletStartInFlight = false;
+        _tabletHasPosition = false;
         Interlocked.Increment(ref _sessionGeneration);
         var receiver = _receiver;
         var wasCapturing = receiver is not null;
@@ -1890,6 +2410,14 @@ internal sealed class AppSettings
     /// <summary>Bumped whenever a stored value has to be reinterpreted; see <see cref="SettingsStore.Load"/>.</summary>
     public const int CurrentSchema = 1;
 
+    /// <summary>True when this launch runs with --safe, so dangerous settings were ignored.</summary>
+    [JsonIgnore]
+    public bool SafeMode { get; set; }
+
+    /// <summary>True when a sliver mapping area was replaced with the full area at load time.</summary>
+    [JsonIgnore]
+    public bool AreaRecovered { get; set; }
+
     /// <summary>True when this launch had no stored profile and created the defaults.</summary>
     [JsonIgnore]
     public bool WasCreated { get; set; }
@@ -1923,11 +2451,25 @@ internal sealed class AppSettings
     public double RotationDegrees { get; set; }
     /// <summary>"vmulti" (default) or "tablet" for the virtual HID tablet backend.</summary>
     public string OutputBackend { get; set; } = "vmulti";
+
+    /// <summary>Where the pen is mapped: "all" (the whole desktop), "primary" or "index".</summary>
+    public string OutputMonitorMode { get; set; } = "all";
+
+    /// <summary>Zero-based display index used when <see cref="OutputMonitorMode"/> is "index".</summary>
+    public int OutputMonitorIndex { get; set; }
 }
 
 internal static class SettingsStore
 {
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
+
+    /// <summary>
+    /// Set by <c>--safe</c> before the window loads. In this mode nothing that can make the pointer
+    /// unusable is honoured: the full area is mapped, clicks are move-only, only the whitelist can arm
+    /// the app and the pen goes to the VMulti backend. Nothing is written back, so the stored profile
+    /// survives untouched.
+    /// </summary>
+    public static bool ForceSafeMode { get; set; }
 
     public static string DirectoryPath =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Touchpad2Tablet");
@@ -1961,6 +2503,25 @@ internal static class SettingsStore
             return settings;
         }
 
+        if (ForceSafeMode)
+        {
+            var saved = $"{settings.AreaLeft:F0},{settings.AreaTop:F0} {settings.AreaWidth:F0}x{settings.AreaHeight:F0}"
+                + $" rot={settings.RotationDegrees:F0} inv={settings.InvertX}/{settings.InvertY}"
+                + $" tipDown={settings.TipDownOnContact} mode={settings.ActivationMode} backend={settings.OutputBackend}";
+            settings.AreaLeft = 0;
+            settings.AreaTop = 0;
+            settings.AreaWidth = 100;
+            settings.AreaHeight = 100;
+            settings.RotationDegrees = 0;
+            settings.InvertX = false;
+            settings.InvertY = false;
+            settings.TipDownOnContact = false;
+            settings.ActivationMode = ActivationPolicy.Whitelist;
+            settings.OutputBackend = "vmulti";
+            settings.SafeMode = true;
+            AppLog.Write("SAFE MODE: ignoring stored mapping and click settings (" + saved + ")");
+        }
+
         // Clamp whatever came out of the file to the ranges the UI offers, so a hand-edited or
         // half-written profile cannot ask for a rotation the preview never shows.
         settings.RotationDegrees = Math.Clamp(settings.RotationDegrees, -45, 45);
@@ -1969,6 +2530,21 @@ internal static class SettingsStore
         settings.AreaHeight = Math.Clamp(settings.AreaHeight, 1, 100);
         settings.AreaLeft = Math.Clamp(settings.AreaLeft, 0, 99);
         settings.AreaTop = Math.Clamp(settings.AreaTop, 0, 99);
+
+        // A sliver of a region (or one that starts at the very edge) makes the pen usable only in a tiny
+        // corner, which reads as "the touchpad stopped working". Fall back to the full area and say so.
+        var keptFraction = settings.AreaWidth / 100d * settings.AreaHeight / 100d;
+        if (!ForceSafeMode && (keptFraction < 0.05 || settings.AreaLeft + settings.AreaWidth > 100
+            || settings.AreaTop + settings.AreaHeight > 100))
+        {
+            AppLog.Write($"mapping area looked unusable ({settings.AreaLeft},{settings.AreaTop} "
+                + $"{settings.AreaWidth}x{settings.AreaHeight}); falling back to the full area");
+            settings.AreaLeft = 0;
+            settings.AreaTop = 0;
+            settings.AreaWidth = 100;
+            settings.AreaHeight = 100;
+            settings.AreaRecovered = true;
+        }
 
         var migration = SettingsMigration.Apply(settings.SchemaVersion, settings.TipDownOnContact);
         if (migration.Changed)
@@ -1984,9 +2560,42 @@ internal static class SettingsStore
         return settings;
     }
 
+    /// <summary>Copies the profile that is about to be replaced, so a bad save can be undone by hand.</summary>
+    private static void BackupExisting()
+    {
+        try
+        {
+            if (!File.Exists(FilePath))
+                return;
+
+            var backup = Path.Combine(DirectoryPath, "settings.json.bak");
+            File.Copy(FilePath, backup, overwrite: true);
+        }
+        catch
+        {
+            // A backup that cannot be written must never stop the settings themselves from being saved.
+        }
+    }
+
+    private static bool _safeModeWriteLogged;
+
     public static void Save(AppSettings settings)
     {
+        if (ForceSafeMode)
+        {
+            // Safe mode is a rescue session: the profile on disk must survive it untouched so the user can
+            // restart normally once the cause is fixed.
+            if (!_safeModeWriteLogged)
+            {
+                _safeModeWriteLogged = true;
+                AppLog.Write("SAFE MODE: not writing settings (the stored profile is left as it was)");
+            }
+
+            return;
+        }
+
         Directory.CreateDirectory(DirectoryPath);
+        BackupExisting();
         var temp = FilePath + ".tmp";
         File.WriteAllText(temp, JsonSerializer.Serialize(settings, Options), new UTF8Encoding(false));
         File.Move(temp, FilePath, true);

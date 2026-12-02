@@ -161,7 +161,17 @@ internal sealed class VirtualTabletBackend : IDisposable
         _server?.State.Publish(x, y, tipDown, pressure);
     }
 
-    /// <summary>Lifts the pen so no button stays pressed while the device is still attached.</summary>
+    /// <summary>
+    /// Lifts the tip but keeps the pen in range at its last position. Games that hand the cursor back to
+    /// their mouse handler as soon as a pen leaves range would otherwise snap the crosshair back to the
+    /// physical mouse the moment the finger is lifted.
+    /// </summary>
+    public void Hover(ushort x, ushort y)
+    {
+        _server?.State.Publish(x, y, tipDown: false, pressure: 0, inRange: true);
+    }
+
+    /// <summary>Takes the pen out of range, so nothing stays pressed when the device is detached.</summary>
     public void Release()
     {
         _server?.State.Publish(0, 0, tipDown: false, pressure: 0, inRange: false);

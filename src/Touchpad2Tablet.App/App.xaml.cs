@@ -39,6 +39,12 @@ public partial class App : System.Windows.Application
             return;
         }
 
+        if (e.Args.Any(arg => arg.Equals("--safe", StringComparison.OrdinalIgnoreCase)))
+        {
+            SettingsStore.ForceSafeMode = true;
+            AppLog.Write("launched with --safe: stored mapping/click settings are ignored for this session");
+        }
+
         _activationEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ActivationEventName);
         _instanceMutex = new Mutex(true, InstanceMutexName, out _ownsMutex);
         if (!_ownsMutex)

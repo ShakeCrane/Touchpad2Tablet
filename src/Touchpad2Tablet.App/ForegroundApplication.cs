@@ -14,6 +14,18 @@ internal sealed record ForegroundApplication(uint ProcessId, string ProcessName,
 
 internal static class ForegroundApplicationDetector
 {
+    /// <summary>
+    /// How long a cached lookup may be reused. The 250 ms watchdog asks for the foreground four times a
+    /// second; reading the process name and module path opens handles in the target process, so without a
+    /// cache the app did ~115k of those per eight hours for no new information.
+    /// </summary>
+    private const long CacheLifetimeMilliseconds = 5000;
+
+    private static readonly object CacheLock = new();
+    private static uint _cachedProcessId;
+    private static ForegroundApplication? _cached;
+    private static long _cachedAtTicks;
+
     [DllImport("user32.dll")]
     private static extern IntPtr GetForegroundWindow();
 
@@ -33,6 +45,13 @@ internal static class ForegroundApplicationDetector
             return null;
         }
 
+        if (_cached is { } cached
+            && _cachedProcessId == processId
+            && Environment.TickCount64 - _cachedAtTicks < CacheLifetimeMilliseconds)
+        {
+            return cached;
+        }
+
         try
         {
             using var process = Process.GetProcessById(checked((int)processId));
@@ -48,7 +67,15 @@ internal static class ForegroundApplicationDetector
                 // Some elevated or protected processes do not expose their executable path.
             }
 
-            return new ForegroundApplication(processId, processName, executablePath);
+            var application = new ForegroundApplication(processId, processName, executablePath);
+            lock (CacheLock)
+            {
+                _cachedProcessId = processId;
+                _cached = application;
+                _cachedAtTicks = Environment.TickCount64;
+            }
+
+            return application;
         }
         catch
         {
