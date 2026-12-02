@@ -259,6 +259,9 @@ public partial class MainWindow : Window
         EnableDarkTitleBar();
         AppLog.Write($"started version={Assembly.GetExecutingAssembly().GetName().Version} "
             + $"pid={Environment.ProcessId} session={Process.GetCurrentProcess().SessionId}");
+        var (screenX, screenY, screenWidth, screenHeight) = PointerInterop.VirtualScreen();
+        AppLog.Write($"display: virtual screen {screenWidth}x{screenHeight} at ({screenX},{screenY}), "
+            + $"dpi={PointerInterop.SystemDpi()} (a virtualised process reports the scaled size here)");
         var minimized = Environment.GetCommandLineArgs().Any(arg =>
             arg.Equals("--minimized", StringComparison.OrdinalIgnoreCase));
 

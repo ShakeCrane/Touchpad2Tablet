@@ -182,6 +182,26 @@ public static class PointerInterop
     private const int SmXVirtualScreen = 76;
     private const int SmYVirtualScreen = 77;
 
+    [DllImport("user32.dll")]
+    private static extern uint GetDpiForSystem();
+
+    /// <summary>
+    /// Effective system DPI, or 96 when the call is unavailable. Logged at startup together with the
+    /// virtual screen so a user report immediately shows whether the process is DPI-virtualised: an
+    /// unaware process sees 1536x960 on a 3072x1920 200% display, an aware one sees 3072x1920.
+    /// </summary>
+    public static uint SystemDpi()
+    {
+        try
+        {
+            return GetDpiForSystem();
+        }
+        catch
+        {
+            return 96;
+        }
+    }
+
     /// <summary>Virtual desktop bounds in physical pixels, the space WM_POINTER/ptPixelLocation uses.</summary>
     public static (int X, int Y, int Width, int Height) VirtualScreen() =>
         (GetSystemMetrics(SmXVirtualScreen), GetSystemMetrics(SmYVirtualScreen),

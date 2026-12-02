@@ -4,6 +4,7 @@
     <TargetFramework>net10.0-windows</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
     <AssemblyName>Touchpad2Tablet.Diagnostics</AssemblyName>
     <RootNamespace>Touchpad2Tablet.Diagnostics</RootNamespace>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
