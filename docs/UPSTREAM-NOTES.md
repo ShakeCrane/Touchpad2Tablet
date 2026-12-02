@@ -62,6 +62,32 @@ if (AreaSize.Value == Vector2.Zero) AreaSize.SetDefault();
 所以游戏里看到的区域默认应当是整块；若显示成 99.65 × 59.67 mm 之类的值，那是**用户自己改过并保存的**，
 不是我们声明错了。
 
+## 5.5 鼠标位置是一份"持久状态"，只有新输入才会改它
+
+```csharp
+public void Apply(InputState state, IInputStateChangeHandler handler)
+{
+    var mouse = state.Mouse;
+    if (!mouse.IsPositionValid || mouse.Position != Position)
+    {
+        mouse.LastSource = this;
+        mouse.Position = Position;
+        handler.HandleInputStateChange(new MousePositionChangeEvent(state, this, lastPosition));
+    }
+}
+```
+
+`MouseState.Position` 是一份状态，不是每帧重算；**位置只在新输入到达时才改变**，并记录 `LastSource`。
+`MousePositionAbsoluteInputFromPen` 只是 `MousePositionAbsoluteInput` 的子类（加一个 `DeviceType`）。
+
+**结论**：我们的笔一旦停止上报，游戏不会自己把位置"还原"到鼠标——那需要**一条新的输入**。
+所以能让准心跳走的只有两类来源：① 我们发出的报告本身（例如跳到原点/出范围）；
+② Windows 在笔离开感应范围时把系统光标还给鼠标，SDL 随即上报一条鼠标位置事件。
+
+这与实测一致：我们已证明抬手那一刻发出的是"原地、仍在范围内、无压力"（`tablet-gesture`），
+因此若再现回弹，应优先怀疑 ②——也就是"笔在激活期间绝不能离开感应范围"这件事必须守住。
+需要现场数据时用 `Touchpad2Tablet.exe --trace-reports`（见 VERIFY §3.8）。
+
 ## 6. 只在新状态变化时发输入
 
 ```csharp

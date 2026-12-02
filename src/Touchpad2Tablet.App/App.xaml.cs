@@ -39,6 +39,12 @@ public partial class App : System.Windows.Application
             return;
         }
 
+        if (e.Args.Any(arg => arg.Equals("--trace-reports", StringComparison.OrdinalIgnoreCase)))
+        {
+            SettingsStore.TraceReports = true;
+            AppLog.Write("launched with --trace-reports: every pen report sent to the virtual tablet is logged");
+        }
+
         if (e.Args.Any(arg => arg.Equals("--safe", StringComparison.OrdinalIgnoreCase)))
         {
             SettingsStore.ForceSafeMode = true;

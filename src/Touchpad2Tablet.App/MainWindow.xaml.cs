@@ -40,6 +40,7 @@ public partial class MainWindow : Window
     private long _singleFrames;
     private long _multiFrames;
     private long _penWrites;
+    private long _lastTracedReportTick;
     private readonly DispatcherTimer _statsTimer = new() { Interval = TimeSpan.FromSeconds(2) };
     private const int FrameLatencyMask = 255;
     private readonly int[] _frameLatencyMicroseconds = new int[256];
@@ -1470,6 +1471,12 @@ public partial class MainWindow : Window
                         _tabletX = (ushort)Math.Round(Math.Clamp(mapped.X, 0d, 1d) * TabletPenReport.MaxX);
                         _tabletY = (ushort)Math.Round(Math.Clamp(mapped.Y, 0d, 1d) * TabletPenReport.MaxY);
                         _tabletHasPosition = true;
+                        if (SettingsStore.TraceReports && Environment.TickCount64 - _lastTracedReportTick >= 50)
+                        {
+                            _lastTracedReportTick = Environment.TickCount64;
+                            AppLog.Write($"tablet report: x={_tabletX} y={_tabletY} tip={(tipDown ? 1 : 0)} inRange=1");
+                        }
+
                         tablet.Publish(
                             _tabletX,
                             _tabletY,
@@ -1495,7 +1502,11 @@ public partial class MainWindow : Window
                     if (_tablet is { IsRunning: true } tabletOnLift && _tabletHasPosition)
                         tabletOnLift.Hover(_tabletX, _tabletY);
                     else
+                    {
                         _tablet?.Release();
+                        if (SettingsStore.TraceReports)
+                            AppLog.Write("tablet report: out of range");
+                    }
 
                     output?.Release();
                     _mouseGate?.ReleasePen();
@@ -2491,6 +2502,12 @@ internal static class SettingsStore
     /// survives untouched.
     /// </summary>
     public static bool ForceSafeMode { get; set; }
+
+    /// <summary>
+    /// Set by <c>--trace-reports</c>. Logs the tablet reports actually sent (throttled to 20 per second), so a
+    /// report from a user's machine shows exactly what the game was told when a movement looked wrong.
+    /// </summary>
+    public static bool TraceReports { get; set; }
 
     public static string DirectoryPath =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Touchpad2Tablet");
