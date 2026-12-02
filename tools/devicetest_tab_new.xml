@@ -1,0 +1,90 @@
+<TabItem x:Name="DeviceTestTab" Header="设备测试">
+                <Grid Margin="24,18,24,12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="18"/>
+                        <ColumnDefinition Width="400"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- 左：触点测试 -->
+                    <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel>
+                            <TextBlock Text="触点测试" Style="{StaticResource Eyebrow}"/>
+
+                            <Border Style="{StaticResource Card}" Margin="0,10,0,0">
+                                <StackPanel>
+                                    <TextBlock x:Name="DeviceSummary" Text="尚未检测设备" Margin="0,0,0,4"
+                                               Foreground="{StaticResource Ink}" FontSize="12.5"
+                                               TextWrapping="Wrap" LineHeight="21"/>
+
+                                    <Border Style="{StaticResource DarkSurface}" Padding="10">
+                                        <Grid HorizontalAlignment="Center">
+                                            <Canvas x:Name="TouchCanvas" Width="380" Height="214"
+                                                    Background="Transparent" ClipToBounds="True"/>
+                                            <Rectangle Height="1" VerticalAlignment="Center" Fill="Transparent"
+                                                       Stroke="{StaticResource PreviewGrid}" StrokeThickness="1"
+                                                       StrokeDashArray="3 4" IsHitTestVisible="False"/>
+                                            <Rectangle Width="1" HorizontalAlignment="Center" Fill="Transparent"
+                                                       Stroke="{StaticResource PreviewGrid}" StrokeThickness="1"
+                                                       StrokeDashArray="3 4" IsHitTestVisible="False"/>
+                                        </Grid>
+                                    </Border>
+
+                                    <TextBlock x:Name="TouchScaleText" Style="{StaticResource Hint}" Margin="0,8,0,0"
+                                               Text="画布按触摸板真实比例显示（比例未知时用 16:9）。把手指放上去移动，圆点应跟随手指位置。"/>
+
+                                    <TextBlock x:Name="InputPreviewText" Margin="0,8,0,0" TextWrapping="Wrap"
+                                               Style="{StaticResource Hint}"
+                                               Text="输入预览由运行模式自动控制；启用模式时后台监听触摸板。"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <!-- 右：智能检查 + 报告 -->
+                    <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel>
+                            <TextBlock Text="检查结果" Style="{StaticResource Eyebrow}"/>
+
+                            <Border Style="{StaticResource Card}" Margin="0,10,0,0">
+                                <StackPanel>
+                                    <TextBlock x:Name="ChecklistSummary" TextWrapping="Wrap" LineHeight="21"
+                                               Foreground="{StaticResource Ink}" FontSize="12.5"/>
+                                    <StackPanel x:Name="ChecklistPanel" Margin="0,10,0,0"/>
+                                    <Button Content="重新检查" Click="RefreshChecklist_Click"
+                                            Style="{StaticResource BaseButton}" Margin="0,12,0,0"
+                                            HorizontalAlignment="Left"/>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource Card}" Margin="0,14,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="诊断报告" Style="{StaticResource Title}"/>
+                                    <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,14"
+                                               Text="设备未被识别、读不到坐标或表现异常时生成一份报告。报告先保存在本地，不会在后台自动上传。"/>
+                                    <WrapPanel>
+                                        <Button Content="生成诊断报告" Click="GenerateReport_Click"
+                                                Style="{StaticResource PrimaryButton}" Margin="0,0,8,6"/>
+                                        <Button Content="复制报告" Click="CopyReport_Click"
+                                                Style="{StaticResource BaseButton}" Margin="0,0,8,6"/>
+                                        <Button Content="打开 GitHub 提交页" Click="SubmitReport_Click"
+                                                Style="{StaticResource BaseButton}" Margin="0,0,8,6"/>
+                                        <Button Content="打开报告目录" Click="OpenReportFolder_Click"
+                                                Style="{StaticResource BaseButton}" Margin="0,0,8,6"/>
+                                    </WrapPanel>
+
+                                    <Border Style="{StaticResource DarkSurface}" Margin="0,8,0,0" Height="180">
+                                        <TextBox x:Name="ReportPreview" Style="{StaticResource CodeBox}"
+                                                 IsReadOnly="True" TextWrapping="NoWrap" Padding="10,8"
+                                                 VerticalScrollBarVisibility="Auto"
+                                                 HorizontalScrollBarVisibility="Auto"/>
+                                    </Border>
+
+                                    <TextBlock Style="{StaticResource Hint}" Margin="0,10,0,0"
+                                               Text="隐私：报告包含应用版本、Windows 版本、触摸板型号/VID/PID、HID 轴范围与当前映射设置；不含设备完整路径、序列号、用户名、计算机名、原始触摸轨迹或网络信息。提交前请自行检查。"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </TabItem>
