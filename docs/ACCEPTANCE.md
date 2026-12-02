@@ -71,7 +71,7 @@
 | 崩溃后无残留（虚拟数位板） | **PASS（仪器）** | 用「虚拟数位板 + 总是开启」挂上设备后，直接 `Stop-Process -Force` 模拟崩溃：6 秒后 `usbip port` 为空、`VID_172F` 的 PnP 节点消失，说明客户端在服务器 socket 断开时自动卸载；低级鼠标钩子也随进程消失，不会残留 |
 | 热插拔循环 | **PASS（仪器）** | 5 轮 `import → attach → detach` 全部成功且端口复用正常；结束后 `usbip port` 为空、无遗留 `VID_172F` 设备、无残留 usbip/探针进程 |
 | 空转浸泡 + 资源占用 | **PASS（仪器）** | 多次采样均无增长趋势：① 旧构建 30 分钟趋势 778→774→775 句柄、208.8→204.2→208.8MB；② v1.0.10（不压缩单文件）同一进程 31 分钟：11 分钟时 786 句柄 / 222.6MB / 私有 144.5MB，31 分钟时 791 句柄 / 224.8MB / 私有 145.0MB；③ 60 秒 CPU 采样 47ms（约 0.08% 单核）。常驻约 205MB 工作集 / 129MB 私有（新进程空转） |
-| 用户级安装/卸载 | **PASS（仪器）** | 在 v1.0.3 与 v1.0.4 发布包上各跑一遍：`-Check` 正确识别环境；安装后 7 个文件到位、开始菜单快捷方式存在、`HKCU` 卸载条目版本正确、软件从安装目录启动；`-Uninstall` 停进程、删快捷方式与注册表条目、清掉指向已删 exe 的开机自启项、删除安装目录，并保留 `%LOCALAPPDATA%\Touchpad2Tablet` 的设置与日志（`-Purge` 才删）。全程不需要管理员权限 |
+| 用户级安装/卸载 | **PASS（仪器）** | 用**已发布的 v1.0.13 资产**重跑一遍往返：`-Uninstall` 停进程、删快捷方式、删注册表条目、清掉开机自启、删除安装目录并保留设置与日志；随后安装得到 5 个文件、exe 版本 **1.0.13.0**、开始菜单快捷方式、`HKCU` 卸载条目 `DisplayVersion=1.0.13.0`，快捷方式目标指向安装目录，且设置文件未被清除。（早前在 v1.0.3 / v1.0.4 上做过同样的往返，那时还不存在本轮的 `--safe`） |
 | 从开始菜单快捷方式启动 | **PASS（仪器）** | 用 v1.0.9 发布包重装后，直接启动开始菜单里的 Touchpad2Tablet.lnk：进程路径为 %LOCALAPPDATA%\\Programs\\Touchpad2Tablet\\Touchpad2Tablet.exe、版本 1.0.9.0，注册表 DisplayVersion=1.0.9.0。分发链路（包 → 安装器 → 快捷方式 → 运行）完整 |
 | 触点测试可独立开启（不依赖运行模式） | **PASS（仪器）** | 白名单模式下在设备测试页点「开始触点测试」：日志 `capture start … output=False detail=触点测试：只读取触摸板并显示触点，不输出笔输入。`，且**没有** `mouse gate installed`（不装低级鼠标钩子）；按钮变为「停止触点测试」，离开页签自动停止 |
 | 真激活抢占测试会话 | **PASS（仪器）** | 测试会话运行中启动 lazer：日志 `touch test: stopping, a real activation needs the output backend` → `tablet backend: ready（端口 1，172F:0032）` → `capture start … output=True`，随后 lazer 自身日志 `Found tablet 'Waltop Slim Tablet 5.8"'`。这条修复了"测试时游戏检测不到数位板" |
@@ -82,6 +82,7 @@
 | 区域退化自动回退 | **PASS（仪器）** | 手写 `40,40 2x2` 的细条区域后启动：日志 `mapping area looked unusable (40,40 2x2); falling back to the full area`，设置被复位为 `0,0 100x100`，并生成 `settings.json.bak` |
 | 空闲资源（两处修复后） | **PASS（仪器）** | ① 句柄/GDI/USER 在 60 分钟内**完全不变**（780 / 36 / 50）；② 修复前 GC 堆每 12 分钟增加约 **2 700 个对象**（250ms 看门狗无条件重绘状态文本）；改为"内容没变就不渲染"后，同样 12 分钟对象数 **51 274 → 50 192（反而减少）**、私有内存 125.3 → 124.8MB 持平；③ 空闲 CPU 0.1–0.3% 单核。诊断方法：`dotnet-gcdump collect/report` 对比两次快照 + `tools/gui-res.ps1` |
 | 干净机**构建**（CI） | **PASS（CI）** | GitHub Actions `windows-latest`：86/86 单测通过 → 自包含发布 → 打包上传（`Build` 与 `Release` 两个工作流均 success） |
+| 发布资产可用性 | **PASS（仪器）** | 从 GitHub 下载 `Touchpad2Tablet-v1.0.13-win-x64.zip`（71,967,444 字节）：实算 SHA-256 与发布页正文里公布的值**完全一致**；包内含 exe、中英 README、LICENSE、两个第三方许可、THIRD-PARTY-NOTICES、RELEASE-NOTES 与两个安装脚本；包内 exe 版本为 1.0.13.0；包内 README 的发布历史列表完整 |
 | 锁屏期间软件保持休眠 | **PASS（仪器，锁定态启动）** | 会话被锁（`LogonUI` 在运行、`GetForegroundWindow()=0`）时启动应用，并把运行模式设为「总是开启」：日志只有 `devices: … / started … / output monitor: all` 三行，**没有** `capture start`、**没有**挂载虚拟数位板（`usbip port` 为空）、CPU 0%、句柄与私有内存持平。原因是有意为之：`ActivationPolicy` 对「总是开启」也要求前台可读（`isOwnProcess || processName is not null`），锁屏时前台不可读 → 判定为不激活，避免把笔留在用户看不见的屏幕上 |
 | 激活状态下被锁屏 / 休眠 | **NOT TESTED** | 需要"运行中 → 锁屏"的真实切换；本机账户有密码，锁屏后无法在无人值守时解锁，因此未执行。代码路径：`SystemEvents.SessionSwitch` → `SuspendForSession` → 停采集并卸载设备 |
 | 干净机**运行**安装/卸载/签名流程 | **NOT TESTED** | 无第二台机器；本机已是"设备已发过一次"的状态 |
