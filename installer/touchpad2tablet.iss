@@ -61,7 +61,13 @@ Source: "{#SourceDir}\THIRD-PARTY-NOTICES.md"; DestDir: "{app}"; Flags: ignoreve
 Source: "{#SourceDir}\RELEASE-NOTES.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\LICENSE-*.txt"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "{#SourceDir}\NOTICE-*.txt"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
-Source: "{#SourceDir}\tools\*.ps1"; DestDir: "{app}\tools"; Flags: ignoreversion
+Source: "{#SourceDir}\tools\install-virtual-tablet.ps1"; DestDir: "{app}\tools"; Flags: ignoreversion
+
+[Registry]
+; A previous script-based install leaves a separate uninstall entry behind for the same directory, which
+; makes the product appear twice in "Apps & features" and lets two uninstallers fight over one folder.
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Uninstall\Touchpad2Tablet"; \
+  ValueType: none; ValueName: ""; Flags: deletekey
 
 [Icons]
 Name: "{group}\Touchpad2Tablet"; Filename: "{app}\Touchpad2Tablet.exe"
