@@ -99,6 +99,25 @@ PASS
 
 判据里包含一条"任何报告都不得出现在 (0,0)"——那正是曾经让准心跳走的形状。
 
+## 3.8 抓一份"游戏实际收到的报告"（现场排障用）
+
+```powershell
+Stop-Process -Name Touchpad2Tablet -Force
+& "$env:LOCALAPPDATA\Programs\Touchpad2Tablet\Touchpad2Tablet.exe" --trace-reports
+# 复现问题，然后看日志：
+Get-Content "$env:LOCALAPPDATA\Touchpad2Tablet\logs\app-*.log" -Tail 60
+```
+
+开启后应用会把**真正发出去的每条报告**（限速 20 条/秒）写进日志，并在离开感应范围时单独记一条：
+
+```
+launched with --trace-reports: every pen report sent to the virtual tablet is logged
+tablet report: x=8100 y=4900 tip=0 inRange=1
+tablet report: out of range
+```
+
+判据：移动/抬手期间 `inRange` 应始终为 1；只有停用或卸载设备时才应出现 `out of range`。
+
 ## 4. osu!stable（窗口与独占全屏）
 
 把游戏切到要测的模式（改了配置记得备份），进入歌曲选择界面，然后：
