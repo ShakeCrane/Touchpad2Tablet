@@ -96,6 +96,10 @@ internal sealed class VirtualTabletBackend : IDisposable
     /// </summary>
     public bool Start()
     {
+        // A stop queued moments ago may still be detaching this device; waiting here avoids an
+        // attach that fails only because the old session is still being torn down.
+        WaitForShutdown(TimeSpan.FromSeconds(5));
+
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (IsRunning)
             return true;
@@ -177,63 +181,112 @@ internal sealed class VirtualTabletBackend : IDisposable
         _server?.State.Publish(0, 0, tipDown: false, pressure: 0, inRange: false);
     }
 
-    /// <summary>Detaches the device and stops the server. Safe to call repeatedly.</summary>
+    private static readonly SemaphoreSlim ShutdownGate = new(1, 1);
+    private static Task _lastShutdown = Task.CompletedTask;
+
+    /// <summary>
+    /// Detaches the device and stops the server. Safe to call repeatedly.
+    ///
+    /// Talking to the USB/IP driver costs between half a second and several seconds on a busy machine, and
+    /// this is called from the UI thread when a whitelisted game loses focus. Doing it inline froze the
+    /// window for 1.4 s in the field, so the local state is released immediately and the driver work is
+    /// queued; <see cref="WaitForShutdown"/> lets the next attach wait for it instead.
+    /// </summary>
     public void Stop()
     {
         var server = _server;
+        var port = _port;
+        var client = ClientPath;
+
         _server = null;
+        _port = 0;
 
         try
         {
             // Release through the captured reference: _server is already null, so calling Release()
             // here would silently publish nothing and leave a button pressed on a live device.
             server?.State.Publish(0, 0, tipDown: false, pressure: 0, inRange: false);
-            if (ClientPath is { } client)
-            {
-                if (_port != 0)
-                {
-                    RunClient(client, $"detach -p {_port}", TimeSpan.FromSeconds(4));
-                }
-                else
-                {
-                    // The port was never recorded (attach failed or its output was unparseable), but
-                    // the driver may still hold our device: detach it by identity.
-                    TryDetachOurDevice(client);
-                }
-            }
         }
         catch
         {
             // A failed detach must never keep the rest of the shutdown from running.
         }
 
-        _port = 0;
-        if (server is not null)
-        {
-            try
-            {
-                server.StopAsync().GetAwaiter().GetResult();
-            }
-            catch
-            {
-                // Ignore: the listener is gone either way.
-            }
-
-            try
-            {
-                server.DisposeAsync().AsTask().GetAwaiter().GetResult();
-            }
-            catch
-            {
-                // Ignore: nothing else references it.
-            }
-        }
+        QueueShutdown(server, client, port);
     }
 
     /// <summary>
-    /// Detaches every imported port that reports our virtual tablet identity. Used when the attached
-    /// port is unknown, so a failed attach can never leave the pen mounted behind a dead server.
+    /// Runs the driver-facing half of a shutdown off the calling thread, chained so two stops cannot race
+    /// over the same device and the next attach can wait for the last one.
     /// </summary>
+    private static void QueueShutdown(UsbIpServer? server, string? client, int port)
+    {
+        var previous = _lastShutdown;
+        _lastShutdown = Task.Run(async () =>
+        {
+            try
+            {
+                await previous.ConfigureAwait(false);
+            }
+            catch
+            {
+                // A previous shutdown that failed must not stop this one.
+            }
+
+            await ShutdownGate.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                if (client is not null)
+                {
+                    if (port != 0)
+                        RunClient(client, $"detach -p {port}", TimeSpan.FromSeconds(8));
+                    else
+                        TryDetachOurDevice(client);
+                }
+
+                if (server is not null)
+                {
+                    try
+                    {
+                        await server.StopAsync().ConfigureAwait(false);
+                    }
+                    catch
+                    {
+                    }
+
+                    try
+                    {
+                        await server.DisposeAsync().ConfigureAwait(false);
+                    }
+                    catch
+                    {
+                    }
+                }
+            }
+            catch
+            {
+                // Nothing here is allowed to surface: the session is already over.
+            }
+            finally
+            {
+                ShutdownGate.Release();
+            }
+        });
+    }
+
+    /// <summary>Waits for a queued shutdown, so a fresh attach never races a detach of the same device.</summary>
+    public static bool WaitForShutdown(TimeSpan timeout)
+    {
+        try
+        {
+            return _lastShutdown.Wait(timeout);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     private static void TryDetachOurDevice(string client)
     {
         try
