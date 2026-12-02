@@ -30,7 +30,6 @@ public sealed class NativeMouseGate : IDisposable
     private const int PenPositionTolerance = 3;
 
     private readonly ManualResetEventSlim _ready = new();
-    private readonly object _state = new();
     private Thread? _thread;
     private IntPtr _hook;
     /// <summary>
@@ -45,8 +44,12 @@ public sealed class NativeMouseGate : IDisposable
     private volatile bool _enabled;
     private volatile bool _penActive;
     private volatile bool _penOnlyMode;
-    private int _penX;
-    private int _penY;
+    /// <summary>
+    /// The pen position as one 64-bit word (x in the high half, y in the low half), written and read with
+    /// Interlocked so the hook never has to take a lock. A per-message lock inside a system-wide hook is
+    /// paid for by every mouse in the session.
+    /// </summary>
+    private long _penSnapshot;
     private long _lastPenOutputTicks;
 
     private long _suppressed;
@@ -109,11 +112,10 @@ public sealed class NativeMouseGate : IDisposable
     /// </summary>
     public void UpdatePen(int screenX, int screenY, bool wroteReport)
     {
-        lock (_state)
-        {
-            _penX = screenX;
-            _penY = screenY;
-        }
+        // One atomic store instead of a lock: the hook may read this for every mouse message in the
+        // session, while this path only runs once per pen frame.
+        var packed = ((long)screenX << 32) | (uint)screenY;
+        Interlocked.Exchange(ref _penSnapshot, packed);
 
         if (wroteReport)
         {
@@ -209,12 +211,9 @@ public sealed class NativeMouseGate : IDisposable
             if (kind != MouseGateMessage.Move && !_penOnlyMode)
                 return CallNextHookEx(_hook, code, wParam, lParam);
 
-            int penX, penY;
-            lock (_state)
-            {
-                penX = _penX;
-                penY = _penY;
-            }
+            var snapshot = Interlocked.Read(ref _penSnapshot);
+            var penX = unchecked((int)(snapshot >> 32));
+            var penY = unchecked((int)(snapshot & 0xFFFFFFFF));
 
             var input = new MouseGateInput(
                 kind,

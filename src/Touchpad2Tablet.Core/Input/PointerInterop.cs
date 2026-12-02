@@ -202,23 +202,35 @@ public static class PointerInterop
         }
     }
 
-    /// <summary>Virtual desktop bounds in physical pixels, the space WM_POINTER/ptPixelLocation uses.</summary>
-    public static (int X, int Y, int Width, int Height) VirtualScreen() =>
-        (GetSystemMetrics(SmXVirtualScreen), GetSystemMetrics(SmYVirtualScreen),
-         GetSystemMetrics(SmCxVirtualScreen), GetSystemMetrics(SmCyVirtualScreen));
+    /// <summary>How long a screen-metrics read may be reused. Displays change rarely.</summary>
+    private const long VirtualScreenCacheMilliseconds = 1000;
 
-    public static string DescribeFlags(uint flags)
+    private static long _virtualScreenStamp;
+    private static (int X, int Y, int Width, int Height) _virtualScreenCache;
+
+    /// <summary>
+    /// Virtual desktop bounds in physical pixels, the space WM_POINTER/ptPixelLocation uses. Cached for a
+    /// second: this is called once per pen frame, and four GetSystemMetrics calls per frame are four
+    /// system calls that only change when a display does.
+    /// </summary>
+    public static (int X, int Y, int Width, int Height) VirtualScreen()
     {
-        var parts = new List<string>();
-        if ((flags & FlagNew) != 0) parts.Add("NEW");
-        if ((flags & FlagInRange) != 0) parts.Add("INRANGE");
-        if ((flags & FlagInContact) != 0) parts.Add("INCONTACT");
-        if ((flags & FlagDown) != 0) parts.Add("DOWN");
-        if ((flags & FlagUpdate) != 0) parts.Add("UPDATE");
-        if ((flags & FlagUp) != 0) parts.Add("UP");
-        if ((flags & FlagPrimary) != 0) parts.Add("PRIMARY");
-        if ((flags & FlagConfidence) != 0) parts.Add("CONFIDENCE");
-        if ((flags & FlagCanceled) != 0) parts.Add("CANCELED");
-        return string.Join("|", parts);
+        var now = Environment.TickCount64;
+        if (now - _virtualScreenStamp < VirtualScreenCacheMilliseconds && _virtualScreenStamp != 0)
+            return _virtualScreenCache;
+
+        var value = (
+            GetSystemMetrics(SmXVirtualScreen),
+            GetSystemMetrics(SmYVirtualScreen),
+            GetSystemMetrics(SmCxVirtualScreen),
+            GetSystemMetrics(SmCyVirtualScreen));
+
+        _virtualScreenCache = value;
+        _virtualScreenStamp = now;
+        return value;
     }
+
+    /// <summary>Drops the cached screen bounds, e.g. after a display was plugged, unplugged or moved.</summary>
+    public static void InvalidateVirtualScreenCache() => _virtualScreenStamp = 0;
+
 }

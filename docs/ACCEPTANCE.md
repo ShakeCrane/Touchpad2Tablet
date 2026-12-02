@@ -17,6 +17,7 @@
 | 仅移动（悬停）不点击 | **PASS（仪器）** | `pipeline-test` hover 检查：cursor 距离 1.0px，promotedButtons=0 |
 | 旧式应用收到提升鼠标（osu!stable 依赖） | **PASS（仪器）** | 不消费 WM_POINTER 的窗口收到提升 DOWN/UP（带 `0xFF5157xx` 标记），系统光标跟随 |
 | 指针感知窗口不收到提升鼠标 | **PASS（仪器）** | 消费 WM_POINTER 的窗口连续 3 轮 0 条提升消息 → 证明 lazer 的"拖拽"不是提升事件造成 |
+| 虚拟数位板后端强制过滤（防两路输入打架） | **PASS（仪器）** | 把「过滤触摸板自身的相对鼠标移动」关掉、后端设为虚拟数位板：日志出现 `mouse gate installed (forced): the virtual tablet is an absolute pen and must not be mixed with the touchpad's own relative movement`，说明绝对笔与触摸板相对移动不会同时推光标 |
 | 虚拟数位板 USB/IP 协议 | **PASS（仪器）** | `usbip-selftest` 29/29（devlist/import/描述符/类请求/中断报告/顺序/unlink/stall/重连） |
 | 虚拟数位板被 Windows 枚举 | **PASS（仪器）** | `USB\VID_172F&PID_0032\T2T-0001` 状态 OK；`HID\VID_172F&PID_0032\3&1EBC39A9&0&0000` ="符合 HID 标准的手写笔"；`GetPointerDevices` → `EXTERNAL_PEN "Touchpad2Tablet Virtual Tablet"`；补充实测：**只有设备开始发送报告后** Windows 才会把它登记为指针设备（未发报告时只有 PnP 节点「符合 HID 标准的手写笔」），所以用 `usbip-serve --sweep` 复现时才看到 `EXTERNAL_PEN "Touchpad2Tablet Virtual Tablet"` |
 | HidSharp 视图满足 OTD 匹配门槛 | **PASS（仪器）** | `maxIn=8`（= Waltop 配置要求）、`canOpen=True`（EXTERNAL_PEN 不被系统独占） |
