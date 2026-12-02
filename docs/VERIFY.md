@@ -123,6 +123,9 @@ Get-Content (Get-ChildItem "$env:APPDATA\osu\logs" -Filter '*.input.log' |
 | 干净首启 | 改名 `%LOCALAPPDATA%\Touchpad2Tablet` 后启动 | 自动生成含安全默认值的 `settings.json`（白名单 / 仅移动 / 过滤开启） |
 | 安装/卸载（用户级） | 解压发布包后 `tools\install-app.ps1`，再 `-Uninstall` | 安装：文件在 `%LOCALAPPDATA%\Programs\Touchpad2Tablet`、开始菜单快捷方式、`HKCU` 卸载条目、软件从安装目录启动；卸载：进程被停、快捷方式与注册表条目消失、设置与日志保留（`-Purge` 才删） |
 | 延迟基准 | `& $probe vmulti-latency 800` | p95 在个位数微秒量级（实测 ~2.5µs） |
+| 触点测试（独立开关） | 设备测试页点「开始触点测试」，摸触摸板 | 日志出现 `capture start … output=False`，且**没有** `mouse gate installed`；按钮变为「停止触点测试」，离开页签自动停止 |
+| 区域对齐预设 | 转换范围页点「16:9」/「按游戏显示器」 | `settings.json` 的区域值变成居中的目标比例，预览行显示对应物理尺寸 |
+| 安全模式 | `Touchpad2Tablet.exe --safe` | 日志两条 `SAFE MODE`，且 `settings.json` 的哈希不变 |
 | 单实例 | 再启动一次同一个 exe | 进程数仍是 1，原窗口被唤到前台 |
 
 ## 7. 单元测试
