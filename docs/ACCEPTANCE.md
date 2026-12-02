@@ -73,6 +73,14 @@
 | 空转浸泡 + 资源占用 | **PASS（仪器）** | 多次采样均无增长趋势：① 旧构建 30 分钟趋势 778→774→775 句柄、208.8→204.2→208.8MB；② v1.0.10（不压缩单文件）同一进程 31 分钟：11 分钟时 786 句柄 / 222.6MB / 私有 144.5MB，31 分钟时 791 句柄 / 224.8MB / 私有 145.0MB；③ 60 秒 CPU 采样 47ms（约 0.08% 单核）。常驻约 205MB 工作集 / 129MB 私有（新进程空转） |
 | 用户级安装/卸载 | **PASS（仪器）** | 在 v1.0.3 与 v1.0.4 发布包上各跑一遍：`-Check` 正确识别环境；安装后 7 个文件到位、开始菜单快捷方式存在、`HKCU` 卸载条目版本正确、软件从安装目录启动；`-Uninstall` 停进程、删快捷方式与注册表条目、清掉指向已删 exe 的开机自启项、删除安装目录，并保留 `%LOCALAPPDATA%\Touchpad2Tablet` 的设置与日志（`-Purge` 才删）。全程不需要管理员权限 |
 | 从开始菜单快捷方式启动 | **PASS（仪器）** | 用 v1.0.9 发布包重装后，直接启动开始菜单里的 Touchpad2Tablet.lnk：进程路径为 %LOCALAPPDATA%\\Programs\\Touchpad2Tablet\\Touchpad2Tablet.exe、版本 1.0.9.0，注册表 DisplayVersion=1.0.9.0。分发链路（包 → 安装器 → 快捷方式 → 运行）完整 |
+| 触点测试可独立开启（不依赖运行模式） | **PASS（仪器）** | 白名单模式下在设备测试页点「开始触点测试」：日志 `capture start … output=False detail=触点测试：只读取触摸板并显示触点，不输出笔输入。`，且**没有** `mouse gate installed`（不装低级鼠标钩子）；按钮变为「停止触点测试」，离开页签自动停止 |
+| 真激活抢占测试会话 | **PASS（仪器）** | 测试会话运行中启动 lazer：日志 `touch test: stopping, a real activation needs the output backend` → `tablet backend: ready（端口 1，172F:0032）` → `capture start … output=True`，随后 lazer 自身日志 `Found tablet 'Waltop Slim Tablet 5.8"'`。这条修复了"测试时游戏检测不到数位板" |
+| 区域「对齐」预设 | **PASS（仪器）** | 124×80mm 面板上点「16:9」：`settings.json` 变为 `left=0 top=6.5 w=100 h=87.1`，预览行显示「保留 100% × 87%，起点 0% / 6%（124.0 × 69.7 mm）」 |
+| 输出范围（多显示器） | **PASS（单屏路径）** | 「笔输出」页出现下拉并正确列出「整个虚拟桌面 / 仅主显示器 / 仅显示器 1」；界面提示"当前只有一块显示器；接入第二块屏后这里会出现「仅显示器 2」"。多屏实际落点 **NOT TESTED**（本机单屏） |
+| 抬手原地悬停（防准心回弹） | **PASS（代码 + 单元）** | 抬手改为 `Hover(最后位置, inRange=true)`，只有停用/卸载才发 `(0,0,inRange=false)`；3 个 `TabletLiftHoverTests` 断言位置不变、in-range 保持、按下沿同一位置。游戏内手感仍待真人复测 |
+| 安全模式 `--safe` | **PASS（仪器）** | 启动后日志两条 `SAFE MODE`（忽略区域/旋转/反转/点击/模式/后端；不写设置），实测 `settings.json` 的 SHA-256 前后一致 |
+| 区域退化自动回退 | **PASS（仪器）** | 手写 `40,40 2x2` 的细条区域后启动：日志 `mapping area looked unusable (40,40 2x2); falling back to the full area`，设置被复位为 `0,0 100x100`，并生成 `settings.json.bak` |
+| 空闲资源（前台查询缓存后） | **PASS（仪器）** | 250ms 看门狗改为按 PID 缓存（5 秒 TTL）后，空闲 CPU 0.1–0.3% 单核；句柄与私有内存的增长趋势见 C 表浸泡行 |
 | 干净机**构建**（CI） | **PASS（CI）** | GitHub Actions `windows-latest`：86/86 单测通过 → 自包含发布 → 打包上传（`Build` 与 `Release` 两个工作流均 success） |
 | 锁屏 / 休眠（实机） | **NOT TESTED** | 账户需要密码且未配置自动登录，锁屏后无法在无人值守时解锁，因此没有执行；对应代码与崩溃兜底见 C 表上一行 |
 | 干净机**运行**安装/卸载/签名流程 | **NOT TESTED** | 无第二台机器；本机已是"设备已发过一次"的状态 |
