@@ -284,11 +284,9 @@ public partial class MainWindow : Window
 
         if (_settings.WasCreated)
         {
-            // First launch: never hide behind the tray. The user has not seen the window yet and no
-            // touchpad has been chosen, so a hidden window would look like a broken program.
-            _settings.StartMinimized = false;
-            StartMinimizedCheckBox.IsChecked = false;
-            SaveSettings();
+            // First launch: the window shows because this is a manual start, not because the setting was
+            // changed. Leaving StartMinimized at its default means later autostart launches sit quietly in
+            // the tray instead of opening a window at every login.
             AppLog.Write("first run: showing the window and selecting the touchpad");
         }
 
@@ -2479,6 +2477,106 @@ public partial class MainWindow : Window
 
     private void CheckUpdates_Click(object sender, RoutedEventArgs e) => _ = CheckForUpdatesAsync(trayInitiated: false);
 
+    /// <summary>
+    /// Applies the profile an osu! player wants, in one click: only inside the game, whole touchpad mapped,
+    /// no rotation or inversion, the touchpad's own relative movement filtered, and the virtual tablet
+    /// backend when its driver is installed. Everything it touches is reported in the status line.
+    /// </summary>
+    private void QuickSetup_Click(object sender, RoutedEventArgs e)
+    {
+        var changes = new List<string>();
+
+        if (!ActivationPolicy.Normalize(_settings.ActivationMode).Equals(ActivationPolicy.Whitelist))
+        {
+            _settings.ActivationMode = ActivationPolicy.Whitelist;
+            changes.Add("只在白名单程序里生效");
+        }
+
+        foreach (var entry in new[] { "osu!.exe", "osu!lazer.exe", "osu-lazer.exe" })
+        {
+            if (!_settings.WhitelistApplications.Any(existing =>
+                    string.Equals(existing, entry, StringComparison.OrdinalIgnoreCase)))
+            {
+                _settings.WhitelistApplications.Add(entry);
+                changes.Add($"白名单加入 {entry}");
+            }
+        }
+
+        var backend = VirtualTabletBackend.ClientPath is not null ? "tablet" : "vmulti";
+        if (!string.Equals(_settings.OutputBackend, backend, StringComparison.OrdinalIgnoreCase))
+        {
+            _settings.OutputBackend = backend;
+            changes.Add($"输出后端切到{(backend == "tablet" ? "虚拟数位板" : "VMulti")}");
+        }
+
+        if (_settings.AreaLeft != 0 || _settings.AreaTop != 0 || _settings.AreaWidth < 100 || _settings.AreaHeight < 100)
+        {
+            _settings.AreaLeft = 0;
+            _settings.AreaTop = 0;
+            _settings.AreaWidth = 100;
+            _settings.AreaHeight = 100;
+            changes.Add("映射区域恢复为整块触摸板");
+        }
+
+        if (_settings.RotationDegrees != 0 || _settings.InvertX || _settings.InvertY)
+        {
+            _settings.RotationDegrees = 0;
+            _settings.InvertX = false;
+            _settings.InvertY = false;
+            changes.Add("清除旋转与反转");
+        }
+
+        if (!_settings.SuppressNativeMouseMove)
+        {
+            _settings.SuppressNativeMouseMove = true;
+            changes.Add("过滤触摸板自身的相对移动");
+        }
+
+        // Re-enter the running session so the new backend/area take effect immediately.
+        SyncQuickSetupControls();
+        SaveSettings();
+
+        if (_serviceActive)
+        {
+            StopCapture();
+            StartBackgroundCapture();
+        }
+
+        FooterStatus.Text = changes.Count == 0
+            ? "已经就是推荐配置，无需改动。"
+            : "已按 osu! 玩法配置好：" + string.Join("；", changes) + "。";
+
+        AppLog.Write("quick setup: " + (changes.Count == 0 ? "already configured" : string.Join("; ", changes)));
+        UpdateChecklist(force: true);
+        UpdateAreaPreview();
+    }
+
+    /// <summary>Pushes the quick-setup result into the controls that show it.</summary>
+    private void SyncQuickSetupControls()
+    {
+        _loading = true;
+        try
+        {
+            ModeWhitelist.IsChecked = true;
+            BackendCombo.SelectedValue = string.Equals(_settings.OutputBackend, "tablet", StringComparison.OrdinalIgnoreCase)
+                ? "tablet"
+                : "vmulti";
+            SuppressNativeCheckBox.IsChecked = _settings.SuppressNativeMouseMove;
+            InvertXCheckBox.IsChecked = _settings.InvertX;
+            InvertYCheckBox.IsChecked = _settings.InvertY;
+            RotationSlider.Value = _settings.RotationDegrees;
+            SyncAreaSlidersFromSettings();
+        }
+        finally
+        {
+            _loading = false;
+        }
+
+        WhitelistListBox.ItemsSource = null;
+        WhitelistListBox.ItemsSource = _settings.WhitelistApplications;
+        UpdateActivationStatus();
+    }
+
     private void ShowTrayMessage(string title, string text)
     {
         try
@@ -2689,6 +2787,21 @@ internal static class SettingsStore
             // only add noise to the log and write the file before the user changed anything.
             settings.SchemaVersion = AppSettings.CurrentSchema;
             settings.WasCreated = true;
+
+            // Out of the box: if the USB/IP driver is already installed, start on the virtual tablet,
+            // because that is the backend that gives lazer a real Tablet settings page. Without the
+            // driver the app would refuse to output at all, so fall back to the VMulti pen.
+            if (VirtualTabletBackend.ClientPath is not null)
+            {
+                settings.OutputBackend = "tablet";
+                AppLog.Write("first run: the USB/IP client is present, starting on the virtual tablet backend");
+            }
+            else
+            {
+                settings.OutputBackend = "vmulti";
+                AppLog.Write("first run: no USB/IP client found, starting on the VMulti backend");
+            }
+
             return settings;
         }
 
