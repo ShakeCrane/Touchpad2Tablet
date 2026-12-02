@@ -105,8 +105,221 @@
         </Border>
 
         <TabControl Grid.Row="1">
-            <!-- ==================================================== 转换范围 -->
-            <TabItem Header="转换范围">
+            <!-- ==================================================== 开始 -->
+            <TabItem Header="开始">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                              Padding="24,18,24,12">
+                    <StackPanel>
+                        <Border Style="{StaticResource Card}" Padding="18,16">
+                            <DockPanel LastChildFill="True">
+                                <Button DockPanel.Dock="Right" Content="一键配置"
+                                        Style="{StaticResource PrimaryButton}"
+                                        Click="QuickSetup_Click" VerticalAlignment="Center"
+                                        Margin="16,0,0,0"/>
+                                <StackPanel>
+                                    <TextBlock Text="开袋即食" Style="{StaticResource PageTitle}"/>
+                                    <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0" TextWrapping="Wrap"
+                                               Text="把软件调成 osu! 玩家的常用配置：只在游戏里生效、映射整块触摸板、清除旋转与反转、过滤触摸板自身的相对移动，装了 USB/IP 驱动时优先用虚拟数位板。只改这些，别的一概不动。"/>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+
+                        <TextBlock Text="后台运行策略" Style="{StaticResource Eyebrow}" Margin="0,18,0,0"/>
+                        <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0"
+                                   Text="Touchpad2Tablet 常驻系统托盘。这里决定触摸板输入服务何时工作，不需要反复启动或退出软件。"/>
+
+                        <Border Style="{StaticResource Card}" Margin="0,14,0,0">
+                            <StackPanel>
+                                <DockPanel LastChildFill="False">
+                                    <TextBlock DockPanel.Dock="Left" Text="工作时机"
+                                               Style="{StaticResource PageTitle}"/>
+                                    <TextBlock DockPanel.Dock="Right" Text="四种模式控制虚拟笔输出与触摸板监听的启停"
+                                               Style="{StaticResource Hint}" VerticalAlignment="Center"/>
+                                </DockPanel>
+
+                                <UniformGrid Columns="4" Margin="0,14,0,0">
+                                    <RadioButton x:Name="ModeAlwaysOn" Style="{StaticResource ModeOption}"
+                                                 GroupName="ActivationMode" Tag="AlwaysOn"
+                                                 Checked="ActivationModeOption_Checked">
+                                        <StackPanel>
+                                            <TextBlock Text="总是开启" FontSize="13" FontWeight="SemiBold"/>
+                                            <TextBlock Text="任何前台程序下都输出，适合只玩一个游戏。"
+                                                       Margin="0,4,0,0" FontSize="11.5"
+                                                       Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                    </RadioButton>
+                                    <RadioButton x:Name="ModeWhitelist" Style="{StaticResource ModeOption}"
+                                                 GroupName="ActivationMode" Tag="Whitelist"
+                                                 Checked="ActivationModeOption_Checked">
+                                        <StackPanel>
+                                            <TextBlock Text="程序白名单" FontSize="13" FontWeight="SemiBold"/>
+                                            <TextBlock Text="仅当列表中的程序在前台时输出。"
+                                                       Margin="0,4,0,0" FontSize="11.5"
+                                                       Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                    </RadioButton>
+                                    <RadioButton x:Name="ModeBlacklist" Style="{StaticResource ModeOption}"
+                                                 GroupName="ActivationMode" Tag="Blacklist"
+                                                 Checked="ActivationModeOption_Checked">
+                                        <StackPanel>
+                                            <TextBlock Text="程序黑名单" FontSize="13" FontWeight="SemiBold"/>
+                                            <TextBlock Text="前台程序在列表中时暂停输出。"
+                                                       Margin="0,4,0,0" FontSize="11.5"
+                                                       Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                    </RadioButton>
+                                    <RadioButton x:Name="ModeAlwaysOff" Style="{StaticResource ModeOption}"
+                                                 GroupName="ActivationMode" Tag="AlwaysOff" Margin="0"
+                                                 Checked="ActivationModeOption_Checked">
+                                        <StackPanel>
+                                            <TextBlock Text="总是关闭" FontSize="13" FontWeight="SemiBold"/>
+                                            <TextBlock Text="完全不输出，只保留托盘与设置。"
+                                                       Margin="0,4,0,0" FontSize="11.5"
+                                                       Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                    </RadioButton>
+                                </UniformGrid>
+
+                                <Border Style="{StaticResource Divider}"/>
+
+                                <Grid>
+                                    <TextBlock x:Name="ActivationModeSummary" Text="当前模式：程序白名单"
+                                               FontWeight="SemiBold" Foreground="{StaticResource Ink}"/>
+                                    <TextBlock x:Name="ActivationStateText" Text="当前状态：等待检测"
+                                               HorizontalAlignment="Right"
+                                               Foreground="{StaticResource Accent}" FontWeight="SemiBold"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource Card}" Margin="0,14,0,0">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="当前前台程序" Style="{StaticResource Eyebrow}"/>
+                                    <TextBlock x:Name="CurrentForegroundText" Text="正在检测…"
+                                               Margin="0,8,0,0" TextWrapping="Wrap" FontSize="13"
+                                               FontWeight="Medium" Foreground="{StaticResource Ink}"/>
+                                    <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,0"
+                                               Text="添加当前程序时，请先切换到目标程序，再切回本窗口。程序路径只保存在本机。"/>
+                                </StackPanel>
+
+                                <Border Grid.Column="1" Style="{StaticResource Panel}" Width="330"
+                                        Margin="20,0,0,0">
+                                    <StackPanel>
+                                        <TextBlock Text="后台服务" Style="{StaticResource Eyebrow}"/>
+                                        <TextBlock x:Name="ServiceStatusText" Text="后台服务尚未启动。"
+                                                   Foreground="{StaticResource Accent}" Margin="0,8,0,0"
+                                                   TextWrapping="Wrap" FontSize="12"/>
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                        </Border>
+
+                        <Grid Margin="0,14,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="14"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+
+                            <Border Grid.Column="0" Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Text="程序白名单" Style="{StaticResource Title}"/>
+                                    <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,10"
+                                               Text="仅当前前台程序位于此列表时启用。"/>
+                                    <ListBox x:Name="WhitelistListBox" Height="160">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding}" ToolTip="{Binding}"
+                                                           TextTrimming="CharacterEllipsis"/>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                    <WrapPanel Margin="0,10,0,0">
+                                        <Button Content="添加上一个前台程序" Click="AddForegroundToWhitelist_Click"
+                                                Style="{StaticResource BaseButton}" Margin="0,0,8,6"/>
+                                        <Button Content="浏览 EXE" Click="BrowseWhitelist_Click"
+                                                Style="{StaticResource BaseButton}" Margin="0,0,8,6"/>
+                                        <Button Content="移除" Click="RemoveWhitelist_Click"
+                                                Style="{StaticResource BaseButton}" Margin="0,0,8,6"/>
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Grid.Column="2" Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Text="程序黑名单" Style="{StaticResource Title}"/>
+                                    <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,10"
+                                               Text="当前前台程序位于此列表时暂停。"/>
+                                    <ListBox x:Name="BlacklistListBox" Height="160">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding}" ToolTip="{Binding}"
+                                                           TextTrimming="CharacterEllipsis"/>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                    <WrapPanel Margin="0,10,0,0">
+                                        <Button Content="添加上一个前台程序" Click="AddForegroundToBlacklist_Click"
+                                                Style="{StaticResource BaseButton}" Margin="0,0,8,6"/>
+                                        <Button Content="浏览 EXE" Click="BrowseBlacklist_Click"
+                                                Style="{StaticResource BaseButton}" Margin="0,0,8,6"/>
+                                        <Button Content="移除" Click="RemoveBlacklist_Click"
+                                                Style="{StaticResource BaseButton}" Margin="0,0,8,6"/>
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <Border Style="{StaticResource Panel}" Margin="0,14,0,0">
+                            <TextBlock Style="{StaticResource Hint}" Foreground="{StaticResource InkSoft}"
+                                       Text="四种模式控制虚拟笔输出与触摸板监听的启停。无法识别前台程序时，白名单和黑名单模式都会暂停，避免误触发；这是桌面不会被影响的原因。"/>
+                        </Border>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                              Padding="24,18,24,12">
+                    <StackPanel>
+                        <TextBlock Text="启动与窗口行为" Style="{StaticResource Eyebrow}"/>
+
+                        <Border Style="{StaticResource Card}" Margin="0,10,0,0">
+                            <StackPanel>
+                                <CheckBox x:Name="StartupCheckBox" Content="登录 Windows 时自动启动"
+                                          Checked="StartupCheckBox_Changed" Unchecked="StartupCheckBox_Changed"/>
+                                <TextBlock Style="{StaticResource Hint}" Margin="28,6,0,0"
+                                           Text="写入当前用户的启动项，不需要管理员权限。"/>
+
+                                <Border Style="{StaticResource Divider}"/>
+
+                                <CheckBox x:Name="StartMinimizedCheckBox"
+                                          Content="通过开机启动时，最小化到系统托盘"
+                                          Checked="OptionChanged" Unchecked="OptionChanged"/>
+                                <TextBlock Style="{StaticResource Hint}" Margin="28,6,0,0"
+                                           Text="只影响开机启动的那一次；手动打开时总是显示设置窗口。"/>
+                            </StackPanel>
+                        </Border>
+
+                                                    <DockPanel Margin="0,14,0,0" LastChildFill="False">
+                                <Button x:Name="CheckUpdatesButton" DockPanel.Dock="Left" Content="检查更新"
+                                        Style="{StaticResource BaseButton}" Click="CheckUpdates_Click"/>
+                                <TextBlock Text="只在点击时访问 GitHub，不做后台轮询。"
+                                           Style="{StaticResource Hint}" Margin="14,0,0,0"
+                                           VerticalAlignment="Center"/>
+                            </DockPanel>
+<Border Style="{StaticResource Panel}" Margin="0,14,0,0">
+                            <TextBlock Style="{StaticResource Hint}" Foreground="{StaticResource InkSoft}"
+                                       Text="软件运行后始终驻留系统托盘。点击窗口关闭按钮只隐藏窗口；只有托盘菜单里的“退出”才会完全结束后台服务。开机自启动只写入当前用户的 Run 注册表项，不需要管理员权限。"/>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+            <!-- ==================================================== 手感 -->
+            <TabItem Header="手感">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                               Padding="24,18,24,12">
                     <StackPanel>
@@ -328,173 +541,8 @@
                 </ScrollViewer>
             </TabItem>
 
-            <!-- ==================================================== 运行模式 -->
-            <TabItem Header="运行模式">
-                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
-                              Padding="24,18,24,12">
-                    <StackPanel>
-                        <TextBlock Text="后台运行策略" Style="{StaticResource Eyebrow}"/>
-                        <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0"
-                                   Text="Touchpad2Tablet 常驻系统托盘。这里决定触摸板输入服务何时工作，不需要反复启动或退出软件。"/>
-
-                        <Border Style="{StaticResource Card}" Margin="0,14,0,0">
-                            <StackPanel>
-                                <DockPanel LastChildFill="False">
-                                    <TextBlock DockPanel.Dock="Left" Text="工作时机"
-                                               Style="{StaticResource PageTitle}"/>
-                                    <TextBlock DockPanel.Dock="Right" Text="四种模式控制虚拟笔输出与触摸板监听的启停"
-                                               Style="{StaticResource Hint}" VerticalAlignment="Center"/>
-                                </DockPanel>
-
-                                <UniformGrid Columns="4" Margin="0,14,0,0">
-                                    <RadioButton x:Name="ModeAlwaysOn" Style="{StaticResource ModeOption}"
-                                                 GroupName="ActivationMode" Tag="AlwaysOn"
-                                                 Checked="ActivationModeOption_Checked">
-                                        <StackPanel>
-                                            <TextBlock Text="总是开启" FontSize="13" FontWeight="SemiBold"/>
-                                            <TextBlock Text="任何前台程序下都输出，适合只玩一个游戏。"
-                                                       Margin="0,4,0,0" FontSize="11.5"
-                                                       Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
-                                        </StackPanel>
-                                    </RadioButton>
-                                    <RadioButton x:Name="ModeWhitelist" Style="{StaticResource ModeOption}"
-                                                 GroupName="ActivationMode" Tag="Whitelist"
-                                                 Checked="ActivationModeOption_Checked">
-                                        <StackPanel>
-                                            <TextBlock Text="程序白名单" FontSize="13" FontWeight="SemiBold"/>
-                                            <TextBlock Text="仅当列表中的程序在前台时输出。"
-                                                       Margin="0,4,0,0" FontSize="11.5"
-                                                       Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
-                                        </StackPanel>
-                                    </RadioButton>
-                                    <RadioButton x:Name="ModeBlacklist" Style="{StaticResource ModeOption}"
-                                                 GroupName="ActivationMode" Tag="Blacklist"
-                                                 Checked="ActivationModeOption_Checked">
-                                        <StackPanel>
-                                            <TextBlock Text="程序黑名单" FontSize="13" FontWeight="SemiBold"/>
-                                            <TextBlock Text="前台程序在列表中时暂停输出。"
-                                                       Margin="0,4,0,0" FontSize="11.5"
-                                                       Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
-                                        </StackPanel>
-                                    </RadioButton>
-                                    <RadioButton x:Name="ModeAlwaysOff" Style="{StaticResource ModeOption}"
-                                                 GroupName="ActivationMode" Tag="AlwaysOff" Margin="0"
-                                                 Checked="ActivationModeOption_Checked">
-                                        <StackPanel>
-                                            <TextBlock Text="总是关闭" FontSize="13" FontWeight="SemiBold"/>
-                                            <TextBlock Text="完全不输出，只保留托盘与设置。"
-                                                       Margin="0,4,0,0" FontSize="11.5"
-                                                       Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
-                                        </StackPanel>
-                                    </RadioButton>
-                                </UniformGrid>
-
-                                <Border Style="{StaticResource Divider}"/>
-
-                                <Grid>
-                                    <TextBlock x:Name="ActivationModeSummary" Text="当前模式：程序白名单"
-                                               FontWeight="SemiBold" Foreground="{StaticResource Ink}"/>
-                                    <TextBlock x:Name="ActivationStateText" Text="当前状态：等待检测"
-                                               HorizontalAlignment="Right"
-                                               Foreground="{StaticResource Accent}" FontWeight="SemiBold"/>
-                                </Grid>
-                            </StackPanel>
-                        </Border>
-
-                        <Border Style="{StaticResource Card}" Margin="0,14,0,0">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-
-                                <StackPanel Grid.Column="0">
-                                    <TextBlock Text="当前前台程序" Style="{StaticResource Eyebrow}"/>
-                                    <TextBlock x:Name="CurrentForegroundText" Text="正在检测…"
-                                               Margin="0,8,0,0" TextWrapping="Wrap" FontSize="13"
-                                               FontWeight="Medium" Foreground="{StaticResource Ink}"/>
-                                    <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,0"
-                                               Text="添加当前程序时，请先切换到目标程序，再切回本窗口。程序路径只保存在本机。"/>
-                                </StackPanel>
-
-                                <Border Grid.Column="1" Style="{StaticResource Panel}" Width="330"
-                                        Margin="20,0,0,0">
-                                    <StackPanel>
-                                        <TextBlock Text="后台服务" Style="{StaticResource Eyebrow}"/>
-                                        <TextBlock x:Name="ServiceStatusText" Text="后台服务尚未启动。"
-                                                   Foreground="{StaticResource Accent}" Margin="0,8,0,0"
-                                                   TextWrapping="Wrap" FontSize="12"/>
-                                    </StackPanel>
-                                </Border>
-                            </Grid>
-                        </Border>
-
-                        <Grid Margin="0,14,0,0">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="14"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-
-                            <Border Grid.Column="0" Style="{StaticResource Card}">
-                                <StackPanel>
-                                    <TextBlock Text="程序白名单" Style="{StaticResource Title}"/>
-                                    <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,10"
-                                               Text="仅当前前台程序位于此列表时启用。"/>
-                                    <ListBox x:Name="WhitelistListBox" Height="160">
-                                        <ListBox.ItemTemplate>
-                                            <DataTemplate>
-                                                <TextBlock Text="{Binding}" ToolTip="{Binding}"
-                                                           TextTrimming="CharacterEllipsis"/>
-                                            </DataTemplate>
-                                        </ListBox.ItemTemplate>
-                                    </ListBox>
-                                    <WrapPanel Margin="0,10,0,0">
-                                        <Button Content="添加上一个前台程序" Click="AddForegroundToWhitelist_Click"
-                                                Style="{StaticResource BaseButton}" Margin="0,0,8,6"/>
-                                        <Button Content="浏览 EXE" Click="BrowseWhitelist_Click"
-                                                Style="{StaticResource BaseButton}" Margin="0,0,8,6"/>
-                                        <Button Content="移除" Click="RemoveWhitelist_Click"
-                                                Style="{StaticResource BaseButton}" Margin="0,0,8,6"/>
-                                    </WrapPanel>
-                                </StackPanel>
-                            </Border>
-
-                            <Border Grid.Column="2" Style="{StaticResource Card}">
-                                <StackPanel>
-                                    <TextBlock Text="程序黑名单" Style="{StaticResource Title}"/>
-                                    <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,10"
-                                               Text="当前前台程序位于此列表时暂停。"/>
-                                    <ListBox x:Name="BlacklistListBox" Height="160">
-                                        <ListBox.ItemTemplate>
-                                            <DataTemplate>
-                                                <TextBlock Text="{Binding}" ToolTip="{Binding}"
-                                                           TextTrimming="CharacterEllipsis"/>
-                                            </DataTemplate>
-                                        </ListBox.ItemTemplate>
-                                    </ListBox>
-                                    <WrapPanel Margin="0,10,0,0">
-                                        <Button Content="添加上一个前台程序" Click="AddForegroundToBlacklist_Click"
-                                                Style="{StaticResource BaseButton}" Margin="0,0,8,6"/>
-                                        <Button Content="浏览 EXE" Click="BrowseBlacklist_Click"
-                                                Style="{StaticResource BaseButton}" Margin="0,0,8,6"/>
-                                        <Button Content="移除" Click="RemoveBlacklist_Click"
-                                                Style="{StaticResource BaseButton}" Margin="0,0,8,6"/>
-                                    </WrapPanel>
-                                </StackPanel>
-                            </Border>
-                        </Grid>
-
-                        <Border Style="{StaticResource Panel}" Margin="0,14,0,0">
-                            <TextBlock Style="{StaticResource Hint}" Foreground="{StaticResource InkSoft}"
-                                       Text="四种模式控制虚拟笔输出与触摸板监听的启停。无法识别前台程序时，白名单和黑名单模式都会暂停，避免误触发；这是桌面不会被影响的原因。"/>
-                        </Border>
-                    </StackPanel>
-                </ScrollViewer>
-            </TabItem>
-
-            <!-- ==================================================== 笔输出 -->
-            <TabItem Header="笔输出">
+            <!-- ==================================================== 输出 -->
+            <TabItem Header="输出">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                               Padding="24,18,24,12">
                     <StackPanel>
@@ -604,47 +652,8 @@
                 </ScrollViewer>
             </TabItem>
 
-            <!-- ==================================================== 常规 -->
-            <TabItem Header="常规">
-                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
-                              Padding="24,18,24,12">
-                    <StackPanel>
-                        <TextBlock Text="启动与窗口行为" Style="{StaticResource Eyebrow}"/>
-
-                        <Border Style="{StaticResource Card}" Margin="0,10,0,0">
-                            <StackPanel>
-                                <CheckBox x:Name="StartupCheckBox" Content="登录 Windows 时自动启动"
-                                          Checked="StartupCheckBox_Changed" Unchecked="StartupCheckBox_Changed"/>
-                                <TextBlock Style="{StaticResource Hint}" Margin="28,6,0,0"
-                                           Text="写入当前用户的启动项，不需要管理员权限。"/>
-
-                                <Border Style="{StaticResource Divider}"/>
-
-                                <CheckBox x:Name="StartMinimizedCheckBox"
-                                          Content="通过开机启动时，最小化到系统托盘"
-                                          Checked="OptionChanged" Unchecked="OptionChanged"/>
-                                <TextBlock Style="{StaticResource Hint}" Margin="28,6,0,0"
-                                           Text="只影响开机启动的那一次；手动打开时总是显示设置窗口。"/>
-                            </StackPanel>
-                        </Border>
-
-                                                    <DockPanel Margin="0,14,0,0" LastChildFill="False">
-                                <Button x:Name="CheckUpdatesButton" DockPanel.Dock="Left" Content="检查更新"
-                                        Style="{StaticResource BaseButton}" Click="CheckUpdates_Click"/>
-                                <TextBlock Text="只在点击时访问 GitHub，不做后台轮询。"
-                                           Style="{StaticResource Hint}" Margin="14,0,0,0"
-                                           VerticalAlignment="Center"/>
-                            </DockPanel>
-<Border Style="{StaticResource Panel}" Margin="0,14,0,0">
-                            <TextBlock Style="{StaticResource Hint}" Foreground="{StaticResource InkSoft}"
-                                       Text="软件运行后始终驻留系统托盘。点击窗口关闭按钮只隐藏窗口；只有托盘菜单里的“退出”才会完全结束后台服务。开机自启动只写入当前用户的 Run 注册表项，不需要管理员权限。"/>
-                        </Border>
-                    </StackPanel>
-                </ScrollViewer>
-            </TabItem>
-
-            <!-- ==================================================== 设备测试 -->
-            <TabItem x:Name="DeviceTestTab" Header="设备测试"
+            <!-- ==================================================== 诊断 -->
+            <TabItem x:Name="DeviceTestTab" Header="诊断"
                      IsVisibleChanged="DeviceTestTab_IsVisibleChanged">
                 <Grid Margin="24,18,24,12">
                     <Grid.ColumnDefinitions>
