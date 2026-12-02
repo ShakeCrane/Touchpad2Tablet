@@ -11,3 +11,4 @@ release-staging/
 *.zip
 *.bmp
 /release/
+/memdiag/

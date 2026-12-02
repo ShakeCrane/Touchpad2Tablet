@@ -80,7 +80,7 @@
 | 抬手原地悬停（防准心回弹） | **PASS（代码 + 单元）** | 抬手改为 `Hover(最后位置, inRange=true)`，只有停用/卸载才发 `(0,0,inRange=false)`；3 个 `TabletLiftHoverTests` 断言位置不变、in-range 保持、按下沿同一位置。游戏内手感仍待真人复测 |
 | 安全模式 `--safe` | **PASS（仪器）** | 启动后日志两条 `SAFE MODE`（忽略区域/旋转/反转/点击/模式/后端；不写设置），实测 `settings.json` 的 SHA-256 前后一致 |
 | 区域退化自动回退 | **PASS（仪器）** | 手写 `40,40 2x2` 的细条区域后启动：日志 `mapping area looked unusable (40,40 2x2); falling back to the full area`，设置被复位为 `0,0 100x100`，并生成 `settings.json.bak` |
-| 空闲资源（前台查询缓存后） | **PASS（仪器）** | 250ms 看门狗改为按 PID 缓存（5 秒 TTL）后，空闲 CPU 0.1–0.3% 单核；句柄与私有内存的增长趋势见 C 表浸泡行 |
+| 空闲资源（两处修复后） | **PASS（仪器）** | ① 句柄/GDI/USER 在 60 分钟内**完全不变**（780 / 36 / 50）；② 修复前 GC 堆每 12 分钟增加约 **2 700 个对象**（250ms 看门狗无条件重绘状态文本）；改为"内容没变就不渲染"后，同样 12 分钟对象数 **51 274 → 50 192（反而减少）**、私有内存 125.3 → 124.8MB 持平；③ 空闲 CPU 0.1–0.3% 单核。诊断方法：`dotnet-gcdump collect/report` 对比两次快照 + `tools/gui-res.ps1` |
 | 干净机**构建**（CI） | **PASS（CI）** | GitHub Actions `windows-latest`：86/86 单测通过 → 自包含发布 → 打包上传（`Build` 与 `Release` 两个工作流均 success） |
 | 锁屏 / 休眠（实机） | **NOT TESTED** | 账户需要密码且未配置自动登录，锁屏后无法在无人值守时解锁，因此没有执行；对应代码与崩溃兜底见 C 表上一行 |
 | 干净机**运行**安装/卸载/签名流程 | **NOT TESTED** | 无第二台机器；本机已是"设备已发过一次"的状态 |
