@@ -63,6 +63,18 @@ public partial class MainWindow : Window
     private bool _penHeldStale;
     /// <summary>Set when the touchpad reported its own removal; cleared by a device refresh.</summary>
     private bool _deviceRemoved;
+
+    /// <summary>
+    /// Mirrors IsVisible for the frame thread, which may not touch WPF state.
+    /// </summary>
+    private volatile bool _previewVisible = true;
+
+    /// <summary>True while a preview render is already queued, so frames cannot pile up on the UI thread.</summary>
+    private volatile bool _previewPostPending;
+
+    /// <summary>Newest frame handed to the preview; replaced as a reference, never mutated.</summary>
+    private volatile IReadOnlyList<TouchPoint>? _pendingPreviewPoints;
+    private volatile uint _pendingPreviewContacts;
     private bool _updateCheckRunning;
     /// <summary>
     /// True while the user is running the touch test from the device page. It listens to the touchpad and
@@ -145,6 +157,7 @@ public partial class MainWindow : Window
         _activationTimer.Tick += ActivationTimer_Tick;
         _statsTimer.Tick += StatsTimer_Tick;
         Loaded += MainWindow_Loaded;
+        IsVisibleChanged += Window_IsVisibleChanged;
         Closing += MainWindow_Closing;
 
         // Locking the screen, switching user or suspending must not leave a pen mounted over a screen
@@ -1370,9 +1383,14 @@ public partial class MainWindow : Window
 
             AppLog.Write($"capture start: device={SelectedDevice?.Name} output={outputEnabled} "
                 + $"detail={outputMessage} mode={_settings.ActivationMode} tipDown={_settings.TipDownOnContact}");
-            if (outputEnabled && _settings.SuppressNativeMouseMove && _mouseGate is null)
+            var gateRequired = _settings.SuppressNativeMouseMove || useTablet;
+            if (outputEnabled && gateRequired && _mouseGate is null)
             {
                 _mouseGate = NativeMouseGate.TryInstall(out var gateError);
+                if (useTablet && !_settings.SuppressNativeMouseMove)
+                    AppLog.Write("mouse gate installed (forced): the virtual tablet is an absolute pen and "
+                        + "must not be mixed with the touchpad's own relative movement");
+
                 AppLog.Write(_mouseGate is null
                     ? "mouse gate unavailable: " + gateError
                     : "mouse gate installed");
@@ -1528,17 +1546,28 @@ public partial class MainWindow : Window
             }
         }
 
+        // The preview is a picture of what the finger is doing, so showing the newest sample is enough.
+        // Posting one work item per frame (up to several hundred per second) kept the UI thread busy even
+        // while the window was hidden; now at most one render is queued and nothing is posted when nobody
+        // can see the result.
+        _pendingPreviewPoints = points;
+        _pendingPreviewContacts = contactCount;
+
+        if (!_previewVisible || _previewPostPending)
+            return;
+
+        _previewPostPending = true;
         Dispatcher.BeginInvoke(new Action(() =>
         {
-            if (_receiver is null || !IsVisible)
+            _previewPostPending = false;
+            var latest = _pendingPreviewPoints;
+            if (_receiver is null || latest is null || !IsVisible)
                 return;
 
-            // The mapping preview is always live: seeing where the finger is relative to the kept
-            // area is the whole point of that picture, and it costs two property writes.
-            UpdateAreaPreviewDot(points, contactCount);
+            UpdateAreaPreviewDot(latest, _pendingPreviewContacts);
 
             if (DeviceTestTab.IsSelected)
-                UpdateTouchPreview(points, contactCount);
+                UpdateTouchPreview(latest, _pendingPreviewContacts);
         }));
     }
 
@@ -1762,9 +1791,12 @@ public partial class MainWindow : Window
             : new CheckRow(1, "点击语义：仅移动，触摸不会点击。需要点按请在「笔输出」页打开「单指接触时按下笔尖」，或用键盘击打。"));
 
         // 5. Native input filter
-        rows.Add(_settings.SuppressNativeMouseMove
-            ? new CheckRow(0, "已过滤触摸板自身的相对鼠标移动，避免和绝对笔互相拉扯。")
-            : new CheckRow(1, "未过滤触摸板自身的相对鼠标移动：指针可能被两路输入同时推动，建议打开过滤。"));
+        if (string.Equals(_settings.OutputBackend, "tablet", StringComparison.OrdinalIgnoreCase))
+            rows.Add(new CheckRow(0, "虚拟数位板是绝对笔，过滤已强制启用：触摸板的相对移动不会和它抢光标。"));
+        else
+            rows.Add(_settings.SuppressNativeMouseMove
+                ? new CheckRow(0, "已过滤触摸板自身的相对鼠标移动，避免和绝对笔互相拉扯。")
+                : new CheckRow(1, "未过滤触摸板自身的相对鼠标移动：指针可能被两路输入同时推动，建议打开过滤。"));
 
         // 6. Area
         var kept = _settings.AreaWidth / 100d * _settings.AreaHeight / 100d;
@@ -2459,10 +2491,14 @@ public partial class MainWindow : Window
         }
     }
 
+    private void Window_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e) =>
+        _previewVisible = e.NewValue is true;
+
     private void MainWindow_DisplaySettingsChanged(object? sender, EventArgs e)
     {
         Dispatcher.BeginInvoke(new Action(() =>
         {
+            PointerInterop.InvalidateVirtualScreenCache();
             _monitorLists = null;
             RefreshMonitorChoices();
             UpdateChecklist(force: true);
