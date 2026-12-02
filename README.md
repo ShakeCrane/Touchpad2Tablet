@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| 版本 | **v1.0.13**（首个正式版 + 8 个补丁：安全、恢复、分发、并发） |
+| 版本 | **v1.2.0**（安装程序 + 虚拟数位板默认后端；详见发布页） |
 | 平台 | Windows 10 / 11 x64（Windows 11 26200 实测） |
 | 运行方式 | 单文件自包含 exe，无需安装 .NET；日常使用不需要管理员权限 |
 | 可选驱动 | 虚拟数位板后端需要已签名的 USB/IP 客户端驱动（见下） |
@@ -77,37 +77,48 @@ Precision Touchpad（Raw Input 触点）
 
 ## 安装
 
-### 便携版（推荐）
+### 方式一：安装程序（推荐）
 
-1. 下载 `Touchpad2Tablet-v1.0.13-win-x64.zip`，解压到任意目录（不要放 `Program Files`，会触发权限问题）。
-2. 运行 `Touchpad2Tablet.exe`。VMulti 后端在检测到兼容 VMulti 后即可使用。
+1. 在 [Releases](https://github.com/ShakeCrane/Touchpad2Tablet/releases/latest) 下载 `Touchpad2Tablet-<版本>-setup.exe`。
+2. 双击，一路下一步。可选任务「安装虚拟数位板驱动」默认勾选——**只有它需要一次管理员授权**。
+3. 装完自动启动；开始菜单有快捷方式；「设置 → 应用」里可卸载（卸载会保留设置与日志）。
 
-### 安装版（可选，不需要管理员权限）
+安装目标是当前用户（`%LOCALAPPDATA%\Programs\Touchpad2Tablet`），装软件本身**不需要管理员**。
 
-解压后如果想让它出现在开始菜单、并能在「设置 → 应用」里卸载：
+### 方式二：免安装
+
+1. 下载 `Touchpad2Tablet-<版本>-win-x64.zip`，解压到任意目录（不要放 `Program Files`）。
+2. 直接运行 `Touchpad2Tablet.exe`。
+3. 想让它出现在开始菜单、并能在「设置 → 应用」里卸载：
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File tools\install-app.ps1        # 装到 %LOCALAPPDATA%\Programs\Touchpad2Tablet
+powershell -ExecutionPolicy Bypass -File tools\install-app.ps1            # 装到 %LOCALAPPDATA%\Programs\Touchpad2Tablet
 powershell -ExecutionPolicy Bypass -File tools\install-app.ps1 -Desktop   # 另外建桌面快捷方式
 powershell -ExecutionPolicy Bypass -File tools\install-app.ps1 -Uninstall # 卸载（保留设置与日志）
 powershell -ExecutionPolicy Bypass -File tools\install-app.ps1 -Purge     # 连设置与日志一起删
 ```
 
-安装只动当前用户：`%LOCALAPPDATA%\Programs\Touchpad2Tablet` + 开始菜单快捷方式 +
-`HKCU\...\Uninstall` 条目，**不会**请求管理员权限，也不会写 `HKLM`。
+两种方式都只动当前用户：安装目录 + 开始菜单快捷方式 + `HKCU\...\Uninstall` 条目，**不写 `HKLM`**。
 
-### 想用 lazer 的 Tablet 设置（虚拟数位板后端）
+### 第一次打开会看到什么
 
-运行 `tools\install-app.ps1` 时会**顺带安装**该驱动（会弹一次 UAC；已装则跳过）。也可以单独运行（[usbip-win2](https://github.com/vadimgrn/usbip-win2)，WHLK 认证 / 微软签名，BSD-2-Clause）：
+- **默认就是虚拟数位板后端**（lazer 的 Tablet 设置因此开箱可用）；
+- 如果驱动还没装，「开始」页顶部会出现黄色提示条，点「安装驱动」即可（一次 UAC），或点「改用 VMulti」免驱动运行；
+- 白名单已内置 `osu!.exe`、`osu!lazer.exe`、`osu-lazer.exe`——**只有这些程序在前台时才会输出**；
+- 想一键回到推荐配置：「开始 → 一键配置」。
+
+### 虚拟数位板（lazer 的 Tablet 设置）需要一次管理员操作
+
+驱动是 [usbip-win2](https://github.com/vadimgrn/usbip-win2)（WHLK 认证、微软签名、BSD-2-Clause），
+Windows 只加载微软签名的内核驱动，所以这一项无法随应用本体免管理员完成：
 
 ```powershell
-# 在本软件目录下，以管理员身份打开 PowerShell
+# 安装程序里勾选那个可选任务即可；手动执行也行
 powershell -ExecutionPolicy Bypass -File tools\install-virtual-tablet.ps1
 ```
 
-脚本会：下载锁定版本的安装包 → 校验 SHA256 与 Authenticode 签名 → 静默安装。
-**不会**关闭 Secure Boot / 内存完整性 / 驱动签名强制，也不会启用测试签名。
-装完在「笔输出」页把后端切到"虚拟数位板"。卸载：同一脚本加 `-Uninstall`。
+脚本会：解析 GitHub 上**最新**发行版 → 下载 → 校验 SHA-256 与 Authenticode 签名 → 静默安装（可能需要重启）。
+**不会**关闭 Secure Boot / 内存完整性 / 驱动签名强制，也不会启用测试签名。卸载：同一脚本加 `-Uninstall`。
 
 ### 从源码构建
 

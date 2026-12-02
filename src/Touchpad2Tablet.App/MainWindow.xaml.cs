@@ -1732,7 +1732,7 @@ public partial class MainWindow : Window
         if (SelectedDevice is { } device)
         {
             rows.Add(new CheckRow(0, deviceCount > 1
-                ? $"已选择「{device.Name}」（共发现 {deviceCount} 个触摸板，可在「转换范围」页切换）"
+                ? $"已选择「{device.Name}」（共发现 {deviceCount} 个触摸板，可在「手感」页切换）"
                 : $"已选择「{device.Name}」"));
         }
         else if (deviceCount == 0)
@@ -1741,7 +1741,7 @@ public partial class MainWindow : Window
         }
         else
         {
-            rows.Add(new CheckRow(2, $"发现 {deviceCount} 个触摸板但都没有选中，请到「转换范围」页选择一个。"));
+            rows.Add(new CheckRow(2, $"发现 {deviceCount} 个触摸板但都没有选中，请到「手感」页选择一个。"));
         }
 
         // 2. Output backend
@@ -1761,7 +1761,7 @@ public partial class MainWindow : Window
         }
         else
         {
-            rows.Add(new CheckRow(2, "没有连上兼容的 VMulti 虚拟笔：点「笔输出 → 刷新并重连」，或改用虚拟数位板后端。"));
+            rows.Add(new CheckRow(2, "没有连上兼容的 VMulti 虚拟笔：点「输出 → 刷新并重连」，或改用虚拟数位板后端。"));
         }
 
         // 3. Activation mode
@@ -1773,7 +1773,7 @@ public partial class MainWindow : Window
         else if (mode == ActivationPolicy.AlwaysOn)
             rows.Add(new CheckRow(1, "运行模式是「总是开启」：桌面上的任何程序都会收到笔输入，菜单里移动可能变成拖拽。"));
         else
-            rows.Add(new CheckRow(0, $"运行模式：{_settings.ActivationMode}，命中前台程序时才输出。"));
+            rows.Add(new CheckRow(0, $"运行模式：{ActivationModeLabel(_settings.ActivationMode)}，只在命中前台程序时输出。"));
 
         // 3.5 Multi-monitor: an "all displays" range stretches the aim across every screen
         if (_settings.OutputMonitorMode is null or "all" || _settings.OutputMonitorMode.Equals("all", StringComparison.OrdinalIgnoreCase))
@@ -1782,13 +1782,13 @@ public partial class MainWindow : Window
             if (monitors.Count > 1 && !tabletSelected)
                 rows.Add(new CheckRow(1,
                     $"接了 {monitors.Count} 块显示器，当前输出范围是「整个虚拟桌面」：笔会横跨全部屏幕，"
-                    + "瞄准范围被拉伸。如果只在其中一块上游戏，请在「笔输出 → 输出范围」里选定那一块。"));
+                    + "瞄准范围被拉伸。如果只在其中一块上游戏，请在「输出 → 输出范围」里选定那一块。"));
         }
 
         // 4. Click behaviour
         rows.Add(_settings.TipDownOnContact
             ? new CheckRow(0, "点击语义：单指接触即按下笔尖（适合数位板式点按）。")
-            : new CheckRow(1, "点击语义：仅移动，触摸不会点击。需要点按请在「笔输出」页打开「单指接触时按下笔尖」，或用键盘击打。"));
+            : new CheckRow(1, "点击语义：仅移动，触摸不会点击。需要点按请在「输出」页打开「单指接触时按下笔尖」，或用键盘击打。"));
 
         // 5. Native input filter
         if (string.Equals(_settings.OutputBackend, "tablet", StringComparison.OrdinalIgnoreCase))
@@ -1809,7 +1809,7 @@ public partial class MainWindow : Window
         var frames = Interlocked.Read(ref _frameCount);
         var writes = Interlocked.Read(ref _penWrites);
         if (_receiver is null)
-            rows.Add(new CheckRow(1, "当前没有在监听触摸板（未激活）。把鼠标移到游戏窗口或临时切到「总是开启」即可看到实时触点。"));
+            rows.Add(new CheckRow(1, "当前没有在监听触摸板（未激活）。把游戏窗口切到前台，或临时改成「总是开启」即可看到实时触点。"));
         else if (frames == 0)
             rows.Add(new CheckRow(1, "监听已启动，但还没收到触点：把手指放到触摸板上移动一下。"));
         else if (_testListening)
@@ -2566,6 +2566,16 @@ public partial class MainWindow : Window
             StartBackgroundCapture();
         }
     }
+
+    /// <summary>Chinese name of an activation mode, for sentences that would otherwise show the raw enum.</summary>
+    private static string ActivationModeLabel(string? mode) => ActivationPolicy.Normalize(mode) switch
+    {
+        ActivationPolicy.AlwaysOn => "总是开启",
+        ActivationPolicy.Whitelist => "白名单",
+        ActivationPolicy.Blacklist => "黑名单",
+        ActivationPolicy.AlwaysOff => "总是关闭",
+        _ => "未知模式"
+    };
 
     /// <summary>
     /// Applies the profile an osu! player wants, in one click: only inside the game, whole touchpad mapped,
