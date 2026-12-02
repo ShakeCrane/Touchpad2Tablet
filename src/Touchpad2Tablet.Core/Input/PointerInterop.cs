@@ -233,4 +233,20 @@ public static class PointerInterop
     /// <summary>Drops the cached screen bounds, e.g. after a display was plugged, unplugged or moved.</summary>
     public static void InvalidateVirtualScreenCache() => _virtualScreenStamp = 0;
 
+    /// <summary>Human readable form of a POINTER_FLAGS value, used by the diagnostics tool.</summary>
+    public static string DescribeFlags(uint flags)
+    {
+        var parts = new List<string>();
+        if ((flags & FlagNew) != 0) parts.Add("NEW");
+        if ((flags & FlagInRange) != 0) parts.Add("INRANGE");
+        if ((flags & FlagInContact) != 0) parts.Add("INCONTACT");
+        if ((flags & FlagDown) != 0) parts.Add("DOWN");
+        if ((flags & FlagUpdate) != 0) parts.Add("UPDATE");
+        if ((flags & FlagUp) != 0) parts.Add("UP");
+        if ((flags & FlagPrimary) != 0) parts.Add("PRIMARY");
+        if ((flags & FlagConfidence) != 0) parts.Add("CONFIDENCE");
+        if ((flags & FlagCanceled) != 0) parts.Add("CANCELED");
+        return string.Join("|", parts);
+    }
+
 }
