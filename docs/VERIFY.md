@@ -128,6 +128,22 @@ Get-Content (Get-ChildItem "$env:APPDATA\osu\logs" -Filter '*.input.log' |
 | 安全模式 | `Touchpad2Tablet.exe --safe` | 日志两条 `SAFE MODE`，且 `settings.json` 的哈希不变 |
 | 单实例 | 再启动一次同一个 exe | 进程数仍是 1，原窗口被唤到前台 |
 
+## 6.5 资源泄漏检查（可选，需要联网装一次工具）
+
+```powershell
+dotnet tool install -g dotnet-gcdump      # 只装一次
+powershell -File tools\gui-res.ps1        # 句柄 / GDI / USER / 工作集 / 私有
+$p = (Get-Process Touchpad2Tablet).Id
+dotnet-gcdump collect -p $p -o memdiag\a.gcdump
+# 等 10-15 分钟，再取一次
+dotnet-gcdump collect -p $p -o memdiag\b.gcdump
+dotnet-gcdump report memdiag\a.gcdump | Select-Object -First 3
+dotnet-gcdump report memdiag\b.gcdump | Select-Object -First 3
+```
+
+判据：两次快照的 `GC Heap objects` 不应单调增长；`gui-res.ps1` 的句柄/GDI/USER 应基本不变。
+v1.0.12 的实测值：12 分钟内对象数 51 274 → 50 192、私有内存 125.3 → 124.8MB。
+
 ## 7. 单元测试
 
 ```powershell

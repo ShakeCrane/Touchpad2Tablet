@@ -69,6 +69,8 @@ public partial class MainWindow : Window
     /// </summary>
     private bool _testListening;
     private string? _checklistSignature;
+    /// <summary>Snapshot of everything <see cref="UpdateActivationStatus"/> renders.</summary>
+    private (bool Active, bool MappingEnabled, int Output, string Mode, uint ForegroundPid, bool DeviceRemoved) _renderedStatus;
     private (long AtTicks, string? Summary)? _externalTabletCache;
     /// <summary>Last position published to the virtual tablet, in device units.</summary>
     private ushort _tabletX;
@@ -375,6 +377,22 @@ public partial class MainWindow : Window
 
     private void UpdateActivationStatus()
     {
+        // The watchdog calls this four times a second. Re-rendering identical text on every tick was
+        // allocating a few strings and WPF property updates each time (about 2.7k objects per 12 minutes in
+        // a heap that never needed to collect), so skip the work when nothing it shows has changed.
+        var outputKind = _tablet is { IsRunning: true } ? 2 : _vmultiOutput is not null ? 1 : 0;
+        var current = (
+            _serviceActive,
+            TouchpadControl.Enabled,
+            outputKind,
+            _settings.ActivationMode ?? string.Empty,
+            _foregroundApplication?.ProcessId ?? 0,
+            _deviceRemoved);
+
+        if (current == _renderedStatus && SelectedDevice is not null)
+            return;
+
+        _renderedStatus = current;
         // The filter is the only thing that stops the touchpad's own relative movement from
         // fighting the absolute pen, so it must be live exactly while this software is working.
         _mouseGate?.SetEnabled(_serviceActive && _receiver is not null);
