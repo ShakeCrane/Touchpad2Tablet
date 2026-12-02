@@ -628,7 +628,14 @@
                             </StackPanel>
                         </Border>
 
-                        <Border Style="{StaticResource Panel}" Margin="0,14,0,0">
+                                                    <DockPanel Margin="0,14,0,0" LastChildFill="False">
+                                <Button x:Name="CheckUpdatesButton" DockPanel.Dock="Left" Content="检查更新"
+                                        Style="{StaticResource BaseButton}" Click="CheckUpdates_Click"/>
+                                <TextBlock Text="只在点击时访问 GitHub，不做后台轮询。"
+                                           Style="{StaticResource Hint}" Margin="14,0,0,0"
+                                           VerticalAlignment="Center"/>
+                            </DockPanel>
+<Border Style="{StaticResource Panel}" Margin="0,14,0,0">
                             <TextBlock Style="{StaticResource Hint}" Foreground="{StaticResource InkSoft}"
                                        Text="软件运行后始终驻留系统托盘。点击窗口关闭按钮只隐藏窗口；只有托盘菜单里的“退出”才会完全结束后台服务。开机自启动只写入当前用户的 Run 注册表项，不需要管理员权限。"/>
                         </Border>

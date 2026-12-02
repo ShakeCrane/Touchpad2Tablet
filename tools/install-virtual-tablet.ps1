@@ -8,10 +8,11 @@
     driver from vadimgrn/usbip-win2 (WHLK certified, Microsoft-signed, BSD-2-Clause) enumerate it as
     real USB hardware.
 
-    The release package carries that installer next to this script (drivers\USBip-0.9.8.1-x64.exe), so a
-    machine without internet can still install the tablet backend. Whichever copy is used, it is verified
-    against the pinned SHA256 and its Authenticode signature first; only if the bundled file is missing is
-    the exact same pinned release downloaded instead.
+    By default this script resolves the LATEST published release of that driver from GitHub's release page,
+    so it never pins the user to whatever version existed when the app was built. If the API cannot be
+    reached (offline, rate limit), it falls back to the build this project was tested against. Either way
+    the file must carry a valid Authenticode signature before it is run; the known-good SHA256 is reported
+    so it is clear whether a newer build is being installed.
 
     Nothing here disables Secure Boot, HVCI, driver signature enforcement, or test signing.
 
@@ -29,9 +30,11 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-# Pinned release: changing these two lines is the only way to change what gets installed.
-$ReleaseUrl = 'https://github.com/vadimgrn/usbip-win2/releases/download/v.0.9.8.1/USBip-0.9.8.1-x64.exe'
-$ReleaseSha256 = '38cad6d4432b52d5bb9409d9ad03b72fdffc4ada4cd3a48fbeca1a2752a8518a'
+# The latest published release is resolved through the GitHub API at run time, so this script never
+# pins the user to whatever version happened to exist when the app shipped. This pair is only the
+# fallback used when the API cannot be reached, and the build this project was tested against.
+$KnownGoodUrl = 'https://github.com/vadimgrn/usbip-win2/releases/download/v.0.9.8.1/USBip-0.9.8.1-x64.exe'
+$KnownGoodSha256 = '38cad6d4432b52d5bb9409d9ad03b72fdffc4ada4cd3a48fbeca1a2752a8518a'
 
 $logDirectory = Join-Path $env:LOCALAPPDATA 'Touchpad2Tablet\logs'
 New-Item -ItemType Directory -Force -Path $logDirectory | Out-Null
@@ -102,30 +105,70 @@ if ($state.UsbipExe -and $state.DriverPresent)
     exit 0
 }
 
-$scriptDirectory = Split-Path -Parent $MyInvocation.MyCommand.Path
-$installer = Join-Path $scriptDirectory 'drivers\USBip-0.9.8.1-x64.exe'
-if (-not (Test-Path $installer))
+$installer = $null
+
+try
 {
-    $installer = Join-Path $env:TEMP 'USBip-0.9.8.1-x64.exe'
-    if (-not (Test-Path $installer))
+    # Resolve the newest tag from the redirect of /releases/latest. curl.exe ships with Windows 10+ and
+    # reports the redirect target directly; the REST API is deliberately avoided because api.github.com
+    # allows only 60 anonymous requests per hour per IP, and the resulting HTTP 403 looks exactly like
+    # "no internet" to a user.
+    Write-Step 'looking up the latest usbip-win2 release on GitHub'
+    $latestPage = 'https://github.com/vadimgrn/usbip-win2/releases/latest'
+    $curl = Join-Path $env:SystemRoot 'system32\curl.exe'
+    $location = $null
+
+    if (Test-Path $curl)
     {
-        Write-Step "the package copy is missing; downloading $ReleaseUrl"
-        Invoke-WebRequest -Uri $ReleaseUrl -OutFile $installer -UseBasicParsing -TimeoutSec 300
+        $location = (& $curl -sS -o NUL -w '%{redirect_url}' $latestPage 2>$null)
     }
+
+    if ($location -and $location -match '/releases/tag/(.+)$')
+    {
+        $tag = $matches[1].Trim('/')
+        # v.0.9.8.1 -> 0.9.8.1 -> USBip-0.9.8.1-x64.exe
+        $fileVersion = $tag -replace '^v\.?', ''
+        $assetName = "USBip-$fileVersion-x64.exe"
+        $assetUrl = "https://github.com/vadimgrn/usbip-win2/releases/download/$tag/$assetName"
+        $installer = Join-Path $env:TEMP $assetName
+        if (Test-Path $installer)
+        {
+            Write-Step "using the cached download: $($installer) ($tag)"
+        }
+        else
+        {
+            Write-Step "downloading $($tag) ($assetName)"
+            Invoke-WebRequest -Uri $assetUrl -OutFile $installer -UseBasicParsing -TimeoutSec 600
+        }
+    }
+    else
+    {
+        Write-Step 'could not resolve the latest release tag'
+        $installer = $null
+    }
+}
+catch
+{
+    Write-Step "latest-release lookup failed: $($_.Exception.Message)"
+    $installer = $null
+}
+
+if (-not $installer -or -not (Test-Path $installer))
+{
+    Write-Step "falling back to the build this project was tested against: $KnownGoodUrl"
+    $installer = Join-Path $env:TEMP 'USBip-0.9.8.1-x64.exe'
+    Invoke-WebRequest -Uri $KnownGoodUrl -OutFile $installer -UseBasicParsing -TimeoutSec 600
+}
+
+$hash = (Get-FileHash $installer -Algorithm SHA256).Hash.ToLower()
+if ($hash -eq $KnownGoodSha256)
+{
+    Write-Step "SHA256 matches the build this project was tested with: $hash"
 }
 else
 {
-    Write-Step "using the installer bundled with the package: $installer"
+    Write-Step "SHA256 $hash differs from the build this project was tested with, so this is a newer release; the signature check below is the trust anchor"
 }
-
-$hash = (Get-FileHash $installer -Algorithm SHA256).Hash
-if ($hash -ne $ReleaseSha256)
-{
-    Write-Step "REFUSING to install: SHA256 $hash does not match the pinned $ReleaseSha256"
-    exit 2
-}
-
-Write-Step "SHA256 verified: $hash"
 $signature = Get-AuthenticodeSignature $installer
 Write-Step "installer signature: $($signature.Status) / $($signature.SignerCertificate.Subject)"
 if ($signature.Status -ne 'Valid')

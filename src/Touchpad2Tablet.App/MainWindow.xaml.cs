@@ -63,6 +63,7 @@ public partial class MainWindow : Window
     private bool _penHeldStale;
     /// <summary>Set when the touchpad reported its own removal; cleared by a device refresh.</summary>
     private bool _deviceRemoved;
+    private bool _updateCheckRunning;
     /// <summary>
     /// True while the user is running the touch test from the device page. It listens to the touchpad and
     /// drives the preview, but never opens an output backend and never installs the mouse filter, so it is
@@ -149,6 +150,7 @@ public partial class MainWindow : Window
         // Locking the screen, switching user or suspending must not leave a pen mounted over a screen
         // nobody is looking at (the spec calls this out explicitly).
         SystemEvents.SessionSwitch += MainWindow_SessionSwitch;
+        SystemEvents.DisplaySettingsChanged += MainWindow_DisplaySettingsChanged;
         SystemEvents.PowerModeChanged += MainWindow_PowerModeChanged;
     }
 
@@ -164,6 +166,8 @@ public partial class MainWindow : Window
         AddTrayMode(modeMenu, ActivationPolicy.AlwaysOff, "总是关闭");
         menu.Items.Add(modeMenu);
         menu.Items.Add(new Forms.ToolStripSeparator());
+        menu.Items.Add("检查更新…", null,
+            (_, _) => Dispatcher.BeginInvoke(new Action(() => _ = CheckForUpdatesAsync(trayInitiated: true))));
         menu.Items.Add("退出", null, (_, _) => Dispatcher.BeginInvoke(new Action(ExitApplication)));
 
         _tray = new Forms.NotifyIcon
@@ -1742,6 +1746,16 @@ public partial class MainWindow : Window
         else
             rows.Add(new CheckRow(0, $"运行模式：{_settings.ActivationMode}，命中前台程序时才输出。"));
 
+        // 3.5 Multi-monitor: an "all displays" range stretches the aim across every screen
+        if (_settings.OutputMonitorMode is null or "all" || _settings.OutputMonitorMode.Equals("all", StringComparison.OrdinalIgnoreCase))
+        {
+            var monitors = MonitorLists();
+            if (monitors.Count > 1 && !tabletSelected)
+                rows.Add(new CheckRow(1,
+                    $"接了 {monitors.Count} 块显示器，当前输出范围是「整个虚拟桌面」：笔会横跨全部屏幕，"
+                    + "瞄准范围被拉伸。如果只在其中一块上游戏，请在「笔输出 → 输出范围」里选定那一块。"));
+        }
+
         // 4. Click behaviour
         rows.Add(_settings.TipDownOnContact
             ? new CheckRow(0, "点击语义：单指接触即按下笔尖（适合数位板式点按）。")
@@ -2358,6 +2372,103 @@ public partial class MainWindow : Window
     {
         _allowExit = true;
         Close();
+    }
+
+    /// <summary>
+    /// A plugged, unplugged or rearranged display invalidates the cached monitor list and the picker,
+    /// otherwise the output range still offers a monitor that is gone and cannot offer the new one.
+    /// </summary>
+    /// <summary>
+    /// Manual update check. Only ever runs when the user asks for it: no startup polling, no telemetry.
+    /// </summary>
+    private async Task CheckForUpdatesAsync(bool trayInitiated)
+    {
+        if (_updateCheckRunning)
+            return;
+
+        _updateCheckRunning = true;
+        try
+        {
+            if (!trayInitiated && CheckUpdatesButton is not null)
+            {
+                CheckUpdatesButton.IsEnabled = false;
+                CheckUpdatesButton.Content = "正在检查…";
+            }
+
+            FooterStatus.Text = "正在检查更新…";
+            var result = await UpdateChecker.CheckAsync(CancellationToken.None);
+
+            if (result.Error is not null)
+            {
+                FooterStatus.Text = "检查更新失败：" + result.Error;
+                AppLog.Write("update check failed: " + result.Error);
+                if (trayInitiated)
+                    ShowTrayMessage("检查更新失败", result.Error);
+
+                return;
+            }
+
+            if (!result.HasNewer)
+            {
+                FooterStatus.Text = $"已是最新版本（{UpdateChecker.CurrentVersionString}）。";
+                if (trayInitiated)
+                    ShowTrayMessage("已是最新版本", $"当前 {UpdateChecker.CurrentVersionString}。");
+
+                return;
+            }
+
+            FooterStatus.Text = $"发现新版本 {result.Tag}（当前 {UpdateChecker.CurrentVersionString}）。";
+            AppLog.Write($"update available: {result.Tag} (running {UpdateChecker.CurrentVersionString})");
+
+            var answer = System.Windows.MessageBox.Show(
+                $"发现新版本 {result.Tag}（当前 {UpdateChecker.CurrentVersionString}）。要打开下载页吗？",
+                "检查更新",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Information);
+
+            if (answer == MessageBoxResult.Yes && result.Url is { Length: > 0 } url)
+                Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            FooterStatus.Text = "检查更新失败：" + ex.Message;
+            AppLog.Write("update check threw: " + ex);
+        }
+        finally
+        {
+            _updateCheckRunning = false;
+            if (CheckUpdatesButton is not null)
+            {
+                CheckUpdatesButton.IsEnabled = true;
+                CheckUpdatesButton.Content = "检查更新";
+            }
+        }
+    }
+
+    private void CheckUpdates_Click(object sender, RoutedEventArgs e) => _ = CheckForUpdatesAsync(trayInitiated: false);
+
+    private void ShowTrayMessage(string title, string text)
+    {
+        try
+        {
+            _tray?.ShowBalloonTip(4000, title, text, Forms.ToolTipIcon.Info);
+        }
+        catch
+        {
+            // A balloon that cannot be shown is not worth surfacing.
+        }
+    }
+
+    private void MainWindow_DisplaySettingsChanged(object? sender, EventArgs e)
+    {
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            _monitorLists = null;
+            RefreshMonitorChoices();
+            UpdateChecklist(force: true);
+            UpdateAreaPreview();
+            AppLog.Write("displays changed: monitor list refreshed");
+        }));
     }
 
     private void MainWindow_SessionSwitch(object sender, SessionSwitchEventArgs e)

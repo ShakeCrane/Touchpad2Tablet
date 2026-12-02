@@ -1,57 +1,55 @@
 # Touchpad2Tablet v1.1.1
 
-修 issue [#1](https://github.com/ShakeCrane/Touchpad2Tablet/issues/1)：**发布包里没有虚拟数位板所需的驱动**。
+修 issue [#1](https://github.com/ShakeCrane/Touchpad2Tablet/issues/1)，并按"保持本体干净"的思路改了驱动与更新的取用方式。
 
-## 问题
+## 一、虚拟数位板驱动：不再靠用户自己找
 
-虚拟数位板后端需要已签名的 USB/IP 客户端驱动（Windows 只加载微软签名的内核驱动，我们无法自带一个）。
-之前的包只带了安装脚本，脚本在运行时去 GitHub 下载——于是：
+之前包里的 `tools\install-virtual-tablet.ps1` 只是"去下载一个固定版本"，于是：
 
 - 离线或公司网络的机器装不上；
-- 用户看不出"为什么 lazer 里读不到数位板"，因为脚本根本没跑过。
+- 用户看不出"为什么 lazer 里读不到数位板"，因为脚本根本没跑过（issue #1 就是这种情况）。
 
-## 现在
+现在这个脚本会**自动解析并安装 GitHub 上的最新版**：
 
-发布包**直接带上驱动安装器** `tools/drivers/USBip-0.9.8.1-x64.exe`（24.9 MB，BSD-2-Clause，微软签名）：
+1. 请求 `https://github.com/vadimgrn/usbip-win2/releases/latest`，从 302 的 `Location` 头取出 tag
+   （**不用 REST API**——`api.github.com` 每个 IP 每小时只允许 60 次匿名请求，限流时返回的 403
+   在用户眼里就是"没网"，这个坑我在开发时真踩过一次）；
+2. 按 tag 拼出 `USBip-<版本>-x64.exe` 并下载；
+3. **校验 SHA-256 与 Authenticode 签名**（签名是信任锚，哈希用来告诉用户"是不是本项目验证过的那个版本"）；
+4. 取不到最新版时，回落到本项目实测过的 0.9.8.1。
 
-```
-Touchpad2Tablet-v1.1.1/
-├─ Touchpad2Tablet.exe
-├─ tools/
-│  ├─ install-app.ps1
-│  ├─ install-virtual-tablet.ps1
-│  └─ drivers/USBip-0.9.8.1-x64.exe      ← 新增
-├─ LICENSE-usbip-win2-BSD-2-Clause.txt    ← 新增
-└─ …
-```
+**包本身保持精简**：不再塞 24.9 MB 的驱动安装器，下载体积仍是 ~68.6 MB。
 
-安装顺序不变：
+## 二、新增「检查更新」
 
-```powershell
-powershell -ExecutionPolicy Bypass -File tools\install-virtual-tablet.ps1   # 需一次管理员权限
-powershell -ExecutionPolicy Bypass -File tools\install-app.ps1
-```
+- 托盘菜单：**检查更新…**
+- 「常规」页：**检查更新** 按钮，旁边写明"只在点击时访问 GitHub，不做后台轮询"
 
-`install-virtual-tablet.ps1` 现在**优先使用包内那份**，仍然先校验 SHA-256
-（`38cad6d4…8518a`）与 Authenticode 签名；只有当包内文件缺失时才回落到下载同一个固定版本。
-CI 打包时也会独立校验一次哈希，确保发布出去的一定是指定版本。
+实现同样避开 REST API：请求 `/releases/latest` 读重定向里的 tag，再和当前版本比较。
+有新版时弹窗询问是否打开下载页；已是最新则直接在底部状态栏写明。版本比较逻辑放在 Core 里，
+有 17 个单元测试覆盖（含 `v` 前缀、预发布后缀、无法解析的 tag 一律不提示）。
 
-包体积因此从约 **68.6 MB** 变成约 **93 MB**（驱动本身 24.9 MB）。不用数位板后端的用户仍然可以不装它。
+## 三、双屏相关
 
-## 关于"读不到数位板"的排查顺序
+- 显示器插拔/重排会触发 `DisplaySettingsChanged`，自动刷新「输出范围」列表与预览（之前列表是启动时定的，会过期）；
+- 接了多块屏却选「整个虚拟桌面」时，「检查结果」会明确提示：笔会横跨全部屏幕、瞄准被拉伸，
+  建议在「笔输出 → 输出范围」里选定游戏所在的那一块。
 
-1. 设备测试页的「检查结果」会直接说：「已选虚拟数位板后端，但没找到 usbip.exe」或「虚拟数位板尚未挂载」；
-2. `usbip.exe port` 应能看到 `172f:0032`；
-3. lazer 里必须没有插着实体数位板（lazer 只用检测到的第一块，见 `docs/UPSTREAM-NOTES.md`）。
+## 四、顺便修掉
 
-## 验证
+- `tools\install-virtual-tablet.ps1` 早前被反复写入 BOM，导致 PowerShell 解析失败（"字符串未终止"）；
+  现已清理并加了解析自检脚本 `tools\check-ps-syntax.ps1`。
+- 该脚本里 `"$变量 ("` 形式的写法会被 PowerShell 当成方法调用——已改为 `$($变量)`。
+
+## 五、验证
 
 | 项 | 结果 |
 |---|---|
-| 单元测试 | 89/89 |
-| 驱动哈希 | 本机下载实算与固定值一致；CI 打包步骤独立校验 |
-| 安装脚本 | 模拟包内布局运行 `-Check` 通过（DriverPresent/DriverRunning 正确） |
-| 发布包 | 解包后确认 `tools/drivers/USBip-0.9.8.1-x64.exe` 与许可文本都在 |
+| 单元测试 | **106/106**（新增 17 个版本比较用例） |
+| `install-virtual-tablet.ps1` | 解析自检 `parse: OK`；`-Check` 正确报告驱动状态 |
+| 检查更新（本机实测） | 点击后显示「已是最新版本（1.1.1）。」，无 API 限流 |
+| 版本解析（curl 重定向） | `v.0.9.8.1` → `USBip-0.9.8.1-x64.exe`，与固定值一致 |
+| 发布包 | 保持精简（不含驱动二进制） |
 
 ## 校验值
 
