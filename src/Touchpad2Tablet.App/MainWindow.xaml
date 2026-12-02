@@ -644,7 +644,7 @@
                             <StackPanel>
                                 <TextBlock Text="笔输出行为" Style="{StaticResource Title}"/>
                                 <CheckBox x:Name="TipDownCheckBox" Margin="0,14,0,0"
-                                          Content="单指接触时按下笔尖（数位板式点击；滑动时光标会带动拖拽）"
+                                          Content="单指接触时按下笔尖（单指接触即点击；滑动时光标会带动拖拽）"
                                           Click="OutputOption_Changed"/>
                                 <CheckBox x:Name="SuppressNativeCheckBox" Margin="0,12,0,0"
                                           Content="过滤触摸板自身的相对鼠标移动（避免双重输入）"

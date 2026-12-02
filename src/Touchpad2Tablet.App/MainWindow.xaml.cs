@@ -1848,8 +1848,8 @@ public partial class MainWindow : Window
 
         // 4. Click behaviour
         rows.Add(_settings.TipDownOnContact
-            ? new CheckRow(0, "点击语义：单指接触即按下笔尖（适合数位板式点按）。")
-            : new CheckRow(1, "点击语义：仅移动，触摸不会点击。需要点按请在「输出」页打开「单指接触时按下笔尖」，或用键盘击打。"));
+            ? new CheckRow(0, "点击方式：单指接触即点击（按下笔尖）。")
+            : new CheckRow(1, "点击方式：仅移动，触摸不会点击。想用触摸板点按，请在「输出」页打开「单指接触即点击」。"));
 
         // 5. Native input filter
         if (string.Equals(_settings.OutputBackend, "tablet", StringComparison.OrdinalIgnoreCase))
@@ -2795,12 +2795,44 @@ public partial class MainWindow : Window
         }
     }
 
-    private void Window_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e) =>
+    private void Window_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
         _previewVisible = e.NewValue is true;
+
+        // Coming back from the tray: render whatever the last frame was, otherwise the picture keeps
+        // showing the state from before the window was hidden until the finger moves again.
+        if (_previewVisible)
+            RepostPreview();
+    }
+
+    /// <summary>Renders the pending frame once, e.g. after the window becomes visible again.</summary>
+    private void RepostPreview()
+    {
+        if (_previewPostPending || _pendingPreview is null)
+            return;
+
+        _previewPostPending = true;
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            _previewPostPending = false;
+            var latest = _pendingPreview;
+            if (_receiver is null || latest is null || !IsVisible || IsMinimized)
+                return;
+
+            UpdateAreaPreviewDot(latest.Points, latest.Contacts);
+            if (DeviceTestTab.IsSelected)
+                UpdateTouchPreview(latest.Points, latest.Contacts);
+        }));
+    }
 
     private bool IsMinimized => WindowState == WindowState.Minimized;
 
-    private void Window_StateChanged(object? sender, EventArgs e) => _previewVisible = IsVisible && !IsMinimized;
+    private void Window_StateChanged(object? sender, EventArgs e)
+    {
+        _previewVisible = IsVisible && !IsMinimized;
+        if (_previewVisible)
+            RepostPreview();
+    }
 
     private void MainWindow_DisplaySettingsChanged(object? sender, EventArgs e)
     {
