@@ -80,6 +80,25 @@ Start-Process $probe -ArgumentList 'usbip-serve','3240','120'   # 另开窗口�
    `屏幕比例 = (笔比例 − AreaOffset/面板尺寸) / (AreaSize/面板尺寸)`。
    实测：面板 127×76.2mm、AreaSize 99.65×59.67 居中，点「开始游玩」需要笔位置 (0.414, 0.438)。
 
+## 3.7 手势回放：抬手后笔停在原地（不需要游戏）
+
+```powershell
+& $probe tablet-gesture
+```
+
+探针自己起 USB/IP 服务、挂载设备、用 HidSharp 打开设备读报告，然后回放一次"悬停 → 按下 → 拖动 → 抬手 → 静默"，
+把主机真正收到的报告逐条打出来。期望（实测）：
+
+```
+t+ 203ms x= 4000 y= 2200 inRange=1 tip=0 pressure=0    悬停
+t+ 326ms x= 4000 y= 2200 inRange=1 tip=1 pressure=512  按下
+t+ 451ms x= 8100 y= 4900 inRange=1 tip=1 pressure=512  拖动
+t+ 578ms x= 8100 y= 4900 inRange=1 tip=0 pressure=0    抬手：停在原处、仍在范围内、无压力
+PASS
+```
+
+判据里包含一条"任何报告都不得出现在 (0,0)"——那正是曾经让准心跳走的形状。
+
 ## 4. osu!stable（窗口与独占全屏）
 
 把游戏切到要测的模式（改了配置记得备份），进入歌曲选择界面，然后：

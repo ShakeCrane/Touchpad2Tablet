@@ -77,7 +77,7 @@
 | 真激活抢占测试会话 | **PASS（仪器）** | 测试会话运行中启动 lazer：日志 `touch test: stopping, a real activation needs the output backend` → `tablet backend: ready（端口 1，172F:0032）` → `capture start … output=True`，随后 lazer 自身日志 `Found tablet 'Waltop Slim Tablet 5.8"'`。这条修复了"测试时游戏检测不到数位板" |
 | 区域「对齐」预设 | **PASS（仪器）** | 124×80mm 面板上点「16:9」：`settings.json` 变为 `left=0 top=6.5 w=100 h=87.1`，预览行显示「保留 100% × 87%，起点 0% / 6%（124.0 × 69.7 mm）」 |
 | 输出范围（多显示器） | **PASS（单屏路径）** | 「笔输出」页出现下拉并正确列出「整个虚拟桌面 / 仅主显示器 / 仅显示器 1」；界面提示"当前只有一块显示器；接入第二块屏后这里会出现「仅显示器 2」"。多屏实际落点 **NOT TESTED**（本机单屏） |
-| 抬手原地悬停（防准心回弹） | **PASS（代码 + 单元）** | 抬手改为 `Hover(最后位置, inRange=true)`，只有停用/卸载才发 `(0,0,inRange=false)`；3 个 `TabletLiftHoverTests` 断言位置不变、in-range 保持、按下沿同一位置。游戏内手感仍待真人复测 |
+| 抬手原地悬停（防准心回弹） | **PASS（仪器 + 单元）** | ① `tablet-gesture` 手势回放：主机收到四条报告，抬手那条是 `x=8100 y=4900 inRange=1 tip=0 pressure=0`——**停在拖动终点、仍在范围内、不跳原点**；② 三个 `TabletLiftHoverTests` 断言编码形状（位置不变、in-range 保持、按下沿同一位置）。游戏内手感仍待真人复测 |
 | 安全模式 `--safe` | **PASS（仪器）** | 启动后日志两条 `SAFE MODE`（忽略区域/旋转/反转/点击/模式/后端；不写设置），实测 `settings.json` 的 SHA-256 前后一致 |
 | 区域退化自动回退 | **PASS（仪器）** | 手写 `40,40 2x2` 的细条区域后启动：日志 `mapping area looked unusable (40,40 2x2); falling back to the full area`，设置被复位为 `0,0 100x100`，并生成 `settings.json.bak` |
 | 空闲资源（两处修复后） | **PASS（仪器）** | ① 句柄/GDI/USER 在 60 分钟内**完全不变**（780 / 36 / 50）；② 修复前 GC 堆每 12 分钟增加约 **2 700 个对象**（250ms 看门狗无条件重绘状态文本）；改为"内容没变就不渲染"后，同样 12 分钟对象数 **51 274 → 50 192（反而减少）**、私有内存 125.3 → 124.8MB 持平；③ 空闲 CPU 0.1–0.3% 单核。诊断方法：`dotnet-gcdump collect/report` 对比两次快照 + `tools/gui-res.ps1` |
