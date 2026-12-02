@@ -30,6 +30,22 @@ jobs:
         shell: pwsh
         run: dotnet publish src/Touchpad2Tablet.App/Touchpad2Tablet.App.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=false -p:DebugType=None -p:DebugSymbols=false --output publish/win-x64
 
+      - name: Fetch the pinned USB/IP client installer
+        shell: pwsh
+        run: |
+          # The tablet backend needs the Microsoft-signed USB/IP client driver. It is BSD-2-Clause, so the
+          # package ships it (offline installs work); the pinned hash is checked here as well as by the
+          # installer script, so a swapped download can never end up in a release.
+          $url = 'https://github.com/vadimgrn/usbip-win2/releases/download/v.0.9.8.1/USBip-0.9.8.1-x64.exe'
+          $expected = '38cad6d4432b52d5bb9409d9ad03b72fdffc4ada4cd3a48fbeca1a2752a8518a'
+          New-Item -ItemType Directory -Force -Path tools/drivers | Out-Null
+          $target = 'tools/drivers/USBip-0.9.8.1-x64.exe'
+          Invoke-WebRequest -Uri $url -OutFile $target -UseBasicParsing -TimeoutSec 300
+          $hash = (Get-FileHash $target -Algorithm SHA256).Hash.ToLower()
+          if ($hash -ne $expected) { throw "USB/IP installer hash mismatch: $hash" }
+          $size = [math]::Round((Get-Item $target).Length / 1MB, 1)
+          Write-Host "USB/IP installer verified ($size MB, sha256 $hash)"
+
       - name: Assemble release package
         shell: pwsh
         run: |
@@ -43,6 +59,9 @@ jobs:
           Copy-Item THIRD-PARTY-NOTICES.md $stage/
           Copy-Item tools/install-virtual-tablet.ps1 $stage/tools/
           Copy-Item tools/install-app.ps1 $stage/tools/
+          New-Item -ItemType Directory -Force -Path "$stage/tools/drivers" | Out-Null
+          Copy-Item tools/drivers/USBip-0.9.8.1-x64.exe "$stage/tools/drivers/"
+          Copy-Item tools/drivers/LICENSE-usbip-win2.txt "$stage/LICENSE-usbip-win2-BSD-2-Clause.txt"
           Copy-Item third_party/OTD-TouchPad-Support/upstream/LICENSE $stage/LICENSE-OpenTabletDriver-LGPL-3.0.txt
           Copy-Item third_party/HidSharp/LICENSE.txt $stage/LICENSE-HidSharp-Apache-2.0.txt
           Copy-Item third_party/HidSharp/NOTICE.txt $stage/NOTICE-HidSharp.txt

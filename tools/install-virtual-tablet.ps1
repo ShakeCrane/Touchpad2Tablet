@@ -6,8 +6,12 @@
     Windows only loads kernel drivers signed by the Microsoft Dev Portal, so this project cannot ship
     its own HID/tablet driver. Instead it drives a user-mode USB/IP server and lets the USB/IP client
     driver from vadimgrn/usbip-win2 (WHLK certified, Microsoft-signed, BSD-2-Clause) enumerate it as
-    real USB hardware. This script downloads that pinned installer, verifies the published SHA256 and
-    only then installs it.
+    real USB hardware.
+
+    The release package carries that installer next to this script (drivers\USBip-0.9.8.1-x64.exe), so a
+    machine without internet can still install the tablet backend. Whichever copy is used, it is verified
+    against the pinned SHA256 and its Authenticode signature first; only if the bundled file is missing is
+    the exact same pinned release downloaded instead.
 
     Nothing here disables Secure Boot, HVCI, driver signature enforcement, or test signing.
 
@@ -98,11 +102,20 @@ if ($state.UsbipExe -and $state.DriverPresent)
     exit 0
 }
 
-$installer = Join-Path $env:TEMP 'USBip-0.9.8.1-x64.exe'
+$scriptDirectory = Split-Path -Parent $MyInvocation.MyCommand.Path
+$installer = Join-Path $scriptDirectory 'drivers\USBip-0.9.8.1-x64.exe'
 if (-not (Test-Path $installer))
 {
-    Write-Step "downloading $ReleaseUrl"
-    Invoke-WebRequest -Uri $ReleaseUrl -OutFile $installer -UseBasicParsing -TimeoutSec 300
+    $installer = Join-Path $env:TEMP 'USBip-0.9.8.1-x64.exe'
+    if (-not (Test-Path $installer))
+    {
+        Write-Step "the package copy is missing; downloading $ReleaseUrl"
+        Invoke-WebRequest -Uri $ReleaseUrl -OutFile $installer -UseBasicParsing -TimeoutSec 300
+    }
+}
+else
+{
+    Write-Step "using the installer bundled with the package: $installer"
 }
 
 $hash = (Get-FileHash $installer -Algorithm SHA256).Hash

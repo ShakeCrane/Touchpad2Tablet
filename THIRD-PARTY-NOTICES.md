@@ -35,3 +35,15 @@ The LGPL license text is retained in the submodule at upstream/LICENSE. The thir
 - Before installation, the application verifies the archive hash and the Microsoft Windows Hardware Compatibility Publisher signature on the driver catalog. Windows performs its own driver package validation during installation.
 - Installation is performed by the upstream package's DevCon utility after an explicit user action and Windows UAC approval. The application does not silently install drivers or trigger an automatic reboot.
 - Related driver source: https://github.com/djpnewton/vmulti (MIT-licensed source). The separately published binary archive is obtained from the upstream release and is not redistributed by this repository.
+
+## USB/IP client driver (usbip-win2)
+
+The optional virtual-tablet backend enumerates a real USB HID device through the USB/IP client driver
+from [vadimgrn/usbip-win2](https://github.com/vadimgrn/usbip-win2) (BSD-2-Clause, Microsoft-signed,
+WHLK certified). Windows refuses unsigned kernel drivers, so this project cannot ship its own.
+
+The release package carries the pinned installer at `tools/drivers/USBip-0.9.8.1-x64.exe` so the tablet
+backend can be installed without internet access. `tools/install-virtual-tablet.ps1` verifies its SHA-256
+(`38cad6d4432b52d5bb9409d9ad03b72fdffc4ada4cd3a48fbeca1a2752a8518a`) and its Authenticode signature before
+running it, and only downloads the same pinned release if the bundled copy is missing. The license text is
+included as `LICENSE-usbip-win2-BSD-2-Clause.txt`.
