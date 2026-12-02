@@ -290,6 +290,8 @@ public partial class MainWindow : Window
             AppLog.Write("first run: showing the window and selecting the touchpad");
         }
 
+        UpdateDriverPrompt();
+
         if (minimized && _settings.StartMinimized)
         {
             Hide();
@@ -2478,6 +2480,94 @@ public partial class MainWindow : Window
     private void CheckUpdates_Click(object sender, RoutedEventArgs e) => _ = CheckForUpdatesAsync(trayInitiated: false);
 
     /// <summary>
+    /// Shows the "one more step" card only while the virtual tablet is selected and its driver is missing,
+    /// so a fresh machine is never left silently producing nothing.
+    /// </summary>
+    private void UpdateDriverPrompt()
+    {
+        if (DriverPromptBox is null)
+            return;
+
+        var wantsTablet = string.Equals(_settings.OutputBackend, "tablet", StringComparison.OrdinalIgnoreCase);
+        var missing = VirtualTabletBackend.ClientPath is null;
+        DriverPromptBox.Visibility = wantsTablet && missing ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>
+    /// Runs the shipped driver installer with elevation. The app itself never installs a kernel driver; it
+    /// only starts the script that does, and reports what happened.
+    /// </summary>
+    private async void InstallDriver_Click(object sender, RoutedEventArgs e)
+    {
+        var script = Path.Combine(AppContext.BaseDirectory, "tools", "install-virtual-tablet.ps1");
+        if (!File.Exists(script))
+        {
+            FooterStatus.Text = @"找不到驱动安装脚本（tools\install-virtual-tablet.ps1），请重新解压发布包。";
+            return;
+        }
+
+        InstallDriverButton.IsEnabled = false;
+        InstallDriverButton.Content = "正在安装…";
+        try
+        {
+            // RunAs is what makes Windows show the UAC prompt: driver installation always needs an
+            // administrator, and the app itself must not be running elevated.
+            var startInfo = new ProcessStartInfo("powershell.exe",
+                $"-NoProfile -ExecutionPolicy Bypass -File \"{script}\"")
+            {
+                UseShellExecute = true,
+                Verb = "runas"
+            };
+
+            AppLog.Write("driver install started: " + script);
+            using var process = Process.Start(startInfo);
+            if (process is not null)
+                await Task.Run(() => process.WaitForExit(240_000));
+
+            var installed = VirtualTabletBackend.ClientPath is not null;
+            FooterStatus.Text = installed
+                ? "驱动已安装。重新插拔一次游戏窗口（或重启软件）后虚拟数位板就能挂载。"
+                : "驱动安装未完成，可以重试，或先用 VMulti 后端。";
+            AppLog.Write(installed
+                ? "driver install finished: usbip client found"
+                : "driver install finished but the usbip client is still missing");
+
+            UpdateDriverPrompt();
+            UpdateChecklist(force: true);
+            UpdateActivationStatus();
+        }
+        catch (Exception ex)
+        {
+            // 1223 is the user pressing "No" on the UAC prompt: not an error worth shouting about.
+            FooterStatus.Text = ex.HResult == 1223
+                ? "已取消安装（需要管理员授权才能装驱动）。"
+                : "安装驱动失败：" + ex.Message;
+            AppLog.Write("driver install failed: " + ex);
+        }
+        finally
+        {
+            InstallDriverButton.IsEnabled = true;
+            InstallDriverButton.Content = "安装驱动";
+        }
+    }
+
+    private void SwitchToVMulti_Click(object sender, RoutedEventArgs e)
+    {
+        _settings.OutputBackend = "vmulti";
+        SaveSettings();
+        BackendCombo.SelectedValue = "vmulti";
+        UpdateDriverPrompt();
+        UpdateChecklist(force: true);
+        FooterStatus.Text = "已改用 VMulti 后端（无需驱动，但 lazer 的 Tablet 设置不可用）。";
+
+        if (_serviceActive)
+        {
+            StopCapture();
+            StartBackgroundCapture();
+        }
+    }
+
+    /// <summary>
     /// Applies the profile an osu! player wants, in one click: only inside the game, whole touchpad mapped,
     /// no rotation or inversion, the touchpad's own relative movement filtered, and the virtual tablet
     /// backend when its driver is installed. Everything it touches is reported in the status line.
@@ -2731,7 +2821,12 @@ internal sealed class AppSettings
     /// <summary>Rotates the mapped area about its centre, in degrees.</summary>
     public double RotationDegrees { get; set; }
     /// <summary>"vmulti" (default) or "tablet" for the virtual HID tablet backend.</summary>
-    public string OutputBackend { get; set; } = "vmulti";
+    /// <summary>
+    /// Default output backend. The virtual tablet is the product's point: it is the only backend that makes
+    /// lazer's Tablet settings (area, rotation, pressure threshold) actually work. When the driver is not
+    /// installed yet the app says so and offers to install it instead of silently doing nothing.
+    /// </summary>
+    public string OutputBackend { get; set; } = "tablet";
 
     /// <summary>Where the pen is mapped: "all" (the whole desktop), "primary" or "index".</summary>
     public string OutputMonitorMode { get; set; } = "all";
@@ -2788,19 +2883,13 @@ internal static class SettingsStore
             settings.SchemaVersion = AppSettings.CurrentSchema;
             settings.WasCreated = true;
 
-            // Out of the box: if the USB/IP driver is already installed, start on the virtual tablet,
-            // because that is the backend that gives lazer a real Tablet settings page. Without the
-            // driver the app would refuse to output at all, so fall back to the VMulti pen.
-            if (VirtualTabletBackend.ClientPath is not null)
-            {
-                settings.OutputBackend = "tablet";
-                AppLog.Write("first run: the USB/IP client is present, starting on the virtual tablet backend");
-            }
-            else
-            {
-                settings.OutputBackend = "vmulti";
-                AppLog.Write("first run: no USB/IP client found, starting on the VMulti backend");
-            }
+            // Out of the box the virtual tablet is the intended backend. If its driver is missing the app
+            // keeps the choice (so the UI can offer to install it) but says so loudly in the log.
+            settings.OutputBackend = "tablet";
+            AppLog.Write(VirtualTabletBackend.ClientPath is not null
+                ? "first run: starting on the virtual tablet backend"
+                : "first run: virtual tablet selected but the USB/IP driver is missing; "
+                  + "the setup page offers to install it");
 
             return settings;
         }

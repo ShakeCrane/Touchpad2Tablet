@@ -110,6 +110,24 @@
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                               Padding="24,18,24,12">
                     <StackPanel>
+                        <Border x:Name="DriverPromptBox" Style="{StaticResource WarningBox}" Visibility="Collapsed"
+                                Margin="0,0,0,14">
+                            <StackPanel>
+                                <TextBlock Text="还差一步：安装虚拟数位板驱动" FontWeight="SemiBold"
+                                           Foreground="{StaticResource WarnInk}"/>
+                                <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0" TextWrapping="Wrap"
+                                           Text="虚拟数位板需要一次管理员授权安装已签名的 USB/IP 客户端驱动（微软签名，BSD-2-Clause）。装完后 lazer 的 Tablet 设置就能用；在此之前软件不会输出任何笔输入。"/>
+                                <DockPanel LastChildFill="False" Margin="0,12,0,0">
+                                    <Button x:Name="InstallDriverButton" DockPanel.Dock="Left"
+                                            Content="安装驱动" Style="{StaticResource PrimaryButton}"
+                                            Click="InstallDriver_Click"/>
+                                    <Button DockPanel.Dock="Left" Content="改用 VMulti（无需驱动）"
+                                            Style="{StaticResource BaseButton}" Margin="10,0,0,0"
+                                            Click="SwitchToVMulti_Click"/>
+                                </DockPanel>
+                            </StackPanel>
+                        </Border>
+
                         <Border Style="{StaticResource Card}" Padding="18,16">
                             <DockPanel LastChildFill="True">
                                 <Button DockPanel.Dock="Right" Content="一键配置"

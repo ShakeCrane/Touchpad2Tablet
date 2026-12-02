@@ -118,6 +118,20 @@ tablet report: out of range
 
 判据：移动/抬手期间 `inRange` 应始终为 1；只有停用或卸载设备时才应出现 `out of range`。
 
+## 3.9 驱动与安装相关
+
+```powershell
+# 已装驱动时应当跳过安装、不弹 UAC
+powershell -ExecutionPolicy Bypass -File tools\install-app.ps1
+
+# 模拟"驱动未安装"，确认「开始」页出现黄色提示条与两个按钮
+$env:T2T_USBIP_PATH = 'C:\does-not-exist\usbip.exe'
+# 启动应用 → 「开始」页应显示"还差一步：安装虚拟数位板驱动"
+Remove-Item Env:\T2T_USBIP_PATH
+```
+
+`T2T_USBIP_PATH` 也可以指向真实的 `usbip.exe`，用于驱动装在非标准路径的便携场景。
+
 ## 4. osu!stable（窗口与独占全屏）
 
 把游戏切到要测的模式（改了配置记得备份），进入歌曲选择界面，然后：
