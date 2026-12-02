@@ -22,7 +22,9 @@
 | HidSharp 视图满足 OTD 匹配门槛 | **PASS（仪器）** | `maxIn=8`（= Waltop 配置要求）、`canOpen=True`（EXTERNAL_PEN 不被系统独占） |
 | **lazer 内嵌 OTD 识别虚拟数位板** | **PASS（游戏端）** | `%APPDATA%\osu\logs\1796139752.input.log`：`Tablet detected (vid5935)` → `Initializing device 'Touchpad2Tablet Virtual Tablet'` → `Using report parser type 'Genius.GeniusReportParserV2'` → **`Detect: Found tablet 'Waltop Slim Tablet 5.8"'`**（3 条 feature 初始化写入失败，符合预期且被 OTD 忽略） |
 | 激活时挂载 / 失活自动卸载 | **PASS（仪器）** | lazer 前台时 app 日志 `capture start … 已连接虚拟数位板（端口 1，172F:0032）`；关闭 lazer 后 `capture stop` 且 `usbip port` 为空 |
+| 失活卸载不阻塞界面 | **PASS（仪器）** | 修复前日志记录过 `usbip detach took 1373 ms (UI thread blocked for that long)`；改为后台卸载后同样的"激活 → 失活"一轮里日志**不再出现该行**，随后 `Get-PnpDevice` 查不到 `VID_172F&PID_0032`，说明设备确实已卸载 |
 | lazer：笔位置驱动瞄准（命中指定控件） | **PASS（游戏端）** | 由 lazer 自己保存的参数反解映射：`input.json` 里 `AreaSize` 99.65×59.67mm 居中于 127×76.2mm 面板（`AreaOffset` 63.5/38.1 = 面板中心）、`OutputAreaSize` 整屏，故 屏幕 = (笔 − 偏移)/区域。按该公式算出「开始游玩」按钮对应的笔位置 (0.414, 0.438)，用**虚拟数位板**在该点点击 → 画面从主菜单切到「返回 / 单人游戏 / 多人游戏 / 歌单模式」子菜单（`docs/ui/lazer-play-submenu.jpg`）。这说明笔的位置经游戏自己的 Tablet 区域映射后**精确驱动了它的命中测试**，不是随机点击。宽按钮一次命中；更窄的按钮需要更精确的映射常数，脚本未继续迭代 |
+| lazer Tablet 的手感（真人） | **PASS（用户反馈）** | 用户在 2026-12-02 晚间确认："目前没太大问题，可以作为第一个稳定版了" |
 
 ## B. 客户端端到端
 
