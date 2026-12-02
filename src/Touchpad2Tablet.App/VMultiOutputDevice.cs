@@ -36,11 +36,15 @@ internal sealed class VMultiOutputDevice : IDisposable
         return output is not null;
     }
 
+    /// <summary>
+    /// Sends one absolute sample. Callers pass 0..32767 regardless of the channel's bit depth; the inner
+    /// pen output scales again to <c>MaxCoordinate</c>. Dividing by the channel maximum here instead would
+    /// double-scale a 14-bit channel (0..32767 / 16383 clamps to 1), leaving the pen stuck in the lower
+    /// right corner for everything past half the touchpad.
+    /// </summary>
     public void SendPen(ushort x, ushort y, bool tipDown, ushort pressure = 0)
     {
-        var channel = _output.Channel;
-        var max = channel.MaxCoordinate == 0 ? 32767d : channel.MaxCoordinate;
-        _output.SendPen(x / max, y / max, tipDown, pressure);
+        _output.SendPen(x / 32767d, y / 32767d, tipDown, pressure);
     }
 
     public void Release()
