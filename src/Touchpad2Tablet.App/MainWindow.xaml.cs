@@ -3285,7 +3285,7 @@ internal static class DiagnosticReportService
                 structure = new
                 {
                     contactLinks = device.Axes.Where(a => a.Usage == 0x30).Select(a => a.Link).Distinct().Count(),
-                    reportIds = device.Fields.Select(f => f.Report).Distinct().ToArray(),
+                    reportIds = device.Fields.Select(f => (int)f.Report).Distinct().ToArray(),
                     fieldCount = device.Fields.Count,
                     hasTipSwitch = device.Fields.Any(f => f.Page == 0x0D && f.Usage == 0x42 && f.Button),
                     hasContactId = device.Fields.Any(f => f.Page == 0x0D && f.Usage == 0x51 && !f.Button),
