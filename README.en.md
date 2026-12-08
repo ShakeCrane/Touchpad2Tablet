@@ -214,6 +214,7 @@ listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md): touchpad parsing reu
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — pen report protocol and measurements
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — identity choice, driver route, parameter mapping
 - [docs/research/](docs/research/) — osu!/Windows input-chain research
+- [docs/RELEASE-NOTES-v1.3.2.md](docs/RELEASE-NOTES-v1.3.2.md) - contact-driven frame assembly, six freeze/silent-failure fixes, report schema 2
 - [docs/RELEASE-NOTES-v1.3.1.md](docs/RELEASE-NOTES-v1.3.1.md) - hybrid-mode touchpads could never assemble a frame (caught by new tests); the decoder is now a testable project, 115 tests
 - [docs/RELEASE-NOTES-v1.3.0.md](docs/RELEASE-NOTES-v1.3.0.md) - decode fixes for other touchpads, a report detailed enough to fix remotely, and a simpler first screen
 - [docs/RELEASE-NOTES-v1.2.3.md](docs/RELEASE-NOTES-v1.2.3.md) - hotfix: the frame thread read WPF state, which raised a cross-thread error
