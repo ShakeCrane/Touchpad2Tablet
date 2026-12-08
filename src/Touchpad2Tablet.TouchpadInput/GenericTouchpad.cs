@@ -65,10 +65,21 @@ public sealed class ContactFrames
 
         if (count > 0)
         {
-            pending.Clear();
-            expected = count;
-            scan = timestamp;
-            started = Environment.TickCount64;
+            // Hybrid mode sends one report per contact, all sharing the same scan time. Starting a new
+            // batch on every report cleared the contacts collected so far, so a device that reports that
+            // way could never assemble a frame - it produced no pointer at all. Only a new scan time (or a
+            // stale batch) starts over.
+            var sameScan = expected == count
+                && (scan.HasValue ? scan.Value == timestamp.GetValueOrDefault() : timestamp is null)
+                && Environment.TickCount64 - started <= 100;
+
+            if (!sameScan)
+            {
+                pending.Clear();
+                expected = count;
+                scan = timestamp;
+                started = Environment.TickCount64;
+            }
         }
         else if (expected == 0)
             return new(new(), 0, timestamp);

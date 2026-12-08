@@ -15,5 +15,6 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Touchpad2Tablet.Core\Touchpad2Tablet.Core.csproj" />
     <ProjectReference Include="..\..\src\Touchpad2Tablet.VirtualTablet\Touchpad2Tablet.VirtualTablet.csproj" />
+    <ProjectReference Include="..\..\src\Touchpad2Tablet.TouchpadInput\Touchpad2Tablet.TouchpadInput.csproj" />
   </ItemGroup>
 </Project>
