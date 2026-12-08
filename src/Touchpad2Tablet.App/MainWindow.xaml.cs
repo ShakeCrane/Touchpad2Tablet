@@ -63,6 +63,7 @@ public partial class MainWindow : Window
     private bool _penHeldStale;
     /// <summary>Set when the touchpad reported its own removal; cleared by a device refresh.</summary>
     private bool _deviceRemoved;
+    private string? _lastInputError;
     private volatile bool _captureStopping;
 
     /// <summary>
@@ -2225,7 +2226,8 @@ public partial class MainWindow : Window
     }
 
     private void Receiver_Error(Exception exception)    {
-        AppLog.Write($"input reading failed: {exception.GetType().Name}: {exception.Message}");
+        _lastInputError = $"{exception.GetType().Name}: {exception.Message}";
+        AppLog.Write($"input reading failed: {_lastInputError}");
         Dispatcher.BeginInvoke(new Action(() => FooterStatus.Text = "输入读取异常：" + exception.Message));
     }
 
@@ -2453,7 +2455,23 @@ public partial class MainWindow : Window
     {
         try
         {
-            var generated = DiagnosticReportService.Generate(_settings, _devices);
+            var runtime = new DiagnosticRuntime(
+                Capturing: _receiver is not null,
+                OutputBackend: _settings.OutputBackend,
+                VirtualTabletState: _tablet is { IsRunning: true } ? "running" : "not mounted",
+                SelectedDeviceName: SelectedDevice?.Name ?? "none",
+                DeviceCount: _devices.Count,
+                Frames: Interlocked.Read(ref _frameCount),
+                SingleFrames: Interlocked.Read(ref _singleFrames),
+                MultiFrames: Interlocked.Read(ref _multiFrames),
+                PenWrites: Interlocked.Read(ref _penWrites),
+                GateSuppressed: _mouseGate?.SuppressedCount ?? -1,
+                GatePassed: _mouseGate?.PassedCount ?? -1,
+                GatePromoted: _mouseGate?.PromotedCount ?? -1,
+                GateState: _mouseGate is null ? "not installed" : "installed",
+                LastInputError: _lastInputError);
+
+            var generated = DiagnosticReportService.Generate(_settings, _devices, runtime, _receiver?.FirstRawReport);
             _reportJson = generated.Json;
             _reportPath = generated.FilePath;
             ReportPreview.Text = _reportJson;
@@ -3208,9 +3226,30 @@ internal static class CoordinateMapper
             settings.RotationDegrees));
 }
 
+/// <summary>Live state at the moment the report was produced, so it can explain "it does nothing".</summary>
+internal sealed record DiagnosticRuntime(
+    bool Capturing,
+    string OutputBackend,
+    string VirtualTabletState,
+    string SelectedDeviceName,
+    int DeviceCount,
+    long Frames,
+    long SingleFrames,
+    long MultiFrames,
+    long PenWrites,
+    long GateSuppressed,
+    long GatePassed,
+    long GatePromoted,
+    string GateState,
+    string? LastInputError);
+
 internal static class DiagnosticReportService
 {
-    public static (string Json, string FilePath) Generate(AppSettings settings, IReadOnlyCollection<TouchpadDevice> devices)
+    public static (string Json, string FilePath) Generate(
+        AppSettings settings,
+        IReadOnlyCollection<TouchpadDevice> devices,
+        DiagnosticRuntime? runtime = null,
+        byte[]? firstRawReport = null)
     {
         var version = Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "0.1.0";
         var report = new
@@ -3243,6 +3282,28 @@ internal static class DiagnosticReportService
                 connection = device.Path.Contains("VID_", StringComparison.OrdinalIgnoreCase)
                     ? "usb"
                     : "integrated (HIDI2C)",
+                structure = new
+                {
+                    contactLinks = device.Axes.Where(a => a.Usage == 0x30).Select(a => a.Link).Distinct().Count(),
+                    reportIds = device.Fields.Select(f => f.Report).Distinct().ToArray(),
+                    fieldCount = device.Fields.Count,
+                    hasTipSwitch = device.Fields.Any(f => f.Page == 0x0D && f.Usage == 0x42 && f.Button),
+                    hasContactId = device.Fields.Any(f => f.Page == 0x0D && f.Usage == 0x51 && !f.Button),
+                    hasContactCount = device.Fields.Any(f => f.Page == 0x0D && f.Usage == 0x54 && !f.Button),
+                    hasConfidence = device.Fields.Any(f => f.Page == 0x0D && f.Usage == 0x47 && f.Button),
+                    hasScanTime = device.Fields.Any(f => f.Page == 0x0D && f.Usage == 0x56 && !f.Button)
+                },
+                observed = new
+                {
+                    rawReports = device.RawReports,
+                    framesDecoded = device.FramesDecoded,
+                    framesWithNoContacts = device.EmptyFrames,
+                    maxContactsSeen = device.MaxContactsSeen,
+                    noMatchingSlots = device.NoMatchingSlots,
+                    noContactCountField = device.NoContactCountField,
+                    noContactCountValue = device.NoContactCountValue,
+                    reportIdFallbackUsed = device.DecodeReportIds
+                },
                 axes = device.Axes.Select(axis => new
                 {
                     axis.Link,
@@ -3278,6 +3339,30 @@ internal static class DiagnosticReportService
                 settings.PenPressure,
                 usbipClientFound = VirtualTabletBackend.ClientPath is not null
             },
+            runtime = runtime is null ? null : new
+            {
+                capturing = runtime.Capturing,
+                outputBackend = runtime.OutputBackend,
+                virtualTablet = runtime.VirtualTabletState,
+                selectedDevice = runtime.SelectedDeviceName,
+                deviceCount = runtime.DeviceCount,
+                mouseFilter = runtime.GateState,
+                frames = runtime.Frames,
+                singleFrames = runtime.SingleFrames,
+                multiFrames = runtime.MultiFrames,
+                penWrites = runtime.PenWrites,
+                gateSuppressed = runtime.GateSuppressed,
+                gatePassed = runtime.GatePassed,
+                gatePromoted = runtime.GatePromoted,
+                lastInputError = runtime.LastInputError
+            },
+            firstRawReport = firstRawReport is { Length: > 0 }
+                ? new
+                {
+                    length = firstRawReport.Length,
+                    hex = System.Convert.ToHexString(firstRawReport.AsSpan(0, Math.Min(firstRawReport.Length, 64)))
+                }
+                : null,
             privacy = new
             {
                 devicePathsIncluded = false,
@@ -3286,7 +3371,7 @@ internal static class DiagnosticReportService
                 serialNumbersIncluded = false,
                 userNameIncluded = false,
                 machineNameIncluded = false,
-                rawInputReportsIncluded = false,
+                rawInputReportsIncluded = firstRawReport is { Length: > 0 },
                 touchCoordinatesIncluded = false,
                 networkInformationIncluded = false
             }
