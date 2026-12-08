@@ -24,9 +24,9 @@
     <ProjectReference Include="..\Touchpad2Tablet.VirtualTablet\Touchpad2Tablet.VirtualTablet.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="..\..\third_party\OTD-TouchPad-Support\upstream\OpenTabletDriver\Devices\AsusTouchpad\TouchpadNative.cs"
+    <Compile Include="..\Touchpad2Tablet.TouchpadInput\TouchpadNative.cs"
              Link="ThirdParty\OTD\TouchpadNative.cs" />
-    <Compile Include="..\..\third_party\OTD-TouchPad-Support\upstream\OpenTabletDriver\Devices\AsusTouchpad\GenericTouchpad.cs"
+    <Compile Include="..\Touchpad2Tablet.TouchpadInput\GenericTouchpad.cs"
              Link="ThirdParty\OTD\GenericTouchpad.cs" />
   </ItemGroup>
 </Project>
