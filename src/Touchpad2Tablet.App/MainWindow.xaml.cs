@@ -64,6 +64,7 @@ public partial class MainWindow : Window
     /// <summary>Set when the touchpad reported its own removal; cleared by a device refresh.</summary>
     private bool _deviceRemoved;
     private string? _lastInputError;
+    private bool _settingsDirty;
     private volatile bool _captureStopping;
 
     /// <summary>
@@ -74,6 +75,7 @@ public partial class MainWindow : Window
     /// <summary>True while a preview render is already queued, so frames cannot pile up on the UI thread.</summary>
     private volatile bool _previewPostPending;
     private long _lastPreviewRender;
+    private bool _previewTrailingScheduled;
 
     /// <summary>
     /// Newest frame handed to the preview. Points and contact count travel together so a render can never
@@ -1243,6 +1245,8 @@ public partial class MainWindow : Window
 
     private void SaveSettings()
     {
+        _settingsDirty = true;
+
         // Coalesce bursts: dragging a slider fires ValueChanged dozens of times per second, and a save is a
         // directory check, a backup copy, a write and a move - tens of milliseconds of synchronous disk work
         // on the UI thread. The in-memory settings are always current; only the file lags, and Closing
@@ -1270,10 +1274,15 @@ public partial class MainWindow : Window
         try
         {
             SettingsStore.Save(_settings);
+            _settingsDirty = false;
         }
         catch (Exception ex)
         {
-            FooterStatus.Text = "保存设置失败：" + ex.Message;
+            // Keep it dirty: the change is still only in memory, and the next tick or the close handler
+            // retries. Dropping it silently would roll the user's mapping back without a trace.
+            _settingsDirty = true;
+            FooterStatus.Text = "保存设置失败，稍后重试：" + ex.Message;
+            AppLog.Write("settings save failed (will retry): " + ex);
         }
     }
 
@@ -1452,6 +1461,12 @@ public partial class MainWindow : Window
             // Relative-movement suppression is handled by NativeMouseGate: the upstream low-level
             // hook cannot tell the virtual pen apart from a real mouse, which froze the cursor.
             _receiver = new TouchpadReceiver(device, integration: true, suppressRelative: false);
+
+            // A new session is live: clear the "stopping" flag here, on the successful path. It used to be
+            // cleared only in the failure handler, so after the first stop it stayed set for the rest of the
+            // process - real output failures were logged as teardown noise, the VMulti failure handler never
+            // ran, and every frame wrote a log line on the input thread.
+            _captureStopping = false;
             _receiver.Frame += Receiver_Frame;
             _receiver.Error += Receiver_Error;
             _receiver.Removed += Receiver_Removed;
@@ -1628,7 +1643,12 @@ public partial class MainWindow : Window
 
         var now = Environment.TickCount64;
         if (now - _lastPreviewRender < 16)
+        {
+            // Throttled. Schedule one trailing render, otherwise a lift frame that lands inside the window is
+            // dropped and the preview keeps showing a finger that is no longer there.
+            ScheduleTrailingPreview();
             return;
+        }
 
         _previewPostPending = true;
         Dispatcher.BeginInvoke(new Action(() =>
@@ -2836,6 +2856,22 @@ public partial class MainWindow : Window
             RepostPreview();
     }
 
+    private void ScheduleTrailingPreview()
+    {
+        if (_previewTrailingScheduled)
+            return;
+
+        _previewTrailingScheduled = true;
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(20) };
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            _previewTrailingScheduled = false;
+            RepostPreview();
+        };
+        timer.Start();
+    }
+
     /// <summary>Renders the pending frame once, e.g. after the window becomes visible again.</summary>
     private void RepostPreview()
     {
@@ -2930,10 +2966,15 @@ public partial class MainWindow : Window
 
     private void MainWindow_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
-        // A settings write may still be waiting on the debounce timer; flush it so a quick exit keeps the
-        // last change.
-        if (_saveDebounce?.IsEnabled == true)
+        // A settings write may still be waiting on the debounce timer, or may have failed and be retried;
+        // flush it so a quick exit keeps the last change.
+        if (_saveDebounce?.IsEnabled == true || _settingsDirty)
             SaveSettingsNow();
+
+        // The detach runs on the thread pool; the process is about to disappear, so give it a moment or the
+        // virtual device stays mounted as a ghost until the next reboot.
+        if (_allowExit && !VirtualTabletBackend.WaitForShutdown(TimeSpan.FromSeconds(3)))
+            AppLog.Write("exit: the queued USB/IP detach did not finish in time");
 
         if (!_allowExit)
         {
@@ -3254,7 +3295,7 @@ internal static class DiagnosticReportService
         var version = Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "0.1.0";
         var report = new
         {
-            schemaVersion = 1,
+            schemaVersion = 2,
             generatedAtUtc = DateTimeOffset.UtcNow,
             application = new { name = "Touchpad2Tablet", version },
             system = new
@@ -3299,10 +3340,23 @@ internal static class DiagnosticReportService
                     framesDecoded = device.FramesDecoded,
                     framesWithNoContacts = device.EmptyFrames,
                     maxContactsSeen = device.MaxContactsSeen,
+
+                    // Why reports never reached the decoder.
+                    shortPackets = device.ShortPackets,
+                    handleMismatchDrops = device.HandleMismatchDrops,
+                    malformedReports = device.MalformedReports,
+                    unexpectedReportLengths = device.UnexpectedReportLengths,
+
+                    // Why the decoder produced nothing, by branch.
                     noMatchingSlots = device.NoMatchingSlots,
                     noContactCountField = device.NoContactCountField,
                     noContactCountValue = device.NoContactCountValue,
-                    reportIdFallbackUsed = device.DecodeReportIds
+                    reportIdFallbackUsed = device.DecodeReportIds,
+
+                    // Frame assembly: the counts these devices disagree about.
+                    impossibleCounts = device.Frames.ImpossibleCounts,
+                    duplicateContacts = device.Frames.DuplicateContacts,
+                    contactCountDisagreements = device.Frames.CountDisagreements
                 },
                 axes = device.Axes.Select(axis => new
                 {

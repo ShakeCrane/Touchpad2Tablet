@@ -196,7 +196,9 @@ public sealed class TouchpadReceiver : IDisposable
     bool disposed;
     public event Action<byte[], List<TouchPoint>>? Report;
     /// <summary>First raw input report seen, kept for the diagnostic report.</summary>
-    public byte[]? FirstRawReport { get; private set; }
+    public byte[]? FirstRawReport => Volatile.Read(ref firstRawReport);
+
+    byte[]? firstRawReport;
 
     public event Action<Exception>? Error;
     public event Action<TouchFrame>? Frame;
@@ -332,11 +334,29 @@ public sealed class TouchpadReceiver : IDisposable
         {
             if (GetRawInputData(raw, 0x10000003, buffer, ref size, header) == uint.MaxValue)
                 throw new Win32Exception();
-            if (Marshal.ReadInt32(buffer) != 2 || Marshal.ReadIntPtr(buffer, 8) != device.Handle)
+            if (size < (uint)(header + 8))
+            {
+                device.ShortPackets++;
                 return;
+            }
+
+            if (Marshal.ReadInt32(buffer) != 2 || Marshal.ReadIntPtr(buffer, 8) != device.Handle)
+            {
+                // Reports for another handle: the usual reason a device that works in Windows produces
+                // nothing here (a different collection of the same HID stack was selected).
+                device.HandleMismatchDrops++;
+                return;
+            }
+
             int length = Marshal.ReadInt32(buffer, (int)header), count = Marshal.ReadInt32(buffer, (int)header + 4);
             if (length <= 0 || count < 0 || (long)length * count > size - header - 8)
+            {
+                device.MalformedReports++;
                 return;
+            }
+
+            if (length != device.InputLength)
+                device.UnexpectedReportLengths++;
             for (int i = 0; i < count; i++)
             {
                 var bytes = new byte[length];
@@ -345,7 +365,9 @@ public sealed class TouchpadReceiver : IDisposable
                 // Counters for the diagnostic report: how many raw reports arrive at all, and what the
                 // decoder made of them. Without these a report cannot say why a device produced no touch.
                 device.RawReports++;
-                FirstRawReport ??= (byte[])bytes.Clone();
+                var firstSeen = Volatile.Read(ref firstRawReport);
+                if (firstSeen is null)
+                    Volatile.Write(ref firstRawReport, (byte[])bytes.Clone());
 
                 var frame = TouchpadNative.Decode(device, bytes);
                 if (frame != null)
@@ -377,7 +399,13 @@ public sealed class TouchpadReceiver : IDisposable
         if (window != IntPtr.Zero)
             PostMessage(window, 0x10, UIntPtr.Zero, IntPtr.Zero);
         if (Thread.CurrentThread != thread)
-            thread.Join();
+        {
+            // Bounded: the reader can be blocked inside a synchronous HID write, and this runs on the UI
+            // thread. Waiting for ever here froze the whole window; two seconds is the same budget the mouse
+            // filter uses.
+            if (!thread.Join(2000))
+                System.Diagnostics.Trace.WriteLine("touchpad reader did not stop within 2s");
+        }
         ready.Dispose();
     }
 }

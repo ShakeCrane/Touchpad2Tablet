@@ -252,6 +252,12 @@ internal sealed class VirtualTabletBackend : IDisposable
         var port = _port;
         var client = ClientPath;
 
+        // Idempotent: Dispose() calls Stop() again after the session already shut down, and the second call
+        // used to queue an identity detach (up to 8 s) right behind the first one, which then made the next
+        // attach bail out with "the previous detach has not finished".
+        if (server is null && port == 0)
+            return;
+
         _server = null;
         _port = 0;
 
