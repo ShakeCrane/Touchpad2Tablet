@@ -49,3 +49,11 @@ valid Authenticode signature before it is run; if the API cannot be reached the 
 build this project was tested against (SHA-256
 `38cad6d4432b52d5bb9409d9ad03b72fdffc4ada4cd3a48fbeca1a2752a8518a`). Its BSD-2-Clause text is kept in
 `tools/drivers/LICENSE-usbip-win2.txt` for reference.
+
+### Patched vendored copy
+
+The Precision Touchpad reader is normally consumed from the 	hird_party/OTD-TouchPad-Support submodule.
+Two of its files are vendored under src/Touchpad2Tablet.TouchpadInput/ because they carry local fixes that
+the build must be able to reproduce from this repository alone (frame assembly that prefers the contact in
+range, a report-id fallback, and runtime decode counters). They remain under the upstream LGPL-3.0; each
+file starts with a header listing every local change.
