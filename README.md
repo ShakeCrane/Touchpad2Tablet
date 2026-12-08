@@ -200,6 +200,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — 虚拟笔报告协议与实测结论
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — 虚拟数位板身份选择、驱动路线与参数映射
 - [docs/research/](docs/research/) — osu!lazer / osu!stable 输入链与 Windows 绝对笔注入调研
+- [docs/RELEASE-NOTES-v1.2.2.md](docs/RELEASE-NOTES-v1.2.2.md) — 诊断报告补上后端/选中设备/驱动状态；默认选择优先内建面板
 - [docs/RELEASE-NOTES-v1.2.1.md](docs/RELEASE-NOTES-v1.2.1.md) — 多角度评审后的十项修复：钩子未启用、启动失败泄漏、停止顺序、后端互斥、UI 线程阻塞
 - [docs/RELEASE-NOTES-v1.2.0.md](docs/RELEASE-NOTES-v1.2.0.md) — **安装版**：双击 Setup.exe 一路下一步，驱动作为可选任务一并装好
 - [docs/RELEASE-NOTES-v1.1.4.md](docs/RELEASE-NOTES-v1.1.4.md) — 虚拟数位板成为默认后端；安装版顺带装驱动；缺驱动时页内一键安装
