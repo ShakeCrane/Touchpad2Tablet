@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The Precision Touchpad reader, a patched copy of OpenTabletDriver's AsusTouchpad backend (see the
+    headers in the source files for every local change). It lives in its own project instead of being
+    compiled into the app so the frame-assembly rules can be unit tested: those rules decide whether a
+    given touchpad produces any pointer at all, and they are what broke on other vendors' hardware.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+
+</Project>
