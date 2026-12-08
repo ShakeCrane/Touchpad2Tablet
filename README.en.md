@@ -214,6 +214,7 @@ listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md): touchpad parsing reu
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — pen report protocol and measurements
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — identity choice, driver route, parameter mapping
 - [docs/research/](docs/research/) — osu!/Windows input-chain research
+- [docs/RELEASE-NOTES-v1.2.2.md](docs/RELEASE-NOTES-v1.2.2.md) - the diagnostic report now carries the backend, the selected device and driver state; the built-in panel wins by default
 - [docs/RELEASE-NOTES-v1.2.1.md](docs/RELEASE-NOTES-v1.2.1.md) - ten fixes from a multi-angle review: disabled filter, leaked receiver, teardown order, backend races, UI-thread stalls
 - [docs/RELEASE-NOTES-v1.2.0.md](docs/RELEASE-NOTES-v1.2.0.md) - **installer release**: double-click Setup.exe, the driver is an optional task inside it
 - [docs/RELEASE-NOTES-v1.1.4.md](docs/RELEASE-NOTES-v1.1.4.md) - virtual tablet is the default backend, the installer installs the driver, in-app one-click driver install

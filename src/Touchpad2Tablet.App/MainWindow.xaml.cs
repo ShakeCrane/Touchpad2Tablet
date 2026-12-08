@@ -710,21 +710,30 @@ public partial class MainWindow : Window
     /// a "HID-compliant touch pad" (a 117 x 75.5 mm one and the 124 x 80 mm built-in panel), and the
     /// bigger surface is the one the user means.
     /// </summary>
+    /// <summary>
+    /// Picks the touchpad to listen to when the profile has none yet.
+    ///
+    /// The integrated panel wins even when a USB device advertises a slightly larger surface: a wireless
+    /// receiver exposes a "touch pad" collection too (a Logitech C548 does), and choosing it means the user's
+    /// real touchpad does nothing while the app looks healthy. Only when no integrated device exists does the
+    /// largest surface decide, which is the old behaviour.
+    /// </summary>
     private int PickDefaultDeviceIndex()
     {
         var best = 0;
-        var bestArea = -1d;
-        var bestReport = -1;
+        var bestScore = (-1, -1d, -1);
+
         for (var i = 0; i < _devices.Count; i++)
         {
             var device = _devices[i];
+            var integrated = !device.Path.Contains("VID_", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
             var area = device.Width is { } w && device.Height is { } h ? w * h : -1d;
-            var longerReport = device.InputLength > bestReport;
-            if (area > bestArea || (Math.Abs(area - bestArea) < 0.001 && longerReport))
+            var score = (integrated, area, device.InputLength);
+
+            if (score.CompareTo(bestScore) > 0)
             {
                 best = i;
-                bestArea = area;
-                bestReport = device.InputLength;
+                bestScore = score;
             }
         }
 
@@ -3224,6 +3233,12 @@ internal static class DiagnosticReportService
                 inputReportLength = device.InputLength,
                 physicalWidthMm = device.Width,
                 physicalHeightMm = device.Height,
+                // Which one the app is listening to, and whether it is the integrated panel or a USB
+                // receiver: two "touchpads" in a report without that distinction cannot be triaged.
+                selected = string.Equals(device.Path, settings.SelectedDevicePath, StringComparison.OrdinalIgnoreCase),
+                connection = device.Path.Contains("VID_", StringComparison.OrdinalIgnoreCase)
+                    ? "usb"
+                    : "integrated (HIDI2C)",
                 axes = device.Axes.Select(axis => new
                 {
                     axis.Link,
@@ -3249,7 +3264,15 @@ internal static class DiagnosticReportService
                 settings.StartWithWindows,
                 settings.StartMinimized,
                 settings.CloseToTray,
-                settings.ActivationMode
+                settings.ActivationMode,
+                settings.SelectedDevicePath,
+                settings.TipDownOnContact,
+                settings.SuppressNativeMouseMove,
+                settings.OutputBackend,
+                settings.OutputMonitorMode,
+                settings.RotationDegrees,
+                settings.PenPressure,
+                usbipClientFound = VirtualTabletBackend.ClientPath is not null
             },
             privacy = new
             {
