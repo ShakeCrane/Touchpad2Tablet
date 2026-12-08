@@ -72,23 +72,55 @@ public class TouchpadFrameAssemblyTests
     }
 
     [Fact]
-    public void ContactsSplitAcrossFramesAreAssembled()
+    public void AHybridReportIsDeliveredImmediatelyAndTheNextOneFollows()
     {
-        // Hybrid mode: the device promises two contacts, then delivers them one frame at a time.
+        // Hybrid mode sends one contact per report while still claiming two. Holding a frame back for the
+        // other report lost the contact whenever the scan time changed in between; each report now stands
+        // on its own.
         var frames = new ContactFrames();
-        var first = frames.Push(2, null, new List<(TouchPoint, bool)> { Slot(1, 10, active: true) });
-        Assert.Null(first);
 
-        var second = frames.Push(2, null, new List<(TouchPoint, bool)>
+        var first = frames.Push(2, 1000, new List<(TouchPoint, bool)> { Slot(1, 10, active: true) });
+        Assert.NotNull(first);
+        Assert.Single(first!.Points);
+        Assert.Equal(1u, first.ContactCount);
+
+        var second = frames.Push(2, 1001, new List<(TouchPoint, bool)>
         {
-            Slot(0, 0, active: false),
+            Slot(1, 10, active: false),
             Slot(2, 30, active: true)
         });
-
         Assert.NotNull(second);
-        Assert.Equal(2, second!.Points.Count);
-        Assert.Contains(second.Points, p => p.Id == 1);
-        Assert.Contains(second.Points, p => p.Id == 2);
+        Assert.Single(second!.Points);
+        Assert.Equal(2u, second.Points[0].Id);
+    }
+
+    [Fact]
+    public void AContactIsReportedEvenWhenTheDeviceClaimsZeroContacts()
+    {
+        // Several vendors only set ContactCount for multi-touch gestures. Reporting 0 while a finger is down
+        // used to be turned into an empty frame, so the pointer never moved at all.
+        var frames = new ContactFrames();
+        var frame = frames.Push(0, null, new List<(TouchPoint, bool)> { Slot(3, 500, active: true) });
+
+        Assert.NotNull(frame);
+        Assert.Single(frame!.Points);
+        Assert.Equal(1u, frame.ContactCount);
+    }
+
+    [Fact]
+    public void AnUnderReportedCountDoesNotDropAContact()
+    {
+        // The count lags the slots by one: two contacts are in range, the device says one.
+        var frames = new ContactFrames();
+        var frame = frames.Push(1, null, new List<(TouchPoint, bool)>
+        {
+            Slot(1, 10, active: true),
+            Slot(2, 20, active: true)
+        });
+
+        Assert.NotNull(frame);
+        Assert.Equal(2, frame!.Points.Count);
+        Assert.Equal(2u, frame.ContactCount);
     }
 
     [Fact]

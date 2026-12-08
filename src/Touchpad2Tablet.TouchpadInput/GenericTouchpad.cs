@@ -28,6 +28,8 @@ public sealed partial class TouchpadDevice
     public string Name = "Precision Touchpad", Signature = "";
     public int InputLength;
     /// <summary>Runtime decode counters, so a report can say why a device produced nothing.</summary>
+    public long ShortPackets, HandleMismatchDrops, MalformedReports, UnexpectedReportLengths;
+
     public long FramesDecoded, NoMatchingSlots, NoContactCountField, NoContactCountValue, MissingValues,
         DecodeReportIds, RawReports, EmptyFrames, MaxContactsSeen;
     public readonly List<HidField> Fields = new();
@@ -50,66 +52,46 @@ public sealed partial class TouchpadDevice
 
 public sealed class ContactFrames
 {
-    uint expected;
-    uint? scan;
-    long started;
-    readonly List<(TouchPoint Point, bool Active)> pending = new();
+    /// <summary>
+    /// Turns the decoded slots of one report into a frame.
+    ///
+    /// Vendors disagree about <c>ContactCount</c>: some set it only for multi-touch and report 0 for a single
+    /// finger, some repeat it inside every contact collection (so the first one read is often the untouched
+    /// link's 0), and hybrid devices split one scan across several reports. Trusting the count therefore
+    /// drops real contacts - which is exactly what "the touchpad works in Windows but produces no pointer
+    /// here" looked like.
+    ///
+    /// The rule is: report the contacts that are actually in range, one frame per report, with the count set
+    /// from what was observed. Nothing is held back waiting for more reports, so a contact can never be lost
+    /// to a scan time that changed in between; multi-finger gestures simply arrive as consecutive
+    /// one-contact frames, which is all this application supports anyway.
+    /// </summary>
     public TouchFrame? Push(uint count, uint? timestamp, List<(TouchPoint Point, bool Active)> slots)
     {
         if (count > 127)
         {
-            pending.Clear();
-            expected = 0;
+            ImpossibleCounts++;
             return new(new(), 0, timestamp);
         }
 
-        if (count > 0)
-        {
-            // Hybrid mode sends one report per contact, all sharing the same scan time. Starting a new
-            // batch on every report cleared the contacts collected so far, so a device that reports that
-            // way could never assemble a frame - it produced no pointer at all. Only a new scan time (or a
-            // stale batch) starts over.
-            var sameScan = expected == count
-                && (scan.HasValue ? scan.Value == timestamp.GetValueOrDefault() : timestamp is null)
-                && Environment.TickCount64 - started <= 100;
-
-            if (!sameScan)
-            {
-                pending.Clear();
-                expected = count;
-                scan = timestamp;
-                started = Environment.TickCount64;
-            }
-        }
-        else if (expected == 0)
+        var actives = slots.Where(slot => slot.Active).Select(slot => slot.Point).ToList();
+        if (actives.Count == 0)
             return new(new(), 0, timestamp);
-        else if (Environment.TickCount64 - started > 100 || (scan.HasValue && timestamp.HasValue && scan != timestamp))
+
+        if (actives.Select(point => point.Id).Distinct().Count() != actives.Count)
         {
-            pending.Clear();
-            expected = 0;
+            DuplicateContacts++;
             return new(new(), 0, timestamp);
         }
 
-        // Fill from the slots that are actually in contact first: taking them in link order drops a
-        // contact whenever the active link is not the first one.
-        var room = (int)expected - pending.Count;
-        if (room > 0)
-        {
-            pending.AddRange(slots.Where(x => x.Active).Take(room));
-            room = (int)expected - pending.Count;
-            if (room > 0)
-                pending.AddRange(slots.Where(x => !x.Active).Take(room));
-        }
-        if (pending.Count < expected)
-            return null;
-        var points = pending.Where(p => p.Active).Select(p => p.Point).ToList();
-        uint total = expected;
-        expected = 0;
-        pending.Clear();
-        if (points.Select(p => p.Id).Distinct().Count() != points.Count)
-            return new(new(), 0, timestamp);
-        return new(points, total, timestamp);
+        if (count != actives.Count)
+            CountDisagreements++;
+
+        return new(actives, (uint)actives.Count, timestamp);
     }
+
+    /// <summary>Frame-assembly decisions worth seeing in a diagnostic report.</summary>
+    public long ImpossibleCounts, DuplicateContacts, CountDisagreements;
 }
 
 public static partial class TouchpadNative
