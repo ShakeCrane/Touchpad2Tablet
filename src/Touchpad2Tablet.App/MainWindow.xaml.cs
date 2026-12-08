@@ -323,6 +323,7 @@ public partial class MainWindow : Window
             FooterStatus.Text = "Windows 前台事件监听不可用，已启用低频备用检测：" + ex.Message;
             // Watchdog is started below even when the event hook succeeds.
         }
+        _previewVisible = IsVisible && !IsMinimized;
         _activationTimer.Start();
         ActivationTimer_Tick(this, EventArgs.Empty);
     }
@@ -1619,7 +1620,9 @@ public partial class MainWindow : Window
 
         // Rate limit to roughly one render per display frame, and never render for a window nobody can see
         // (minimised windows still report IsVisible, and AlwaysOn keeps frames coming while the app is up).
-        if (!_previewVisible || _previewPostPending || IsMinimized)
+        // Only the UI-thread-maintained mirror is read here: the receiver runs on its own thread and must
+        // not touch WPF state (reading WindowState from here throws).
+        if (!_previewVisible || _previewPostPending)
             return;
 
         var now = Environment.TickCount64;
@@ -2222,6 +2225,7 @@ public partial class MainWindow : Window
     }
 
     private void Receiver_Error(Exception exception)    {
+        AppLog.Write($"input reading failed: {exception.GetType().Name}: {exception.Message}");
         Dispatcher.BeginInvoke(new Action(() => FooterStatus.Text = "输入读取异常：" + exception.Message));
     }
 
