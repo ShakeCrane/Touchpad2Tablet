@@ -83,6 +83,9 @@ public partial class MainWindow : Window
     private volatile string? _selectedDevicePath;
     private string? _liveHintAction;
 
+    /// <summary>Log-friendly gate counter: "n/a" when the filter is not running, instead of an empty value.</summary>
+    private static string GateCount(long? count) => count?.ToString() ?? "n/a";
+
     /// <summary>Identifies the capture session a published sample came from, so a stale one can be spotted.</summary>
     private int _publishedSessionId;
     private DateTimeOffset? _captureStartedAtUtc;
@@ -2193,7 +2196,7 @@ public partial class MainWindow : Window
         AppLog.Write($"latency: frame p50={FrameLatencyPercentile(0.50)}us p95={FrameLatencyPercentile(0.95)}us");
         AppLog.Write($"stats: frames={frames} single={Interlocked.Read(ref _singleFrames)} "
             + $"multi={Interlocked.Read(ref _multiFrames)} penWrites={penWrites} "
-            + $"gateSuppressed={_mouseGate?.SuppressedCount} gatePassed={_mouseGate?.PassedCount} gatePromoted={_mouseGate?.PromotedCount}");
+            + $"gateSuppressed={GateCount(_mouseGate?.SuppressedCount)} gatePassed={GateCount(_mouseGate?.PassedCount)} gatePromoted={GateCount(_mouseGate?.PromotedCount)}");
     }
 
     /// <summary>How long a held pen may go without a frame before it is lifted defensively.</summary>
@@ -2646,7 +2649,7 @@ public partial class MainWindow : Window
         var sessionSummary = $"capture stop: frames={Interlocked.Read(ref _frameCount)} "
             + $"single={Interlocked.Read(ref _singleFrames)} multi={Interlocked.Read(ref _multiFrames)} "
             + $"penWrites={Interlocked.Read(ref _penWrites)} "
-            + $"gateSuppressed={_mouseGate?.SuppressedCount} gatePassed={_mouseGate?.PassedCount} gatePromoted={_mouseGate?.PromotedCount}";
+            + $"gateSuppressed={GateCount(_mouseGate?.SuppressedCount)} gatePassed={GateCount(_mouseGate?.PassedCount)} gatePromoted={GateCount(_mouseGate?.PromotedCount)}";
         // A stop ends the session: leaving the start marker (or the last published point) in place made a
         // finished session read as live.
         _captureStartedAtUtc = null;
