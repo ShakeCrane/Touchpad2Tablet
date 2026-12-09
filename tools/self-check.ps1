@@ -37,6 +37,7 @@ $checks = @(
     @{ Name = 'VMulti pen latency'; Args = @('vmulti-latency', '200'); Device = $true }
     @{ Name = 'absolute pipeline 8 points'; Args = @('pipeline-test'); Device = $true }
     @{ Name = 'tablet press drag and lift'; Args = @('tablet-gesture'); Device = $true }
+    @{ Name = 'virtual tablet visible'; Args = @('tablet-visible'); Device = $true }
 )
 
 $results = @()

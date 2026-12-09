@@ -179,6 +179,7 @@ powershell -ExecutionPolicy Bypass -File tools\self-check.ps1
 | VMulti pen latency | 虚拟笔写入路径的延迟（p95） |
 | absolute pipeline 8 points | 8 个绝对坐标是否落在请求位置 4px 内 |
 | tablet press drag and lift | 按下→拖动→抬起后笔是否仍在范围内 |
+| virtual tablet visible | 虚拟数位板是否被 Windows 枚举为 HID 数字化仪、并出现在 Raw Input 设备列表里 |
 
 加 `-SkipDevices` 可跳过需要虚拟设备的项。全部通过时退出码为 0，否则为 1 并提示日志目录。
 
@@ -224,6 +225,7 @@ powershell -ExecutionPolicy Bypass -File tools\self-check.ps1
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — 虚拟笔报告协议与实测结论
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — 虚拟数位板身份选择、驱动路线与参数映射
 - [docs/research/](docs/research/) — osu!lazer / osu!stable 输入链与 Windows 绝对笔注入调研
+- [docs/RELEASE-NOTES-v1.8.3.md](docs/RELEASE-NOTES-v1.8.3.md) — 新探针 `tablet-visible`：验证虚拟数位板真的被 Windows 与游戏枚举到；自检扩到 7 项
 - [docs/RELEASE-NOTES-v1.8.2.md](docs/RELEASE-NOTES-v1.8.2.md) — `tools\self-check.ps1` 一条命令跑完全部证据检查；启动时把环境摘要写进日志
 - [docs/RELEASE-NOTES-v1.8.1.md](docs/RELEASE-NOTES-v1.8.1.md) — 检查清单不再写死"过滤已启用/测试不统计"；结论写入日志，只发日志也能定位
 - [docs/RELEASE-NOTES-v1.8.0.md](docs/RELEASE-NOTES-v1.8.0.md) — 首启提示改用显式标记（不再被自动保存吃掉/重复），配置损坏直接显示在首屏
