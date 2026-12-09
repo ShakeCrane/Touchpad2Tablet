@@ -186,6 +186,9 @@ powershell -ExecutionPolicy Bypass -File tools\self-check.ps1
 
 加 `-SkipDevices` 可跳过需要虚拟设备的项。全部通过时退出码为 0，否则为 1 并提示日志目录。
 
+长时间/反复操作的两条辅助脚本：`tools\soak-attach.ps1`（连续挂载-卸载 N 次，检查是否留下进程或占用端口）与
+`tools\leak-check.ps1`（反复刷新设备列表并比较句柄/内存，检查每次刷新是否泄漏）。
+
 `tools\OtdEnumProbe` 是配套的小工具：它用 OpenTabletDriver 真正使用的 **HidSharpCore** 枚举 HID 设备，
 并与 SetupAPI 的结果对比，用来回答"设备在系统里，为什么 osu! 找不到"。
 
@@ -231,6 +234,7 @@ powershell -ExecutionPolicy Bypass -File tools\self-check.ps1
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — 虚拟笔报告协议与实测结论
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — 虚拟数位板身份选择、驱动路线与参数映射
 - [docs/research/](docs/research/) — osu!lazer / osu!stable 输入链与 Windows 绝对笔注入调研
+- [docs/RELEASE-NOTES-v1.8.10.md](docs/RELEASE-NOTES-v1.8.10.md) — 挂载浸泡/会话循环/刷新泄漏三个可重跑脚本与实测数字；日志计数不再留空
 - [docs/RELEASE-NOTES-v1.8.9.md](docs/RELEASE-NOTES-v1.8.9.md) — 发布样本受会话序号保护；首启提示按实际运行模式与白名单内容说话
 - [docs/RELEASE-NOTES-v1.8.8.md](docs/RELEASE-NOTES-v1.8.8.md) — 修评审指出的 6 处代码风险（含 Windows 端口抢占、假抬手释放笔）与 10 条文档事实错误
 - [docs/RELEASE-NOTES-v1.8.7.md](docs/RELEASE-NOTES-v1.8.7.md) — 产品自身的数位板后端实测挂载成功（日志为证）；端口重试收窄到真正该等的错误
