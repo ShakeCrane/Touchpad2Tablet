@@ -49,7 +49,7 @@ public class DiagnosticAnalyzerTests
     [Fact]
     public void ReportsThatBelongToAnotherHandleAreNamed()
     {
-        var facts = Healthy() with { RawReports = 0, HandleMismatchDrops = 42, FramesDecoded = 0 };
+        var facts = Healthy() with { RawReports = 0, HandleMismatchDrops = 42, FramesDecoded = 0, CaptureSeconds = 60 };
 
         var findings = DiagnosticAnalyzer.Analyze(facts);
 
@@ -107,12 +107,17 @@ public class DiagnosticAnalyzerTests
     }
 
     [Fact]
-    public void AMissingMouseFilterMattersOnlyWhileCapturing()
+    public void AMissingMouseFilterMattersOnlyWhileProducingPenInput()
     {
         Assert.Contains(DiagnosticAnalyzer.Analyze(Healthy() with { GateAvailable = false }),
             f => f.Code == "no-mouse-filter");
 
+        // Not capturing, or a listen-only test, or the virtual pen backend: nothing to filter.
         Assert.DoesNotContain(DiagnosticAnalyzer.Analyze(Healthy() with { GateAvailable = false, Capturing = false }),
+            f => f.Code == "no-mouse-filter");
+        Assert.DoesNotContain(DiagnosticAnalyzer.Analyze(Healthy() with { GateAvailable = false, TestListening = true }),
+            f => f.Code == "no-mouse-filter");
+        Assert.DoesNotContain(DiagnosticAnalyzer.Analyze(Healthy() with { GateAvailable = false, OutputBackend = "vmulti" }),
             f => f.Code == "no-mouse-filter");
     }
 
@@ -142,6 +147,62 @@ public class DiagnosticAnalyzerTests
 
         var finding = Assert.Single(findings, f => f.Code == "count-mismatch");
         Assert.Equal(DiagnosticAnalyzer.Info, finding.Severity);
+    }
+
+    [Fact]
+    public void SilenceIsOnlyReportedAfterAFingerCouldHaveBeenPlaced()
+    {
+        // A listen-only test that was just started has no reports because nobody has touched the pad yet.
+        var justStarted = DiagnosticAnalyzer.Analyze(Healthy() with
+        {
+            RawReports = 0, FramesDecoded = 0, CaptureSeconds = 5
+        });
+        Assert.DoesNotContain(justStarted, f => f.Code == "no-raw-reports");
+
+        var triedForAWhile = DiagnosticAnalyzer.Analyze(Healthy() with
+        {
+            RawReports = 0, FramesDecoded = 0, CaptureSeconds = 45
+        });
+        Assert.Contains(triedForAWhile, f => f.Code == "no-raw-reports");
+    }
+
+    [Fact]
+    public void ARecoverableProblemNamesTheFixTheWindowCanPerform()
+    {
+        // "not activated" is the most common complaint, and it is the one the window can fix itself.
+        var findings = DiagnosticAnalyzer.Analyze(Healthy() with { Capturing = false, ServiceActive = false });
+
+        var finding = Assert.Single(findings, f => f.Code == "not-activated");
+        Assert.Equal(Actions.StartTouchTest, finding.Action);
+    }
+
+    [Fact]
+    public void ASwitchIsOnlyOfferedWhenItCanActuallyBeDone()
+    {
+        var withDriver = DiagnosticAnalyzer.Analyze(Healthy() with { OutputBackend = "vmulti", VirtualTabletRunning = false });
+        Assert.Equal(Actions.SwitchToTablet, Assert.Single(withDriver, f => f.Code == "vmulti-backend").Action);
+
+        var withoutDriver = DiagnosticAnalyzer.Analyze(Healthy() with
+        {
+            OutputBackend = "vmulti",
+            VirtualTabletRunning = false,
+            UsbIpClientFound = false
+        });
+        Assert.Null(Assert.Single(withoutDriver, f => f.Code == "vmulti-backend").Action);
+    }
+
+    [Fact]
+    public void ProblemsThatNeedEvidenceOfferNoButton()
+    {
+        var findings = DiagnosticAnalyzer.Analyze(Healthy() with
+        {
+            RawReports = 500,
+            FramesDecoded = 0,
+            NoMatchingSlots = 500,
+            PenWrites = 0
+        });
+
+        Assert.Null(Assert.Single(findings, f => f.Code == "decode-failed").Action);
     }
 
     [Fact]

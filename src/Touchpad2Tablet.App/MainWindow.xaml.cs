@@ -67,6 +67,7 @@ public partial class MainWindow : Window
     private string? _lastInputError;
 
     private PublishedSample? _lastPublished;
+    private string? _liveHintAction;
 
     /// <summary>Identifies the capture session a published sample came from, so a stale one can be spotted.</summary>
     private int _publishedSessionId;
@@ -2301,6 +2302,9 @@ public partial class MainWindow : Window
             VirtualTabletRunning = _tablet is { IsRunning: true },
             UsbIpClientFound = VirtualTabletBackend.ClientPath is not null,
 
+            CaptureSeconds = _captureStartedAtUtc is { } started
+                ? Math.Max(0, (DateTimeOffset.UtcNow - started).TotalSeconds)
+                : 0,
             RawReports = devices.Sum(device => device.RawReports),
             FramesDecoded = devices.Sum(device => device.FramesDecoded),
             FramesWithNoContacts = devices.Sum(device => device.EmptyFrames),
@@ -2336,6 +2340,8 @@ public partial class MainWindow : Window
             {
                 LiveHintText.Visibility = Visibility.Collapsed;
                 LiveHintText.Text = "";
+                LiveHintAction.Visibility = Visibility.Collapsed;
+                _liveHintAction = null;
             }
             return;
         }
@@ -2345,6 +2351,63 @@ public partial class MainWindow : Window
             LiveHintText.Text = text;
         if (LiveHintText.Visibility != Visibility.Visible)
             LiveHintText.Visibility = Visibility.Visible;
+
+        // Offer the fix itself, not just advice about it.
+        _liveHintAction = top.Action;
+        var label = _liveHintAction switch
+        {
+            Actions.ResumeInput => "恢复输入",
+            Actions.RescanDevices => "重新扫描设备",
+            Actions.StartTouchTest => "开启触点测试",
+            Actions.SwitchToTablet => "切到虚拟数位板",
+            Actions.SwitchToVirtualPen => "切回虚拟笔",
+            _ => null
+        };
+
+        if (label is null)
+        {
+            if (LiveHintAction.Visibility != Visibility.Collapsed)
+                LiveHintAction.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        if (LiveHintAction.Content as string != label)
+            LiveHintAction.Content = label;
+        if (LiveHintAction.Visibility != Visibility.Visible)
+            LiveHintAction.Visibility = Visibility.Visible;
+    }
+
+    private void LiveHintAction_Click(object sender, RoutedEventArgs e)
+    {
+        UpdateLiveHint();
+
+        switch (_liveHintAction)
+        {
+            case Actions.ResumeInput:
+                TouchpadControl.Enabled = true;
+                break;
+
+            case Actions.RescanDevices:
+                RefreshDevices();
+                break;
+
+            case Actions.StartTouchTest:
+                if (!_testListening)
+                    ToggleTouchTest_Click(this, new RoutedEventArgs());
+                break;
+
+            // The combo is the one path that updates the setting, the checklist and the capture state.
+            case Actions.SwitchToTablet:
+                BackendCombo.SelectedValue = "tablet";
+                break;
+
+            case Actions.SwitchToVirtualPen:
+                BackendCombo.SelectedValue = "vmulti";
+                break;
+        }
+
+        AppLog.Write("live hint action: " + _liveHintAction);
+        UpdateLiveHint();
     }
 
     private static string FormatVerdict(IReadOnlyList<DiagnosticFinding> findings)
