@@ -238,6 +238,7 @@ powershell -ExecutionPolicy Bypass -File tools\self-check.ps1
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — 虚拟笔报告协议与实测结论
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — 虚拟数位板身份选择、驱动路线与参数映射
 - [docs/research/](docs/research/) — osu!lazer / osu!stable 输入链与 Windows 绝对笔注入调研
+- [docs/RELEASE-NOTES-v1.8.16.md](docs/RELEASE-NOTES-v1.8.16.md) — 按评审重写证据清单：9 条判据表述收紧、日志上限移入"仅代码级"、单测更正为 138
 - [docs/RELEASE-NOTES-v1.8.15.md](docs/RELEASE-NOTES-v1.8.15.md) — 新增 `docs/EVIDENCE.md`（实测/推断/撤回分开登记）；修掉空闲会话的三处首屏误报
 - [docs/RELEASE-NOTES-v1.8.14.md](docs/RELEASE-NOTES-v1.8.14.md) — 激活/失活延迟成为常驻可观测项（日志 + 报告）；实测虚拟笔 50ms、数位板 692ms
 - [docs/RELEASE-NOTES-v1.8.13.md](docs/RELEASE-NOTES-v1.8.13.md) — 端到端回归数据（激活 <0.7s）；修掉首屏提示先闪"还没发现触摸板"的问题
