@@ -64,6 +64,7 @@ public partial class MainWindow : Window
     /// <summary>Set when the touchpad reported its own removal; cleared by a device refresh.</summary>
     private bool _deviceRemoved;
     private string? _lastInputError;
+    private DateTimeOffset? _captureStartedAtUtc;
     private bool _settingsDirty;
     private volatile bool _captureStopping;
 
@@ -1461,6 +1462,7 @@ public partial class MainWindow : Window
             // Relative-movement suppression is handled by NativeMouseGate: the upstream low-level
             // hook cannot tell the virtual pen apart from a real mouse, which froze the cursor.
             _receiver = new TouchpadReceiver(device, integration: true, suppressRelative: false);
+            _captureStartedAtUtc = DateTimeOffset.UtcNow;
 
             // A new session is live: clear the "stopping" flag here, on the successful path. It used to be
             // cleared only in the failure handler, so after the first stop it stayed set for the rest of the
@@ -2489,7 +2491,9 @@ public partial class MainWindow : Window
                 GatePassed: _mouseGate?.PassedCount ?? -1,
                 GatePromoted: _mouseGate?.PromotedCount ?? -1,
                 GateState: _mouseGate is null ? "not installed" : "installed",
-                LastInputError: _lastInputError);
+                LastInputError: _lastInputError,
+                CaptureStartedAtUtc: _captureStartedAtUtc,
+                ReceiverStartupError: _lastReceiverError);
 
             var generated = DiagnosticReportService.Generate(_settings, _devices, runtime, _receiver?.FirstRawReport);
             _reportJson = generated.Json;
@@ -3282,7 +3286,9 @@ internal sealed record DiagnosticRuntime(
     long GatePassed,
     long GatePromoted,
     string GateState,
-    string? LastInputError);
+    string? LastInputError,
+    DateTimeOffset? CaptureStartedAtUtc,
+    string? ReceiverStartupError);
 
 internal static class DiagnosticReportService
 {
@@ -3295,7 +3301,7 @@ internal static class DiagnosticReportService
         var version = Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "0.1.0";
         var report = new
         {
-            schemaVersion = 2,
+            schemaVersion = 3,
             generatedAtUtc = DateTimeOffset.UtcNow,
             application = new { name = "Touchpad2Tablet", version },
             system = new
@@ -3356,7 +3362,22 @@ internal static class DiagnosticReportService
                     // Frame assembly: the counts these devices disagree about.
                     impossibleCounts = device.Frames.ImpossibleCounts,
                     duplicateContacts = device.Frames.DuplicateContacts,
-                    contactCountDisagreements = device.Frames.CountDisagreements
+                    contactCountDisagreements = device.Frames.CountDisagreements,
+
+                    firstReportAtUtc = device.FirstReportAtUtc,
+                    lastReportAtUtc = device.LastReportAtUtc,
+
+                    // Raw usage next to what it was mapped to: a "pointer is in the wrong place" report is
+                    // only actionable when both sides of the conversion are visible.
+                    lastSample = device.LastRawX is null ? null : new
+                    {
+                        rawX = device.LastRawX,
+                        rawY = device.LastRawY,
+                        normalizedX = device.LastNormalizedX,
+                        normalizedY = device.LastNormalizedY,
+                        declaredAxisMinX = device.LastAxisMinX,
+                        declaredAxisMaxX = device.LastAxisMaxX
+                    }
                 },
                 axes = device.Axes.Select(axis => new
                 {
@@ -3393,6 +3414,22 @@ internal static class DiagnosticReportService
                 settings.PenPressure,
                 usbipClientFound = VirtualTabletBackend.ClientPath is not null
             },
+            inputRegistration = new
+            {
+                attempted = TouchpadReceiver.LastRegistration.Attempted,
+                succeeded = TouchpadReceiver.LastRegistration.Succeeded,
+                win32Error = TouchpadReceiver.LastRegistration.Win32Error
+            },
+            discovery = new
+            {
+                rawDevices = TouchpadDiscovery.RawDevices,
+                nonHidDevices = TouchpadDiscovery.NonHidDevices,
+                hidDevices = TouchpadDiscovery.HidDevices,
+                accepted = TouchpadDiscovery.Accepted,
+                rejectedCount = TouchpadDiscovery.Rejected.Count + TouchpadDiscovery.RejectedNotListed,
+                rejectedNotListed = TouchpadDiscovery.RejectedNotListed,
+                rejected = TouchpadDiscovery.Rejected.ToArray()
+            },
             runtime = runtime is null ? null : new
             {
                 capturing = runtime.Capturing,
@@ -3408,7 +3445,9 @@ internal static class DiagnosticReportService
                 gateSuppressed = runtime.GateSuppressed,
                 gatePassed = runtime.GatePassed,
                 gatePromoted = runtime.GatePromoted,
-                lastInputError = runtime.LastInputError
+                lastInputError = runtime.LastInputError,
+                captureStartedAtUtc = runtime.CaptureStartedAtUtc,
+                receiverStartupError = runtime.ReceiverStartupError
             },
             firstRawReport = firstRawReport is { Length: > 0 }
                 ? new

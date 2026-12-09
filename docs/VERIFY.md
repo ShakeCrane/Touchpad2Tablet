@@ -132,6 +132,17 @@ Remove-Item Env:\T2T_USBIP_PATH
 
 `T2T_USBIP_PATH` 也可以指向真实的 `usbip.exe`，用于驱动装在非标准路径的便携场景。
 
+## 3.95 读一份诊断报告（用户机器上出问题时）
+
+按这个顺序看，能定位到"卡在哪一步"：
+
+1. `inputRegistration.succeeded` —— 注册 Raw Input 是否成功；失败看 `win32Error`；
+2. `runtime.capturing` / `runtime.receiverStartupError` —— 采集会话有没有起来；
+3. `discovery.accepted` / `discovery.rejected[].Reason` —— 设备有没有被接受，没接受是为什么；
+4. `touchpads[].observed.rawReports` —— 到底有没有收到原始报告；
+5. `rawReports > 0` 但 `framesDecoded == 0` —— 解码失败，看 `noMatchingSlots / noContactCountField / noContactCountValue`；
+6. `lastSample`（raw 与 normalized 并列）—— 位置/方向不对时，判断是描述符还是映射的问题。
+
 ## 4. osu!stable（窗口与独占全屏）
 
 把游戏切到要测的模式（改了配置记得备份），进入歌曲选择界面，然后：
