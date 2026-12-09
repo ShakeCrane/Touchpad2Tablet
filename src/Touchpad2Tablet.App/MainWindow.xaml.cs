@@ -81,6 +81,12 @@ public partial class MainWindow : Window
     /// as a backend failure.
     /// </summary>
     private volatile string? _selectedDevicePath;
+
+    /// <summary>True when the last stop confirmed its reader thread had finished; false means "do not free".</summary>
+    private bool _lastStopWasClean = true;
+
+    /// <summary>Throttles the "did the missing touchpad come back" probe.</summary>
+    private DateTime _deviceRecoveryAfterUtc;
     private string? _liveHintAction;
 
     /// <summary>Log-friendly gate counter: "n/a" when the filter is not running, instead of an empty value.</summary>
@@ -396,7 +402,38 @@ public partial class MainWindow : Window
         if (foreground is not null)
             _lastExternalForegroundApplication = foreground;
 
+        RecoverRemovedDeviceIfAny();
         EvaluateActivationState();
+    }
+
+    /// <summary>
+    /// After a touchpad is unplugged or disabled the watchdog deliberately refuses to reopen the dead handle.
+    /// Without this the only way back was a manual refresh - so re-enumerate every couple of seconds and, when
+    /// the same device is present again, rebuild the session by itself.
+    /// </summary>
+    private void RecoverRemovedDeviceIfAny()
+    {
+        if (!_deviceRemoved || DateTime.UtcNow < _deviceRecoveryAfterUtc)
+            return;
+
+        _deviceRecoveryAfterUtc = DateTime.UtcNow.AddSeconds(2);
+
+        try
+        {
+            using var probe = TouchpadNative.Enumerate()
+                .FirstOrDefault(device => string.Equals(device.Path, _settings.SelectedDevicePath,
+                    StringComparison.OrdinalIgnoreCase));
+
+            if (probe is null)
+                return;
+
+            AppLog.Write("touchpad reappeared: refreshing devices and restarting capture");
+            RefreshDevices();
+        }
+        catch (Exception ex)
+        {
+            AppLog.Write("touchpad recovery probe failed: " + ex.Message);
+        }
     }
 
     private void EvaluateActivationState()
@@ -675,11 +712,26 @@ public partial class MainWindow : Window
         StopCapture();
         _receiverStartFailed = false;
         _deviceRemoved = false;
+        // A manual refresh is the user's way of saying "try again now".
+        if (_receiverRetryAfterUtc != DateTime.MinValue)
+            _receiverRetryAfterUtc = DateTime.MinValue;
         var oldPath = _settings.SelectedDevicePath;
         var oldSignature = _settings.SelectedDeviceSignature;
 
-        foreach (var device in _devices)
-            device.Dispose();
+        // The reader thread reads device descriptors. If the previous stop could not confirm its thread had
+        // finished, freeing them here would leave that thread dereferencing freed memory; leaking a handful of
+        // descriptors is the lesser evil, and it is recorded so the case is visible.
+        if (_lastStopWasClean)
+        {
+            foreach (var device in _devices)
+                device.Dispose();
+        }
+        else
+        {
+            AppLog.Write("refresh: previous reader did not stop cleanly; keeping the old device objects alive");
+            _lastStopWasClean = true;
+        }
+
         _devices.Clear();
 
         try
@@ -2251,12 +2303,20 @@ public partial class MainWindow : Window
         if (_tabletReattachAttempts > MaxTabletReattachAttempts)
         {
             AppLog.Write($"virtual tablet still detached after {MaxTabletReattachAttempts} attempts; "
-                + "leaving capture stopped until the activation state changes");
+                + "falling back to the virtual pen and retrying the tablet in 60s");
             _receiverStartFailed = true;
 
-            // Actually latch it. Without this the 250 ms watchdog restarted capture within seconds, which
-            // turned "give up" into an endless attach/detach loop against the driver.
-            _receiverRetryAfterUtc = DateTime.MaxValue;
+            // Latch it, but only for a minute and with a usable backend in the meantime: latching for ever left
+            // the user with no pen output at all, and the 250 ms watchdog could not be told apart from an
+            // endless attach/detach loop without some delay.
+            if (!string.Equals(_settings.OutputBackend, "vmulti", StringComparison.OrdinalIgnoreCase))
+            {
+                _settings.OutputBackend = "vmulti";
+                SaveSettings();
+                AppLog.Write("virtual tablet unavailable: using the virtual pen until the tablet re-attaches");
+            }
+
+            _receiverRetryAfterUtc = DateTime.UtcNow.AddSeconds(60);
             StopCapture();
             UpdateActivationStatus();
             return;
@@ -2621,6 +2681,7 @@ public partial class MainWindow : Window
             // Keep the watchdog from re-opening the same dead handle: only a device refresh clears
             // this, and that is exactly what the hint below asks for.
             _deviceRemoved = true;
+            AppLog.Write("touchpad removed: capture stopped, waiting for the device to reappear");
             StopCapture();
             _receiverStartFailed = true;
             InputPreviewText.Text = "触摸板已断开，请刷新设备列表。";
@@ -2639,6 +2700,10 @@ public partial class MainWindow : Window
         var receiver = _receiver;
         var wasCapturing = receiver is not null;
         _receiver = null;
+
+        // Nothing below needs a periodic snapshot once the session is gone; without this the timer kept firing
+        // the live-hint analysis every two seconds for the rest of the process.
+        _statsTimer.Stop();
 
         // Order matters twice over: mark the session as stopping so an in-flight frame keeps quiet, then
         // stop the producer before its sinks are disposed, and only then filter/release.
@@ -2663,6 +2728,7 @@ public partial class MainWindow : Window
         {
             receiver?.Dispose();
             stoppedCleanly = receiver?.DisposedCleanly ?? true;
+            _lastStopWasClean = stoppedCleanly;
         }
         catch (Exception ex)
         {
@@ -3369,28 +3435,37 @@ public partial class MainWindow : Window
 
     private void MainWindow_SessionSwitch(object sender, SessionSwitchEventArgs e)
     {
-        switch (e.Reason)
+        // SystemEvents raises these on a worker thread; every path below touches the window.
+        var reason = e.Reason;
+        Dispatcher.BeginInvoke(new Action(() =>
         {
-            case SessionSwitchReason.SessionLock:
-            case SessionSwitchReason.RemoteDisconnect:
-            case SessionSwitchReason.ConsoleDisconnect:
-                SuspendForSession(e.Reason.ToString());
-                break;
+            switch (reason)
+            {
+                case SessionSwitchReason.SessionLock:
+                case SessionSwitchReason.RemoteDisconnect:
+                case SessionSwitchReason.ConsoleDisconnect:
+                    SuspendForSession(reason.ToString());
+                    break;
 
-            case SessionSwitchReason.SessionUnlock:
-            case SessionSwitchReason.RemoteConnect:
-            case SessionSwitchReason.ConsoleConnect:
-                ResumeFromSession(e.Reason.ToString());
-                break;
-        }
+                case SessionSwitchReason.SessionUnlock:
+                case SessionSwitchReason.RemoteConnect:
+                case SessionSwitchReason.ConsoleConnect:
+                    ResumeFromSession(reason.ToString());
+                    break;
+            }
+        }));
     }
 
     private void MainWindow_PowerModeChanged(object sender, PowerModeChangedEventArgs e)
     {
-        if (e.Mode == PowerModes.Suspend)
-            SuspendForSession("Suspend");
-        else if (e.Mode == PowerModes.Resume)
-            ResumeFromSession("Resume");
+        var mode = e.Mode;
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            if (mode == PowerModes.Suspend)
+                SuspendForSession("Suspend");
+            else if (mode == PowerModes.Resume)
+                ResumeFromSession("Resume");
+        }));
     }
 
     /// <summary>Stops input and releases the pen while the session is not visible to the user.</summary>

@@ -13,8 +13,11 @@ internal static class AppLog
     private const int MaxFiles = 5;
     private static readonly object Sync = new();
 
-    private static string DirectoryPath =>
+    private static readonly string DirectoryPath =
         Path.Combine(SettingsStore.DirectoryPath, "logs");
+
+    /// <summary>Last day whose files were trimmed; trimming used to happen only when a file hit its size cap.</summary>
+    private static DateTime _lastTrimDate;
 
     private static string FilePath =>
         Path.Combine(DirectoryPath, $"app-{DateTime.Now:yyyyMMdd}.log");
@@ -26,6 +29,16 @@ internal static class AppLog
             lock (Sync)
             {
                 Directory.CreateDirectory(DirectoryPath);
+
+                // A user who runs the app for a few minutes a day never reaches the size cap, so the file count
+                // was unbounded for them. Trim once per day as well.
+                var today = DateTime.Today;
+                if (_lastTrimDate != today)
+                {
+                    _lastTrimDate = today;
+                    Trim(DirectoryPath);
+                }
+
                 var path = FilePath;
                 var info = new FileInfo(path);
                 if (info.Exists && info.Length > MaxBytes)
@@ -50,13 +63,24 @@ internal static class AppLog
             $"{Path.GetFileNameWithoutExtension(path)}-{DateTime.Now:HHmmss}.log");
         File.Move(path, archive, overwrite: true);
 
-        var files = new DirectoryInfo(Path.GetDirectoryName(path)!)
-            .GetFiles("app-*.log")
-            .OrderByDescending(f => f.LastWriteTimeUtc)
-            .Skip(MaxFiles);
-        foreach (var file in files)
+        Trim(Path.GetDirectoryName(path)!);
+    }
+
+    private static void Trim(string directory)
+    {
+        try
         {
-            try { file.Delete(); } catch { }
+            var files = new DirectoryInfo(directory)
+                .GetFiles("app-*.log")
+                .OrderByDescending(f => f.LastWriteTimeUtc)
+                .Skip(MaxFiles);
+            foreach (var file in files)
+            {
+                try { file.Delete(); } catch { }
+            }
+        }
+        catch
+        {
         }
     }
 }
