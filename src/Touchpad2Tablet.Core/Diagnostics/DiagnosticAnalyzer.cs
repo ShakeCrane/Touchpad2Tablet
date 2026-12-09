@@ -160,8 +160,11 @@ public static class DiagnosticAnalyzer
         {
             findings.Add(new(Info, "vmulti-backend",
                 "当前用虚拟笔输出：osu!lazer 的 Tablet 设置不会生效，需要虚拟数位板。"
-                + (facts.UsbIpClientFound ? "（本机已具备驱动条件，可一键切换）" : "（尚未安装 USB/IP 驱动）"),
-                facts.UsbIpClientFound ? Actions.SwitchToTablet : null));
+                + (facts.UsbIpClientFound
+                    ? "（本机已具备驱动条件，可一键切换）"
+                    : "（还没装驱动，可以一键开始安装）"),
+                // Offered in both cases: when the driver is missing the same button starts the install flow.
+                Actions.SwitchToTablet));
         }
         else if (string.Equals(facts.OutputBackend, "tablet", StringComparison.OrdinalIgnoreCase) && !facts.VirtualTabletRunning)
         {
