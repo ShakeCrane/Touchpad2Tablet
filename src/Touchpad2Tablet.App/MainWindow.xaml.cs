@@ -88,6 +88,12 @@ public partial class MainWindow : Window
     /// <summary>Throttles the "did the missing touchpad come back" probe.</summary>
     private DateTime _deviceRecoveryAfterUtc;
 
+    /// <summary>Timing of the last activation/deactivation, in milliseconds; negative means "not measured".</summary>
+    private double _activationLatencyMs = -1;
+    private double _deactivationLatencyMs = -1;
+    private DateTimeOffset? _activationRequestedAtUtc;
+    private DateTimeOffset? _deactivationRequestedAtUtc;
+
     /// <summary>False until the first device enumeration finished; the first-run note waits for it.</summary>
     private bool _devicesEnumerated;
     private string? _liveHintAction;
@@ -451,6 +457,11 @@ public partial class MainWindow : Window
 
         if (shouldBeActive != _serviceActive)
         {
+            if (shouldBeActive)
+                _activationRequestedAtUtc = DateTimeOffset.UtcNow;
+            else
+                _deactivationRequestedAtUtc = DateTimeOffset.UtcNow;
+
             _serviceActive = shouldBeActive;
             _receiverStartFailed = false;
             _receiverRetryAfterUtc = DateTime.MinValue;
@@ -1565,6 +1576,14 @@ public partial class MainWindow : Window
             _receiver = new TouchpadReceiver(device, integration: true, suppressRelative: false);
             _captureStartedAtUtc = DateTimeOffset.UtcNow;
             _lastReceiverError = null;
+
+            // "How long from the game having focus to the pen working" is the number a player feels; keep it.
+            if (_activationRequestedAtUtc is { } requested)
+            {
+                _activationLatencyMs = (DateTimeOffset.UtcNow - requested).TotalMilliseconds;
+                _activationRequestedAtUtc = null;
+                AppLog.Write($"activation latency: {_activationLatencyMs:F0} ms (focus to pen available)");
+            }
             AppLog.Write("verdict at capture start: " + VerdictCodes());
 
             // A working session is the proof the note was talking about: stop saying it, and record that it
@@ -2714,6 +2733,13 @@ public partial class MainWindow : Window
         // the live-hint analysis every two seconds for the rest of the process.
         _statsTimer.Stop();
 
+        if (wasCapturing && _deactivationRequestedAtUtc is { } released)
+        {
+            _deactivationLatencyMs = (DateTimeOffset.UtcNow - released).TotalMilliseconds;
+            _deactivationRequestedAtUtc = null;
+            AppLog.Write($"deactivation latency: {_deactivationLatencyMs:F0} ms (focus lost to pen released)");
+        }
+
         // Order matters twice over: mark the session as stopping so an in-flight frame keeps quiet, then
         // stop the producer before its sinks are disposed, and only then filter/release.
         _captureStopping = true;
@@ -2974,6 +3000,8 @@ public partial class MainWindow : Window
                 Published: Volatile.Read(ref _lastPublished),
                 SessionGeneration: Volatile.Read(ref _publishedSessionId),
                 GateAvailable: _mouseGate is not null,
+                ActivationLatencyMs: _activationLatencyMs,
+                DeactivationLatencyMs: _deactivationLatencyMs,
                 ProcessCpuMs: process.TotalProcessorTime.TotalMilliseconds,
                 SessionCpuMs: _captureStartedCpuMs is { } sessionStart
                     ? Math.Max(0, process.TotalProcessorTime.TotalMilliseconds - sessionStart)
@@ -3865,6 +3893,8 @@ internal sealed record DiagnosticRuntime(
     PublishedSample? Published,
     int SessionGeneration,
     bool GateAvailable,
+    double ActivationLatencyMs,
+    double DeactivationLatencyMs,
     double ProcessCpuMs,
     double SessionCpuMs,
     int ThreadCount,
@@ -4058,6 +4088,9 @@ internal static class DiagnosticReportService
                 gatePassed = runtime.GatePassed,
                 gatePromoted = runtime.GatePromoted,
                 gateAvailable = runtime.GateAvailable,
+                // What the player actually feels: focus change -> pen available (and the reverse).
+                activationLatencyMs = runtime.ActivationLatencyMs < 0 ? (double?)null : Math.Round(runtime.ActivationLatencyMs, 0),
+                deactivationLatencyMs = runtime.DeactivationLatencyMs < 0 ? (double?)null : Math.Round(runtime.DeactivationLatencyMs, 0),
                 lastInputError = runtime.LastInputError,
                 captureStartedAtUtc = runtime.CaptureStartedAtUtc,
                 receiverStartupError = runtime.ReceiverStartupError,
