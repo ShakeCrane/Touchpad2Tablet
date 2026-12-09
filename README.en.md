@@ -234,6 +234,7 @@ listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md): touchpad parsing reu
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — pen report protocol and measurements
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — identity choice, driver route, parameter mapping
 - [docs/research/](docs/research/) — osu!/Windows input-chain research
+- [docs/RELEASE-NOTES-v1.8.11.md](docs/RELEASE-NOTES-v1.8.11.md) - fixes the lock-screen crash regression, a use-after-free, missing fallback and hot-plug recovery, and an idle timer
 - [docs/RELEASE-NOTES-v1.8.10.md](docs/RELEASE-NOTES-v1.8.10.md) - soak, session-cycle and leak-check scripts with measured numbers, and no empty counters in the log
 - [docs/RELEASE-NOTES-v1.8.9.md](docs/RELEASE-NOTES-v1.8.9.md) - the published sample is generation-guarded, and the first-run note follows the real activation mode
 - [docs/RELEASE-NOTES-v1.8.8.md](docs/RELEASE-NOTES-v1.8.8.md) - fixes six code risks (port hijacking, phantom pen releases) and ten documentation errors
