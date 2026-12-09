@@ -182,6 +182,7 @@ powershell -ExecutionPolicy Bypass -File tools\self-check.ps1
 | absolute pipeline 8 points | 8 个绝对坐标是否落在请求位置 4px 内 |
 | tablet press drag and lift | 按下→拖动→抬起后笔是否仍在范围内 |
 | virtual tablet visible | 虚拟数位板是否被 Windows 枚举为 HID 数字化仪、并出现在 Raw Input 设备列表里 |
+| OpenTabletDriver sees tablet | 用 OTD 真正使用的 HidSharpCore 枚举，确认 lazer 那条链路能认到设备 |
 
 加 `-SkipDevices` 可跳过需要虚拟设备的项。全部通过时退出码为 0，否则为 1 并提示日志目录。
 
@@ -230,6 +231,7 @@ powershell -ExecutionPolicy Bypass -File tools\self-check.ps1
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — 虚拟笔报告协议与实测结论
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — 虚拟数位板身份选择、驱动路线与参数映射
 - [docs/research/](docs/research/) — osu!lazer / osu!stable 输入链与 Windows 绝对笔注入调研
+- [docs/RELEASE-NOTES-v1.8.6.md](docs/RELEASE-NOTES-v1.8.6.md) — 自检扩到 8 项（含"OTD 是否认得虚拟数位板"）；修端口 TIME_WAIT 导致的下一次挂载失败
 - [docs/RELEASE-NOTES-v1.8.5.md](docs/RELEASE-NOTES-v1.8.5.md) — 更正上一版：lazer 确实能识别虚拟数位板（附日志与可复现步骤）
 - [docs/RELEASE-NOTES-v1.8.4.md](docs/RELEASE-NOTES-v1.8.4.md) — 查穿并更正：lazer 目前仍看不到虚拟数位板；探针新增 OTD 接受规则与打开路径检查
 - [docs/RELEASE-NOTES-v1.8.3.md](docs/RELEASE-NOTES-v1.8.3.md) — 新探针 `tablet-visible`：验证虚拟数位板真的被 Windows 与游戏枚举到；自检扩到 7 项

@@ -162,6 +162,11 @@ public static class TabletDescriptors
         0x95, 0x01,             //   Report Count (1)
         0x81, 0x02,             //   Input (Data, Variable, Absolute): bytes 6..7
 
+        // Note: a vendor feature report was tried here so OpenTabletDriver's FeatureInitReport
+        // ("Failed to set device feature" in the game log) would stop failing. The host kept reporting
+        // MaxFeatureReportLength == 0 for the attached device, i.e. the feature report never reached it, so the
+        // declaration was reverted rather than left in the descriptor unverified. The failure itself is only a
+        // warning in OTD and does not affect detection or input.
         0xC0                    // End Collection (Application)
     ];
     /// <summary>The en-US language descriptor behind string index 0.</summary>
