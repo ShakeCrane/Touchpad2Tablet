@@ -200,6 +200,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — 虚拟笔报告协议与实测结论
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — 虚拟数位板身份选择、驱动路线与参数映射
 - [docs/research/](docs/research/) — osu!lazer / osu!stable 输入链与 Windows 绝对笔注入调研
+- [docs/RELEASE-NOTES-v1.4.1.md](docs/RELEASE-NOTES-v1.4.1.md) — 游戏前台时彻底停止预览绘制；诊断报告记录自身 CPU/内存，可直接判断是否影响帧率
 - [docs/RELEASE-NOTES-v1.4.0.md](docs/RELEASE-NOTES-v1.4.0.md) — 诊断报告 schema 3：注册返回码、被丢弃设备及理由、时间戳、原始坐标样本
 - [docs/RELEASE-NOTES-v1.3.2.md](docs/RELEASE-NOTES-v1.3.2.md) — 触点解码改为"以在接触的槽位为准"；修 6 处卡顿/静默失效；诊断报告 schema 2
 - [docs/RELEASE-NOTES-v1.3.1.md](docs/RELEASE-NOTES-v1.3.1.md) — 混合模式触摸板永远拼不出触点（新单测抓出）；解码器变成可测项目，单测 115
