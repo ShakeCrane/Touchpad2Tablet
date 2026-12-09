@@ -107,6 +107,42 @@ public class DiagnosticAnalyzerTests
     }
 
     [Fact]
+    public void AnIdleTabletBackendIsNotAFault()
+    {
+        // The virtual tablet is only attached while a session runs, so "not mounted" at rest is the normal
+        // state - reporting it made every tablet-backed setup look broken whenever no game was open.
+        var findings = DiagnosticAnalyzer.Analyze(Healthy() with
+        {
+            Capturing = false,
+            ServiceActive = false,
+            VirtualTabletRunning = false,
+            RawReports = 0,
+            FramesDecoded = 0,
+            PenWrites = 0
+        });
+
+        Assert.DoesNotContain(findings, f => f.Code == "tablet-not-mounted");
+    }
+
+    [Fact]
+    public void PausingAndIdlingAreReportedOnceNotTwice()
+    {
+        // Emergency pause is the reason nothing works; "not activated" would be a second, misleading cause.
+        var findings = DiagnosticAnalyzer.Analyze(Healthy() with
+        {
+            Capturing = false,
+            ServiceActive = false,
+            EmergencyPaused = true,
+            RawReports = 0,
+            FramesDecoded = 0,
+            PenWrites = 0
+        });
+
+        Assert.Contains(findings, f => f.Code == "emergency-paused");
+        Assert.DoesNotContain(findings, f => f.Code == "not-activated");
+    }
+
+    [Fact]
     public void AMissingMouseFilterMattersOnlyWhileProducingPenInput()
     {
         Assert.Contains(DiagnosticAnalyzer.Analyze(Healthy() with { GateAvailable = false }),
@@ -193,8 +229,10 @@ public class DiagnosticAnalyzerTests
     }
 
     [Fact]
-    public void ProblemsThatNeedEvidenceOfferNoButton()
+    public void ProblemsThatNeedEvidenceOfferTheReport()
     {
+        // No blind fix exists for "reports arrive but no contact comes out", so the button must not pretend
+        // one does: it opens the report where the counters are.
         var findings = DiagnosticAnalyzer.Analyze(Healthy() with
         {
             RawReports = 500,
@@ -203,7 +241,7 @@ public class DiagnosticAnalyzerTests
             PenWrites = 0
         });
 
-        Assert.Null(Assert.Single(findings, f => f.Code == "decode-failed").Action);
+        Assert.Equal(Actions.OpenReport, Assert.Single(findings, f => f.Code == "decode-failed").Action);
     }
 
     [Fact]

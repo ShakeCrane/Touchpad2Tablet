@@ -65,6 +65,7 @@ public static class Actions
     public const string StartTouchTest = "start-touch-test";
     public const string SwitchToTablet = "switch-to-tablet";
     public const string SwitchToVirtualPen = "switch-to-virtual-pen";
+    public const string OpenReport = "open-report";
 }
 
 public static class DiagnosticAnalyzer
@@ -103,7 +104,7 @@ public static class DiagnosticAnalyzer
         if (!facts.Capturing && !facts.ServiceActive && !facts.TestListening && !facts.EmergencyPaused)
         {
             findings.Add(new(Medium, "not-activated",
-                "当前没有在采集：前台程序不在白名单里，也没有开启触点测试。打开游戏或切到始终运行即可。",
+                "当前没有在采集：前台程序不在白名单里。打开游戏就会生效；想先确认触点能不能进来，就点下面的按钮。",
                 Actions.StartTouchTest));
         }
 
@@ -140,14 +141,15 @@ public static class DiagnosticAnalyzer
                     : facts.SlotValueMissing > 0
                         ? $"触点字段取值失败（{facts.SlotValueMissing} 次）"
                         : "报告到达但解码没有产出";
-            findings.Add(new(High, "decode-failed", "收到报告但解不出触点：" + detail + "。"));
+            findings.Add(new(High, "decode-failed", "收到报告但解不出触点：" + detail + "。", Actions.OpenReport));
         }
         else if (facts.FramesDecoded > 0 && facts.FramesWithNoContacts == facts.FramesDecoded && facts.PenWrites == 0)
         {
             findings.Add(new(High, "never-in-contact",
-                facts.HasConfidenceField
+                (facts.HasConfidenceField
                     ? "所有帧都被判为「没有触点在接触」：该设备声明了 Confidence 位但可能从不置位。"
-                    : "所有帧都被判为「没有触点在接触」：设备的 Tip Switch 位可能没有按本软件预期的方式上报。"));
+                    : "所有帧都被判为「没有触点在接触」：设备的 Tip Switch 位可能没有按本软件预期的方式上报。"),
+                Actions.OpenReport));
         }
 
         if (facts.DeclaredCountMismatches > 0 && facts.FramesDecoded > 0)
@@ -166,7 +168,9 @@ public static class DiagnosticAnalyzer
                 // Offered in both cases: when the driver is missing the same button starts the install flow.
                 Actions.SwitchToTablet));
         }
-        else if (string.Equals(facts.OutputBackend, "tablet", StringComparison.OrdinalIgnoreCase) && !facts.VirtualTabletRunning)
+        else if (facts.Capturing
+                 && string.Equals(facts.OutputBackend, "tablet", StringComparison.OrdinalIgnoreCase)
+                 && !facts.VirtualTabletRunning)
         {
             findings.Add(new(Medium, "tablet-not-mounted",
                 "后端选了虚拟数位板，但它此刻没有挂载：游戏里不会出现 Tablet 设备。", Actions.SwitchToVirtualPen));
