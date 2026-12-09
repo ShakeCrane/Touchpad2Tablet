@@ -346,8 +346,17 @@ public partial class MainWindow : Window
 
         if (_freshInstall && SelectedDevice is { } firstDevice)
         {
-            FirstRunText.Text = $"已经准备好了：使用「{firstDevice.Name}」，白名单里已有 osu!，"
-                + "打开游戏就会生效。想改映射就在「手感」页调。";
+            // Name, id and size: two panels can share a FriendlyName, so the bare name did not identify which
+            // one was picked. And "it will work" is only true when the chosen backend can actually output.
+            var identity = firstDevice.Width.HasValue && firstDevice.Height.HasValue
+                ? $"{firstDevice.Name} [{firstDevice.Vendor:X4}:{firstDevice.Product:X4}] · "
+                  + $"{firstDevice.Width.Value:F0}×{firstDevice.Height.Value:F0} mm"
+                : $"{firstDevice.Name} [{firstDevice.Vendor:X4}:{firstDevice.Product:X4}]";
+
+            FirstRunText.Text = _settings.OutputBackend == "tablet" && VirtualTabletBackend.ClientPath is null
+                ? $"已经认出「{identity}」，但还差一步：先按上面的提示安装虚拟数位板驱动，再打开游戏。"
+                : $"已经准备好了：使用「{identity}」，白名单里已有 osu!，打开游戏就会生效。"
+                  + "想改映射就在「手感」页调。";
             FirstRunText.Visibility = Visibility.Visible;
         }
         _activationTimer.Start();
@@ -1488,6 +1497,7 @@ public partial class MainWindow : Window
             // hook cannot tell the virtual pen apart from a real mouse, which froze the cursor.
             _receiver = new TouchpadReceiver(device, integration: true, suppressRelative: false);
             _captureStartedAtUtc = DateTimeOffset.UtcNow;
+            _lastReceiverError = null;
 
             if (_freshInstall && FirstRunText is not null)
                 FirstRunText.Visibility = Visibility.Collapsed;
@@ -2399,9 +2409,12 @@ public partial class MainWindow : Window
 
     private void LiveHintAction_Click(object sender, RoutedEventArgs e)
     {
-        UpdateLiveHint();
+        // Deliberately not recomputed here: if the state moved between rendering and clicking, the button
+        // must still do what its label said.
+        var action = _liveHintAction;
+        _liveHintAction = null;
 
-        switch (_liveHintAction)
+        switch (action)
         {
             case Actions.ResumeInput:
                 TouchpadControl.Enabled = true;
@@ -2436,7 +2449,7 @@ public partial class MainWindow : Window
                 break;
         }
 
-        AppLog.Write("live hint action: " + _liveHintAction);
+        AppLog.Write("live hint action: " + action);
         UpdateLiveHint();
     }
 
@@ -2500,6 +2513,7 @@ public partial class MainWindow : Window
         // finished session read as live.
         _captureStartedAtUtc = null;
         _captureStartedCpuMs = null;
+        TouchpadControl.Enabled = true;
         Volatile.Write(ref _lastPublished, null);
         Interlocked.Increment(ref _publishedSessionId);
 
