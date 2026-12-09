@@ -110,7 +110,11 @@ public static class TabletDescriptors
     public static ImmutableArray<byte> ReportDescriptor { get; } =
     [
         0x05, 0x0D,             // Usage Page (Digitizers)
-        0x09, 0x01,             // Usage (Digitizer): an external pen, which Windows does not hold
+        0x09, 0x01,             // Usage (Digitizer). Do NOT change this to Pen (0x02): OpenTabletDriver, which
+                        // osu!lazer uses to detect tablets, refuses to open devices whose top-level usage
+                        // is Pen/TouchScreen/TouchPad (its HID layer keeps a restricted list), and Windows
+                        // would also attach its own pen gestures. Generic Digitizer is what makes the
+                        // device both visible to the game and free of the OS pen stack.
         0xA1, 0x01,             // Collection (Application)
 
         0x85, 0x02,             //   Report ID (2): byte 0 of every report; the parser reads it as 0x02

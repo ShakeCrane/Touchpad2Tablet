@@ -44,7 +44,7 @@ Precision Touchpad（Raw Input 触点）
 | 后端 | 适用 | 你能得到 | 代价 |
 |---|---|---|---|
 | **VMulti 虚拟笔**（默认） | 绝大多数情况 | 绝对坐标笔；osu!stable 与 lazer 都能收到，菜单里不会拖拽 | lazer 的 Tablet 设置不会出现（它只认内置 OTD 列表里的设备） |
-| **虚拟数位板**（USB/IP） | 想在 lazer 里用区域 / 旋转 / 压力阈值 | lazer 的 **Tablet 设置真正生效**，并被识别为一块数位板 | 需要已签名驱动 + 一次管理员安装；需在设置里显式选择 |
+| **虚拟数位板**（USB/IP） | 想在 lazer 里用区域 / 旋转 / 压力阈值 | 设备确实被 Windows 枚举为数字化仪；**但 osu!lazer 目前仍未识别到它**（`input.log` 报 `No tablets were detected.`），正在排查 | 需要已签名驱动 + 一次管理员操作 |
 
 同一时刻只启用一个后端。两个后端都只在"工作状态"下存在：失活立刻释放笔尖、卸载虚拟设备。
 
@@ -74,6 +74,8 @@ Precision Touchpad（Raw Input 触点）
 | ![转换范围](docs/ui/new-1-转换范围.png) | ![笔输出](docs/ui/new-3-笔输出.png) |
 
 更多截图与索引见 [docs/ui/README.md](docs/ui/README.md)。
+
+> 关于虚拟数位板与 lazer：设备的可见性（Windows 枚举、Raw Input 列表、报告长度、OTD 的 `CanOpen` 名单）都已用 `tools\self-check.ps1` 里的 `tablet-visible` 逐项验证通过，但 lazer 自己的 `input.log` 仍然报`No tablets were detected.`，说明从「系统看得见」到「osu! 认到」之间还差一步。在查清之前，请把虚拟数位板视为**实验特性**；日常使用（含 lazer）用 VMulti 虚拟笔是稳定的。
 
 ## 安装
 
