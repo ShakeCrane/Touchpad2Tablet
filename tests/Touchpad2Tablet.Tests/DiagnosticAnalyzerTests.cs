@@ -49,7 +49,10 @@ public class DiagnosticAnalyzerTests
     [Fact]
     public void ReportsThatBelongToAnotherHandleAreNamed()
     {
-        var facts = Healthy() with { RawReports = 0, HandleMismatchDrops = 42, FramesDecoded = 0, CaptureSeconds = 60 };
+        var facts = Healthy() with
+        {
+            TestListening = true, RawReports = 0, HandleMismatchDrops = 42, FramesDecoded = 0, CaptureSeconds = 60
+        };
 
         var findings = DiagnosticAnalyzer.Analyze(facts);
 
@@ -71,7 +74,14 @@ public class DiagnosticAnalyzerTests
     [Fact]
     public void FramesThatNeverHoldAContactPointAtTheTipSwitchOrConfidenceBit()
     {
-        var facts = Healthy() with { FramesWithNoContacts = 100, PenWrites = 0, HasConfidenceField = true };
+        var facts = Healthy() with
+        {
+            TestListening = true,
+            FramesWithNoContacts = 100,
+            PenWrites = 0,
+            HasConfidenceField = true,
+            CaptureSeconds = 60
+        };
 
         var findings = DiagnosticAnalyzer.Analyze(facts);
 
@@ -142,9 +152,11 @@ public class DiagnosticAnalyzerTests
     [Fact]
     public void ARescanIsNotOfferedWhileItWouldKillTheRunningSession()
     {
+        // The "nothing arrives" verdict only exists during a touch test, which is exactly when a rescan would
+        // kill a running session - so it must offer the report instead.
         var capturing = DiagnosticAnalyzer.Analyze(Healthy() with
         {
-            RawReports = 0, FramesDecoded = 0, CaptureSeconds = 60
+            TestListening = true, RawReports = 0, FramesDecoded = 0, CaptureSeconds = 60
         });
         Assert.Equal(Actions.OpenReport, Assert.Single(capturing, f => f.Code == "no-raw-reports").Action);
 
@@ -217,6 +229,18 @@ public class DiagnosticAnalyzerTests
     }
 
     [Fact]
+    public void AnIdleSessionWithOnlyEmptyFramesIsNotAFaultYet()
+    {
+        // A touchpad emits empty frames while nobody is touching it; four seconds of that is not evidence.
+        var findings = DiagnosticAnalyzer.Analyze(Healthy() with
+        {
+            TestListening = true, FramesWithNoContacts = 8, PenWrites = 0, CaptureSeconds = 4
+        });
+
+        Assert.DoesNotContain(findings, f => f.Code == "never-in-contact");
+    }
+
+    [Fact]
     public void CountMismatchesAreInformationalRatherThanAFault()
     {
         var findings = DiagnosticAnalyzer.Analyze(Healthy() with { DeclaredCountMismatches = 900 });
@@ -226,18 +250,26 @@ public class DiagnosticAnalyzerTests
     }
 
     [Fact]
-    public void SilenceIsOnlyReportedAfterAFingerCouldHaveBeenPlaced()
+    public void SilenceIsOnlyJudgedDuringATouchTest()
     {
-        // A listen-only test that was just started has no reports because nobody has touched the pad yet.
+        // Passive capture: the pad is untouched, so nothing arriving means nothing at all.
+        var passive = DiagnosticAnalyzer.Analyze(Healthy() with
+        {
+            TestListening = false, RawReports = 0, FramesDecoded = 0, CaptureSeconds = 300
+        });
+        Assert.DoesNotContain(passive, f => f.Code == "no-raw-reports");
+
+        // Just started: too early to say anything.
         var justStarted = DiagnosticAnalyzer.Analyze(Healthy() with
         {
-            RawReports = 0, FramesDecoded = 0, CaptureSeconds = 5
+            TestListening = true, RawReports = 0, FramesDecoded = 0, CaptureSeconds = 5
         });
         Assert.DoesNotContain(justStarted, f => f.Code == "no-raw-reports");
 
+        // A test that ran a while with nothing: worth saying.
         var triedForAWhile = DiagnosticAnalyzer.Analyze(Healthy() with
         {
-            RawReports = 0, FramesDecoded = 0, CaptureSeconds = 45
+            TestListening = true, RawReports = 0, FramesDecoded = 0, CaptureSeconds = 45
         });
         Assert.Contains(triedForAWhile, f => f.Code == "no-raw-reports");
     }
