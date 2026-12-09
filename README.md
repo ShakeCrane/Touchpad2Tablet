@@ -200,6 +200,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — 虚拟笔报告协议与实测结论
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — 虚拟数位板身份选择、驱动路线与参数映射
 - [docs/research/](docs/research/) — osu!lazer / osu!stable 输入链与 Windows 绝对笔注入调研
+- [docs/RELEASE-NOTES-v1.6.1.md](docs/RELEASE-NOTES-v1.6.1.md) — 结论常驻首屏：不能用时直接说明原因与下一步，与报告的 verdict 同源
 - [docs/RELEASE-NOTES-v1.6.0.md](docs/RELEASE-NOTES-v1.6.0.md) — 诊断报告开头的自动结论（verdict）：软件自己指出卡在哪一步，12 个单测钉住判定
 - [docs/RELEASE-NOTES-v1.5.1.md](docs/RELEASE-NOTES-v1.5.1.md) — 发布样本改为同帧同源、线程安全；指纹换成跨机器稳定的字段签名；单位与过期标记补齐
 - [docs/RELEASE-NOTES-v1.5.0.md](docs/RELEASE-NOTES-v1.5.0.md) — 诊断报告 schema 4：描述符摘要与指纹、首条含触点报告、发布前最终像素样本、枚举时刻
