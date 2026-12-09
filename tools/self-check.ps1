@@ -20,13 +20,18 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $probe = Join-Path $root 'tools\Touchpad2Tablet.Diagnostics\bin\Release\net10.0-windows\Touchpad2Tablet.Diagnostics.exe'
+# Separate executable on purpose: it binds HidSharpCore (what OpenTabletDriver uses), which cannot share a
+# project with the older HidSharp the other probes depend on.
+$otdProbe = Join-Path $root 'tools\OtdEnumProbe\bin\Release\net10.0-windows\OtdEnumProbe.exe'
 
-if (-not (Test-Path $probe))
+foreach ($build in @(
+        @{ Path = $probe; Project = 'tools\Touchpad2Tablet.Diagnostics\Touchpad2Tablet.Diagnostics.csproj' },
+        @{ Path = $otdProbe; Project = 'tools\OtdEnumProbe\OtdEnumProbe.csproj' }))
 {
-    Write-Host 'building the diagnostics probe...'
-    & dotnet build (Join-Path $root 'tools\Touchpad2Tablet.Diagnostics\Touchpad2Tablet.Diagnostics.csproj') `
-        -c Release --nologo -v q | Out-Null
-    if (-not (Test-Path $probe)) { throw "probe not found after build: $probe" }
+    if (Test-Path $build.Path) { continue }
+    Write-Host ("building {0}..." -f (Split-Path $build.Project -Leaf))
+    & dotnet build (Join-Path $root $build.Project) -c Release --nologo -v q | Out-Null
+    if (-not (Test-Path $build.Path)) { throw "probe not found after build: $($build.Path)" }
 }
 
 # name, arguments, and whether it needs a virtual device attached
@@ -38,6 +43,9 @@ $checks = @(
     @{ Name = 'absolute pipeline 8 points'; Args = @('pipeline-test'); Device = $true }
     @{ Name = 'tablet press drag and lift'; Args = @('tablet-gesture'); Device = $true }
     @{ Name = 'virtual tablet visible'; Args = @('tablet-visible'); Device = $true }
+    # Attaches the tablet itself and then asks OpenTabletDriver's own library what it can see, so "the game
+    # does not find the tablet" is answered rather than assumed.
+    @{ Name = 'OpenTabletDriver sees tablet'; Args = @('--attach'); Device = $true; Probe = $otdProbe }
 )
 
 $results = @()
@@ -45,8 +53,14 @@ foreach ($check in $checks)
 {
     if ($SkipDevices -and $check.Device) { continue }
 
+    $exe = if ($check.ContainsKey('Probe')) { $check.Probe } else { $probe }
     Write-Host ("running: {0}..." -f $check.Name)
-    $output = & $probe @($check.Args) 2>&1 | Out-String
+
+    # The probes write diagnostics to stderr, and with 'Stop' PowerShell would turn those into terminating
+    # errors - a probe reporting a failure must be recorded as FAIL, not abort the whole check.
+    $ErrorActionPreference = 'Continue'
+    $output = & $exe @($check.Args) 2>&1 | Out-String
+    $ErrorActionPreference = 'Stop'
     # Case sensitive: the probes print uppercase PASS/FAIL, and lines like 'failed to inspect: 0' are
     # normal output, not a failure.
     $ok = $LASTEXITCODE -eq 0 -and $output -cnotmatch 'FAIL'

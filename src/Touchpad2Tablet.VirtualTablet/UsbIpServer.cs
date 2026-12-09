@@ -118,7 +118,24 @@ public sealed class UsbIpServer : IAsyncDisposable
             if (_started)
                 throw new InvalidOperationException("The USB/IP server has already been started.");
 
-            _listener.Start();
+            // A session that just ended can leave the loopback port in TIME_WAIT; without this the next
+            // attach fails with "address already in use" for a minute or so, which looked exactly like the
+            // feature being broken.
+            _listener.Server.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
+
+            var attempt = 0;
+            while (true)
+            {
+                try
+                {
+                    _listener.Start();
+                    break;
+                }
+                catch (SocketException) when (++attempt < 10)
+                {
+                    Thread.Sleep(200);
+                }
+            }
             Volatile.Write(ref _port, ((IPEndPoint)_listener.LocalEndpoint).Port);
             _started = true;
             _acceptLoop = Task.Run(() => AcceptLoopAsync(_shutdown.Token));
