@@ -195,6 +195,10 @@ powershell -ExecutionPolicy Bypass -File tools\self-check.ps1
 > 这是**面向维护者**的工具（需要源码树来构建探针）。普通用户不需要它：
 > 打开软件看首屏结论，或到「诊断」页点检查与生成报告即可。
 
+## 证据清单
+
+哪些结论是**实测过**的、哪些只是**代码推断**、哪些已被**撤回**——见 [docs/EVIDENCE.md](docs/EVIDENCE.md)。每条都附了可重跑的命令。
+
 ## 排查
 
 | 现象 | 检查 |

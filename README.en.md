@@ -188,6 +188,10 @@ Two helper scripts cover the long-running side: `tools\soak-attach.ps1` (attache
 virtual tablet N times and checks for leftover processes or a held port) and `tools\leak-check.ps1`
 (refreshes the device list repeatedly and compares handle/memory counters).
 
+## Evidence
+
+Which claims are **measured**, which are only **code level**, and which were **withdrawn** is listed in [docs/EVIDENCE.md](docs/EVIDENCE.md), each with a command to re-run.
+
 ## Troubleshooting
 
 | Symptom | Check |
