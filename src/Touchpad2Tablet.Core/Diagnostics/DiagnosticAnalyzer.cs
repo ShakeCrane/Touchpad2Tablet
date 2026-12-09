@@ -29,6 +29,9 @@ public sealed record DiagnosticFacts
     public bool VirtualTabletRunning { get; init; }
     public bool UsbIpClientFound { get; init; }
 
+    /// <summary>How long the current capture session has been running, in seconds.</summary>
+    public double CaptureSeconds { get; init; }
+
     public long RawReports { get; init; }
     public long FramesDecoded { get; init; }
     public long FramesWithNoContacts { get; init; }
@@ -44,12 +47,26 @@ public sealed record DiagnosticFacts
     public bool GateAvailable { get; init; }
 }
 
-public sealed record DiagnosticFinding(string Severity, string Code, string Message);
+/// <summary>
+/// One conclusion. <paramref name="Action"/> names the fix the window can offer as a button, so a verdict is
+/// something the user can act on instead of a sentence to interpret.
+/// </summary>
+public sealed record DiagnosticFinding(string Severity, string Code, string Message, string? Action = null);
 
 /// <summary>
 /// Turns the collected facts into the short list of conclusions a reader actually needs. Ordered by severity,
 /// so the first line of a report is the answer to "why does it not work".
 /// </summary>
+/// <summary>The fixes the window knows how to perform, named so the rules stay free of UI code.</summary>
+public static class Actions
+{
+    public const string ResumeInput = "resume-input";
+    public const string RescanDevices = "rescan-devices";
+    public const string StartTouchTest = "start-touch-test";
+    public const string SwitchToTablet = "switch-to-tablet";
+    public const string SwitchToVirtualPen = "switch-to-virtual-pen";
+}
+
 public static class DiagnosticAnalyzer
 {
     public const string High = "high";
@@ -69,13 +86,13 @@ public static class DiagnosticAnalyzer
         if (facts.EmergencyPaused)
         {
             findings.Add(new(High, "emergency-paused",
-                "已被紧急暂停（Ctrl+Alt+F12）：输入被吞掉但不会输出任何笔。再按一次恢复。"));
+                "已被紧急暂停（Ctrl+Alt+F12）：输入被吞掉但不会输出任何笔。", Actions.ResumeInput));
         }
 
         if (!string.IsNullOrEmpty(facts.ReceiverStartupError))
         {
             findings.Add(new(High, "receiver-start-failed",
-                "接收器启动失败：" + facts.ReceiverStartupError));
+                "接收器启动失败：" + facts.ReceiverStartupError, Actions.RescanDevices));
         }
 
         if (!string.IsNullOrEmpty(facts.LastInputError))
@@ -86,7 +103,8 @@ public static class DiagnosticAnalyzer
         if (!facts.Capturing && !facts.ServiceActive && !facts.TestListening && !facts.EmergencyPaused)
         {
             findings.Add(new(Medium, "not-activated",
-                "当前没有在采集：前台程序不在白名单里，也没有开启触点测试。打开游戏或切到始终运行即可。"));
+                "当前没有在采集：前台程序不在白名单里，也没有开启触点测试。打开游戏或切到始终运行即可。",
+                Actions.StartTouchTest));
         }
 
         if (facts.DevicesAccepted == 0)
@@ -96,15 +114,21 @@ public static class DiagnosticAnalyzer
                 : "没有可用的 Precision Touchpad：最近一次枚举里被拒的第一个原因是「" + facts.FirstRejectionReason + "」。";
             findings.Add(new(High, "no-touchpad", reason + (facts.DevicesRejected > 0
                 ? $"（共 {facts.DevicesRejected} 个 HID 集合被拒，明细见 discovery.rejected）"
-                : "")));
+                : ""), Actions.RescanDevices));
         }
 
-        if (facts.Capturing && facts.RawReports == 0)
+        // A touchpad only reports while a finger is on it, so "no reports" means nothing until the session has
+        // been running long enough for a finger to have been placed. Without this the summary accused a
+        // perfectly healthy setup the moment a listen-only test started.
+        if (facts.Capturing && facts.RawReports == 0 && facts.CaptureSeconds >= 30)
         {
             findings.Add(new(High, "no-raw-reports",
                 facts.HandleMismatchDrops > 0
-                    ? $"采集在运行，但收到的报告属于别的 HID 句柄（{facts.HandleMismatchDrops} 次丢弃）：选中的设备集合不是输出触点的那个。"
-                    : "采集在运行，但一个原始报告都没收到：检查驱动/设备是否真的在报触点。"));
+                    ? $"采集已经运行 {facts.CaptureSeconds:F0} 秒，收到的报告却都属于别的 HID 句柄"
+                      + $"（{facts.HandleMismatchDrops} 次丢弃）：选中的设备集合不是输出触点的那个。"
+                    : $"采集已经运行 {facts.CaptureSeconds:F0} 秒，一个原始报告都没收到。"
+                      + "如果这段时间里手指确实在触摸板上，说明这个设备没有在报触点。",
+                Actions.RescanDevices));
         }
 
         if (facts.RawReports > 0 && facts.FramesDecoded == 0)
@@ -136,12 +160,13 @@ public static class DiagnosticAnalyzer
         {
             findings.Add(new(Info, "vmulti-backend",
                 "当前用虚拟笔输出：osu!lazer 的 Tablet 设置不会生效，需要虚拟数位板。"
-                + (facts.UsbIpClientFound ? "（本机已具备驱动条件，可一键切换）" : "（尚未安装 USB/IP 驱动）")));
+                + (facts.UsbIpClientFound ? "（本机已具备驱动条件，可一键切换）" : "（尚未安装 USB/IP 驱动）"),
+                facts.UsbIpClientFound ? Actions.SwitchToTablet : null));
         }
         else if (string.Equals(facts.OutputBackend, "tablet", StringComparison.OrdinalIgnoreCase) && !facts.VirtualTabletRunning)
         {
             findings.Add(new(Medium, "tablet-not-mounted",
-                "后端选了虚拟数位板，但它此刻没有挂载：游戏里不会出现 Tablet 设备。"));
+                "后端选了虚拟数位板，但它此刻没有挂载：游戏里不会出现 Tablet 设备。", Actions.SwitchToVirtualPen));
         }
 
         if (facts.SampleStale)
@@ -150,7 +175,12 @@ public static class DiagnosticAnalyzer
                 "lastPublished 来自已结束的会话：它描述的是过去，不是当前状态。"));
         }
 
-        if (!facts.GateAvailable && facts.Capturing)
+        // The filter only matters for the virtual tablet backend, and only when input is actually being
+        // produced: a listen-only test never writes a pen, so it has nothing to filter and must stay quiet.
+        if (!facts.GateAvailable
+            && facts.Capturing
+            && !facts.TestListening
+            && string.Equals(facts.OutputBackend, "tablet", StringComparison.OrdinalIgnoreCase))
         {
             findings.Add(new(Medium, "no-mouse-filter",
                 "鼠标过滤没有安装：虚拟数位板后端下触摸板自身的相对移动会与绝对笔抢光标。"));

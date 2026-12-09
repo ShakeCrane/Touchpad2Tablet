@@ -235,6 +235,10 @@
                                                    TextWrapping="Wrap" FontSize="12"/>
                                         <TextBlock x:Name="LiveHintText" Margin="0,8,0,0" Visibility="Collapsed"
                                                    TextWrapping="Wrap" FontSize="12" Foreground="#C2410C"/>
+                                        <Button x:Name="LiveHintAction" Margin="0,8,0,0" Visibility="Collapsed"
+                                                HorizontalAlignment="Left" Style="{StaticResource BaseButton}"
+                                                Height="28" Padding="12,0" FontSize="12"
+                                                Click="LiveHintAction_Click"/>
                                     </StackPanel>
                                 </Border>
                             </Grid>
