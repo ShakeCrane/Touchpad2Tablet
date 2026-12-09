@@ -203,6 +203,16 @@ public sealed class TouchpadReceiver : IDisposable
 
     byte[]? firstRawReport;
 
+    /// <summary>
+    /// First report that decoded into at least one contact, with the result. The very first report of a session
+    /// is usually an idle frame, which made it useless as evidence.
+    /// </summary>
+    public byte[]? FirstContactReport => Volatile.Read(ref firstContactReport);
+
+    public int FirstContactReportPoints { get; private set; }
+
+    byte[]? firstContactReport;
+
     /// <summary>Outcome of the last RegisterRawInputDevices call, with its Win32 error code.</summary>
     public static RegistrationResult LastRegistration { get; private set; } = new(false, false, 0);
 
@@ -385,6 +395,12 @@ public sealed class TouchpadReceiver : IDisposable
                 var frame = TouchpadNative.Decode(device, bytes);
                 if (frame != null)
                 {
+                    if (frame.Points.Count > 0 && Volatile.Read(ref firstContactReport) is null)
+                    {
+                        Volatile.Write(ref firstContactReport, (byte[])bytes.Clone());
+                        FirstContactReportPoints = frame.Points.Count;
+                    }
+
                     if (frame.Points.Count == 0)
                         device.EmptyFrames++;
                     if (frame.ContactCount > device.MaxContactsSeen)

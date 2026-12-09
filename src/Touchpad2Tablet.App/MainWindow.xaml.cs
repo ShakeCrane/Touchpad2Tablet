@@ -64,6 +64,8 @@ public partial class MainWindow : Window
     /// <summary>Set when the touchpad reported its own removal; cleared by a device refresh.</summary>
     private bool _deviceRemoved;
     private string? _lastInputError;
+
+    private PublishedSample? _lastPublished;
     private DateTimeOffset? _captureStartedAtUtc;
     private double? _captureStartedCpuMs;
     private bool _settingsDirty;
@@ -1573,6 +1575,15 @@ public partial class MainWindow : Window
                     // position is actually published, otherwise it guards the wrong pixel.
                     var usingTablet = _tablet is { IsRunning: true };
                     var (mappedForOutput, gateMapped) = usingTablet ? (mapped, mapped) : ApplyOutputMonitor(mapped);
+
+                    // Kept for the diagnostic report: raw -> normalised -> area-mapped -> published.
+                    _lastPublished = new PublishedSample(
+                        points[0].X, points[0].Y,
+                        mapped.X, mapped.Y,
+                        mappedForOutput.X, mappedForOutput.Y,
+                        usingTablet ? "tablet" : "vmulti",
+                        tipDown,
+                        DateTimeOffset.UtcNow);
                     if (_tablet is { IsRunning: true } tablet)
                     {
                         // The stored pressure is 15-bit (the VMulti pen's range). The tablet report is
@@ -2534,6 +2545,9 @@ public partial class MainWindow : Window
                 TestListening: _testListening,
                 EmergencyPaused: !TouchpadControl.Enabled,
                 ReceiverAlive: _receiver is not null,
+                Published: _lastPublished,
+                RawX: SelectedDevice?.LastRawX,
+                RawY: SelectedDevice?.LastRawY,
                 ProcessCpuMs: process.TotalProcessorTime.TotalMilliseconds,
                 SessionCpuMs: _captureStartedCpuMs is { } sessionStart
                     ? Math.Max(0, process.TotalProcessorTime.TotalMilliseconds - sessionStart)
@@ -2543,7 +2557,8 @@ public partial class MainWindow : Window
                 WorkingSetMb: Math.Round(process.WorkingSet64 / 1048576d, 1),
                 PrivateMb: Math.Round(process.PrivateMemorySize64 / 1048576d, 1));
 
-            var generated = DiagnosticReportService.Generate(_settings, _devices, runtime, _receiver?.FirstRawReport);
+            var generated = DiagnosticReportService.Generate(_settings, _devices, runtime,
+                _receiver?.FirstRawReport, _receiver?.FirstContactReport, _receiver?.FirstContactReportPoints ?? 0);
             _reportJson = generated.Json;
             _reportPath = generated.FilePath;
             ReportPreview.Text = _reportJson;
@@ -3351,6 +3366,16 @@ internal static class CoordinateMapper
             settings.RotationDegrees));
 }
 
+/// <summary>
+/// The last point the backend actually received, next to what produced it. A "the cursor is in the wrong
+/// place" report is only actionable when raw, normalised, area-mapped and published values are all visible.
+/// </summary>
+internal readonly record struct PublishedSample(
+    ushort NormalizedX, ushort NormalizedY,
+    double MappedX, double MappedY,
+    double PublishedX, double PublishedY,
+    string Backend, bool Tip, DateTimeOffset AtUtc);
+
 /// <summary>Live state at the moment the report was produced, so it can explain "it does nothing".</summary>
 internal sealed record DiagnosticRuntime(
     bool Capturing,
@@ -3373,6 +3398,9 @@ internal sealed record DiagnosticRuntime(
     bool TestListening,
     bool EmergencyPaused,
     bool ReceiverAlive,
+    PublishedSample? Published,
+    uint? RawX,
+    uint? RawY,
     double ProcessCpuMs,
     double SessionCpuMs,
     int ThreadCount,
@@ -3386,12 +3414,14 @@ internal static class DiagnosticReportService
         AppSettings settings,
         IReadOnlyCollection<TouchpadDevice> devices,
         DiagnosticRuntime? runtime = null,
-        byte[]? firstRawReport = null)
+        byte[]? firstRawReport = null,
+        byte[]? contactReport = null,
+        int contactPoints = 0)
     {
         var version = Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "0.1.0";
         var report = new
         {
-            schemaVersion = 3,
+            schemaVersion = 4,
             generatedAtUtc = DateTimeOffset.UtcNow,
             application = new { name = "Touchpad2Tablet", version },
             system = new
@@ -3461,6 +3491,15 @@ internal static class DiagnosticReportService
                     firstReportAtUtc = device.FirstReportAtUtc,
                     lastReportAtUtc = device.LastReportAtUtc,
 
+                    // Descriptor summary: tells two touchpads that look alike apart, and says whether the
+                    // contact fields live in one link collection or many.
+                    descriptor = new
+                    {
+                        linkCollections = device.LinkCollections,
+                        inputReportBytes = device.DescriptorInputBytes,
+                        fingerprint = device.DescriptorFingerprint
+                    },
+
                     // Raw usage next to what it was mapped to: a "pointer is in the wrong place" report is
                     // only actionable when both sides of the conversion are visible.
                     lastSample = device.LastRawX is null ? null : new
@@ -3520,6 +3559,7 @@ internal static class DiagnosticReportService
                 nonHidDevices = TouchpadDiscovery.NonHidDevices,
                 hidDevices = TouchpadDiscovery.HidDevices,
                 accepted = TouchpadDiscovery.Accepted,
+                discoveredAtUtc = TouchpadDiscovery.DiscoveredAtUtc,
                 rejectedCount = TouchpadDiscovery.Rejected.Count + TouchpadDiscovery.RejectedNotListed,
                 rejectedNotListed = TouchpadDiscovery.RejectedNotListed,
                 rejected = TouchpadDiscovery.Rejected.ToArray()
@@ -3554,6 +3594,32 @@ internal static class DiagnosticReportService
                 workingSetMb = runtime.WorkingSetMb,
                 privateMb = runtime.PrivateMb
             },
+            lastPublished = runtime?.Published is { } published
+                ? new
+                {
+                    rawX = runtime.RawX,
+                    rawY = runtime.RawY,
+                    normalizedX = published.NormalizedX,
+                    normalizedY = published.NormalizedY,
+                    mappedX = Math.Round(published.MappedX, 5),
+                    mappedY = Math.Round(published.MappedY, 5),
+                    publishedX = Math.Round(published.PublishedX, 5),
+                    publishedY = Math.Round(published.PublishedY, 5),
+                    backend = published.Backend,
+                    tip = published.Tip,
+                    atUtc = published.AtUtc,
+                    outputMonitorMode = settings.OutputMonitorMode,
+                    outputMonitorIndex = settings.OutputMonitorIndex
+                }
+                : null,
+            firstContactReport = contactReport is { Length: > 0 }
+                ? new
+                {
+                    length = contactReport.Length,
+                    points = contactPoints,
+                    hex = System.Convert.ToHexString(contactReport.AsSpan(0, Math.Min(contactReport.Length, 64)))
+                }
+                : null,
             firstRawReport = firstRawReport is { Length: > 0 }
                 ? new
                 {

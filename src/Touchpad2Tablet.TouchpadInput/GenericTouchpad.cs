@@ -27,6 +27,10 @@ public sealed partial class TouchpadDevice
     public uint Vendor, Product;
     public string Name = "Precision Touchpad", Signature = "";
     public int InputLength;
+
+    /// <summary>Descriptor summary, so a report can be matched against a known-good device.</summary>
+    public ushort LinkCollections, DescriptorInputBytes;
+    public string DescriptorFingerprint = "";
     /// <summary>Runtime decode counters, so a report can say why a device produced nothing.</summary>
     public long ShortPackets, HandleMismatchDrops, MalformedReports, UnexpectedReportLengths;
 
@@ -123,6 +127,8 @@ public sealed record RejectedTouchpad(uint Vendor, uint Product, ushort UsagePag
 /// </summary>
 public static class TouchpadDiscovery
 {
+    public static DateTimeOffset? DiscoveredAtUtc;
+
     public static readonly List<RejectedTouchpad> Rejected = new();
     public static long RawDevices, NonHidDevices, HidDevices, Accepted, RejectedNotListed;
 
@@ -134,6 +140,7 @@ public static class TouchpadDiscovery
         lock (Rejected)
             Rejected.Clear();
         RawDevices = NonHidDevices = HidDevices = Accepted = RejectedNotListed = 0;
+        DiscoveredAtUtc = DateTimeOffset.UtcNow;
     }
 
     public static void Reject(uint vendor, uint product, ushort page, ushort usage, string reason)
@@ -236,6 +243,8 @@ public static partial class TouchpadNative
                 dev.Descriptor = Marshal.AllocHGlobal((int)n);
                 if (GetRawInputDeviceInfo(raw.Handle, 0x20000005, dev.Descriptor, ref n) == uint.MaxValue)
                     throw new System.ComponentModel.Win32Exception();
+
+                DescribeDescriptor(dev, (int)n);
                 if (HidP_GetCaps(dev.Descriptor, info) != Success)
                     throw new InvalidOperationException("HID capabilities unavailable");
                 dev.InputLength = (ushort)Marshal.ReadInt16(info, 4);
@@ -267,6 +276,43 @@ public static partial class TouchpadNative
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// Summary and fingerprint of the preparsed descriptor. Two devices that look identical in a report but
+    /// behave differently can be told apart by this hash, and the collection count says whether the contact
+    /// fields sit in one link collection or many.
+    /// </summary>
+    static void DescribeDescriptor(TouchpadDevice dev, int size)
+    {
+        IntPtr caps = Marshal.AllocHGlobal(64);
+        try
+        {
+            if (HidP_GetCaps(dev.Descriptor, caps) == Success)
+            {
+                // HIDP_CAPS: Usage(0), UsagePage(2), InputReportByteLength(4), Output(6), Feature(8),
+                // 17 reserved ushorts (10..43), NumberLinkCollectionNodes(44).
+                dev.DescriptorInputBytes = (ushort)Marshal.ReadInt16(caps, 4);
+                dev.LinkCollections = (ushort)Marshal.ReadInt16(caps, 44);
+            }
+        }
+        catch
+        {
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(caps);
+        }
+
+        try
+        {
+            var bytes = new byte[Math.Max(0, size)];
+            Marshal.Copy(dev.Descriptor, bytes, 0, bytes.Length);
+            dev.DescriptorFingerprint = Convert.ToHexString(SHA256.HashData(bytes)).Substring(0, 16);
+        }
+        catch
+        {
+        }
     }
 
     static void ReadFields(TouchpadDevice dev, ushort count, bool buttons)
