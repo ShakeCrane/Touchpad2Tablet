@@ -185,6 +185,9 @@ powershell -ExecutionPolicy Bypass -File tools\self-check.ps1
 
 加 `-SkipDevices` 可跳过需要虚拟设备的项。全部通过时退出码为 0，否则为 1 并提示日志目录。
 
+`tools\OtdEnumProbe` 是配套的小工具：它用 OpenTabletDriver 真正使用的 **HidSharpCore** 枚举 HID 设备，
+并与 SetupAPI 的结果对比，用来回答"设备在系统里，为什么 osu! 找不到"。
+
 > 这是**面向维护者**的工具（需要源码树来构建探针）。普通用户不需要它：
 > 打开软件看首屏结论，或到「诊断」页点检查与生成报告即可。
 

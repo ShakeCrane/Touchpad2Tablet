@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
 using Touchpad2Tablet.Core.Hid;
@@ -233,6 +234,15 @@ internal static class TabletVisibleProbe
     [DllImport("hid.dll", SetLastError = true)]
     private static extern bool HidD_GetPreparsedData(SafeFileHandle device, out IntPtr data);
 
+    [DllImport("hid.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool HidD_GetManufacturerString(SafeFileHandle device, StringBuilder buffer, int length);
+
+    [DllImport("hid.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool HidD_GetProductString(SafeFileHandle device, StringBuilder buffer, int length);
+
+    [DllImport("hid.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool HidD_GetSerialNumberString(SafeFileHandle device, StringBuilder buffer, int length);
+
     [DllImport("hid.dll")]
     private static extern bool HidD_FreePreparsedData(IntPtr data);
 
@@ -266,12 +276,33 @@ internal static class TabletVisibleProbe
                 return (false, $"HidD_GetPreparsedData failed: {Marshal.GetLastWin32Error()}");
 
             HidD_FreePreparsedData(preparsed);
-            return (true, $"opened, {attributes.VendorID:X4}:{attributes.ProductID:X4}, preparsed data ok");
+
+            // OpenTabletDriver's HID layer also reads all three strings and drops the device when any of them
+            // fails, so they are part of "OTD can see this device".
+            var missing = new List<string>();
+            if (!ReadString(HidD_GetManufacturerString, handle, out _)) missing.Add("manufacturer");
+            if (!ReadString(HidD_GetProductString, handle, out _)) missing.Add("product");
+            if (!ReadString(HidD_GetSerialNumberString, handle, out _)) missing.Add("serial");
+
+            if (missing.Count > 0)
+                return (false, "string descriptor(s) unavailable: " + string.Join(", ", missing));
+
+            return (true, $"opened, {attributes.VendorID:X4}:{attributes.ProductID:X4}, strings and preparsed data ok");
         }
         catch (Exception ex)
         {
             return (false, ex.GetType().Name + ": " + ex.Message);
         }
+    }
+
+    private delegate bool StringReader(SafeFileHandle device, StringBuilder buffer, int length);
+
+    private static bool ReadString(StringReader reader, SafeFileHandle handle, out string value)
+    {
+        var buffer = new StringBuilder(260);
+        var ok = reader(handle, buffer, buffer.Capacity);
+        value = ok ? buffer.ToString() : "";
+        return ok;
     }
 
     /// <summary>

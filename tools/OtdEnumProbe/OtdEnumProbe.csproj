@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    A deliberately separate project: OpenTabletDriver binds HidSharpCore, which shares the `HidSharp`
+    namespace with the older HidSharp package used by the other probes. Referencing both in one project
+    would collide, and the only way to answer "does OTD see our virtual tablet" is to ask the exact library
+    OTD asks.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>OtdEnumProbe</AssemblyName>
+    <RootNamespace>OtdEnumProbe</RootNamespace>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="HidSharpCore" Version="1.3.0" />
+  </ItemGroup>
+
+</Project>
