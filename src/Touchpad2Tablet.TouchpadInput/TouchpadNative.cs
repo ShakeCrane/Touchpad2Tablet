@@ -107,6 +107,9 @@ public static partial class TouchpadNative
     }
 }
 
+/// <summary>Whether this process ever managed to register for raw touchpad input, and why not.</summary>
+public readonly record struct RegistrationResult(bool Attempted, bool Succeeded, int Win32Error);
+
 public sealed class TouchpadReceiver : IDisposable
 {
     [StructLayout(LayoutKind.Sequential)]
@@ -200,6 +203,9 @@ public sealed class TouchpadReceiver : IDisposable
 
     byte[]? firstRawReport;
 
+    /// <summary>Outcome of the last RegisterRawInputDevices call, with its Win32 error code.</summary>
+    public static RegistrationResult LastRegistration { get; private set; } = new(false, false, 0);
+
     public event Action<Exception>? Error;
     public event Action<TouchFrame>? Frame;
     public event Action? Removed;
@@ -241,7 +247,11 @@ public sealed class TouchpadReceiver : IDisposable
             window = CreateWindowEx(0, name, "", 0, 0, 0, 0, 0, new IntPtr(-3), IntPtr.Zero, module, IntPtr.Zero);
             if (window == IntPtr.Zero)
                 throw new Win32Exception();
-            if (!RegisterRawInputDevices(new[] { new InputDevice { Page = 13, Usage = 5, Flags = 0x2100, Target = window } }, 1, (uint)Marshal.SizeOf<InputDevice>()))
+            var registeredRaw = RegisterRawInputDevices(
+                new[] { new InputDevice { Page = 13, Usage = 5, Flags = 0x2100, Target = window } },
+                1, (uint)Marshal.SizeOf<InputDevice>());
+            LastRegistration = new RegistrationResult(true, registeredRaw, registeredRaw ? 0 : Marshal.GetLastWin32Error());
+            if (!registeredRaw)
                 throw new Win32Exception();
             if (integration)
             {
@@ -365,6 +375,9 @@ public sealed class TouchpadReceiver : IDisposable
                 // Counters for the diagnostic report: how many raw reports arrive at all, and what the
                 // decoder made of them. Without these a report cannot say why a device produced no touch.
                 device.RawReports++;
+                device.LastReportAtUtc = DateTimeOffset.UtcNow;
+                if (device.FirstReportAtUtc is null)
+                    device.FirstReportAtUtc = device.LastReportAtUtc;
                 var firstSeen = Volatile.Read(ref firstRawReport);
                 if (firstSeen is null)
                     Volatile.Write(ref firstRawReport, (byte[])bytes.Clone());

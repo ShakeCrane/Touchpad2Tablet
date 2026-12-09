@@ -30,6 +30,17 @@ public sealed partial class TouchpadDevice
     /// <summary>Runtime decode counters, so a report can say why a device produced nothing.</summary>
     public long ShortPackets, HandleMismatchDrops, MalformedReports, UnexpectedReportLengths;
 
+    /// <summary>When the first and the most recent raw report arrived, per device.</summary>
+    public DateTimeOffset? FirstReportAtUtc, LastReportAtUtc;
+
+    /// <summary>
+    /// The newest contact, kept as raw usages next to the normalised values. A report saying "the pointer is
+    /// in the wrong place" is only actionable if the raw value and what it was mapped to are both visible.
+    /// </summary>
+    public uint? LastRawX, LastRawY;
+    public ushort? LastNormalizedX, LastNormalizedY;
+    public int? LastAxisMinX, LastAxisMaxX;
+
     public long FramesDecoded, NoMatchingSlots, NoContactCountField, NoContactCountValue, MissingValues,
         DecodeReportIds, RawReports, EmptyFrames, MaxContactsSeen;
     public readonly List<HidField> Fields = new();
@@ -94,6 +105,41 @@ public sealed class ContactFrames
     public long ImpossibleCounts, DuplicateContacts, CountDisagreements;
 }
 
+/// <summary>A raw-input device that was not accepted, and why.</summary>
+public sealed record RejectedTouchpad(uint Vendor, uint Product, ushort UsagePage, ushort Usage, string Reason);
+
+/// <summary>
+/// Outcome of the last enumeration. Without this a report can only show devices that were accepted, so a
+/// touchpad that never made it into the list - the usual reason "it works in Windows but not here" - left
+/// no trace at all.
+/// </summary>
+public static class TouchpadDiscovery
+{
+    public static readonly List<RejectedTouchpad> Rejected = new();
+    public static long RawDevices, NonHidDevices, HidDevices, Accepted, RejectedNotListed;
+
+    /// <summary>Entries kept per report; the count of the rest is still recorded.</summary>
+    public const int RejectedListLimit = 24;
+
+    public static void Reset()
+    {
+        lock (Rejected)
+            Rejected.Clear();
+        RawDevices = NonHidDevices = HidDevices = Accepted = RejectedNotListed = 0;
+    }
+
+    public static void Reject(uint vendor, uint product, ushort page, ushort usage, string reason)
+    {
+        lock (Rejected)
+        {
+            if (Rejected.Count < RejectedListLimit)
+                Rejected.Add(new RejectedTouchpad(vendor, product, page, usage, reason));
+            else
+                RejectedNotListed++;
+        }
+    }
+}
+
 public static partial class TouchpadNative
 {
     [DllImport("hid.dll")]
@@ -109,10 +155,18 @@ public static partial class TouchpadNative
         var list = new RawDevice[count];
         if (GetRawInputDeviceList(list, ref count, (uint)Marshal.SizeOf<RawDevice>()) == uint.MaxValue)
             throw new System.ComponentModel.Win32Exception();
+        TouchpadDiscovery.Reset();
+        TouchpadDiscovery.RawDevices = count;
+
         foreach (var raw in list.Take((int)count))
         {
             if (raw.Type != 2)
+            {
+                TouchpadDiscovery.NonHidDevices++;
                 continue;
+            }
+
+            TouchpadDiscovery.HidDevices++;
             IntPtr info = Marshal.AllocHGlobal(64);
             TouchpadDevice? dev = null;
             try
@@ -120,9 +174,21 @@ public static partial class TouchpadNative
                 uint n = 32;
                 Marshal.WriteInt32(info, 32);
                 if (GetRawInputDeviceInfo(raw.Handle, 0x2000000b, info, ref n) == uint.MaxValue)
+                {
+                    TouchpadDiscovery.Reject(0, 0, 0, 0, "RIDI_DEVICEINFO failed");
                     continue;
-                if (Marshal.ReadInt16(info, 20) != 13 || Marshal.ReadInt16(info, 22) != 5)
+                }
+
+                var page = (ushort)Marshal.ReadInt16(info, 20);
+                var usage = (ushort)Marshal.ReadInt16(info, 22);
+                if (page != 13 || usage != 5)
+                {
+                    // Not a Digitizer/TouchPad collection. This is the most common reason a device that
+                    // works in Windows is missing from the list entirely.
+                    TouchpadDiscovery.Reject((uint)Marshal.ReadInt32(info, 8), (uint)Marshal.ReadInt32(info, 12),
+                        page, usage, "usage page/usage is not 0x0D/0x05");
                     continue;
+                }
                 dev = new TouchpadDevice
                 {
                     Handle = raw.Handle,
@@ -155,7 +221,10 @@ public static partial class TouchpadNative
 
                 n = 0;
                 if (GetRawInputDeviceInfo(raw.Handle, 0x20000005, IntPtr.Zero, ref n) == uint.MaxValue || n == 0)
+                {
+                    TouchpadDiscovery.Reject(dev.Vendor, dev.Product, page, usage, "no preparsed data");
                     throw new InvalidOperationException("No preparsed data");
+                }
                 dev.Descriptor = Marshal.AllocHGlobal((int)n);
                 if (GetRawInputDeviceInfo(raw.Handle, 0x20000005, dev.Descriptor, ref n) == uint.MaxValue)
                     throw new System.ComponentModel.Win32Exception();
@@ -168,10 +237,15 @@ public static partial class TouchpadNative
                     dev.Axes.Add(new(f.Link, f.Usage, f.Min, f.Max, f.PhysicalMin, f.PhysicalMax, f.Units, f.Exponent, f.Report, f.Bits));
                 var slots = Slots(dev).ToList();
                 if (slots.Count == 0)
+                {
+                    TouchpadDiscovery.Reject(dev.Vendor, dev.Product, page, usage,
+                        "no complete contact slots (needs X/Y, Contact ID, Tip Switch and Contact Count per link)");
                     throw new InvalidOperationException("No complete absolute contact fields");
+                }
                 dev.Signature = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(dev.InputLength + string.Join("|", dev.Fields))));
                 result.Add(dev);
                 dev = null;
+                TouchpadDiscovery.Accepted++;
             }
             catch (Exception ex)
             {
@@ -295,9 +369,19 @@ public static partial class TouchpadNative
             var id = Value(d, raw, 13, x.Link, 0x51);
             if (!vx.HasValue || !vy.HasValue || !id.HasValue)
                 return new(new(), 0, scan);
+            // Record the newest sample before it is packed into a point: raw usage in, normalised out.
+            d.LastRawX = vx;
+            d.LastRawY = vy;
+            d.LastAxisMinX = x.Min;
+            d.LastAxisMaxX = x.Max;
+
             bool confidence = d.Fields.Any(f => f.Report == effectiveReportId && f.Link == x.Link && f.Page == 13 && f.Usage == 0x47 && f.Button);
             bool active = buttons.Take((int)n).Contains((ushort)0x42) && (!confidence || buttons.Take((int)n).Contains((ushort)0x47));
-            contacts.Add((new(id.Value, NormalizeAxis(vx.Value, x), NormalizeAxis(vy.Value, y)), active));
+            var normalizedX = NormalizeAxis(vx.Value, x);
+            var normalizedY = NormalizeAxis(vy.Value, y);
+            d.LastNormalizedX = normalizedX;
+            d.LastNormalizedY = normalizedY;
+            contacts.Add((new(id.Value, normalizedX, normalizedY), active));
         }
 
         d.FramesDecoded++;
