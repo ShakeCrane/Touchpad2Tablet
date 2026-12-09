@@ -41,13 +41,20 @@ internal static class AppLog
 
                 var path = FilePath;
                 var info = new FileInfo(path);
+                var rotated = false;
                 if (info.Exists && info.Length > MaxBytes)
+                {
                     Rotate(path);
+                    rotated = true;
+                }
 
                 File.AppendAllText(
                     path,
                     $"{DateTime.Now:HH:mm:ss.fff} {message}{Environment.NewLine}",
                     new UTF8Encoding(false));
+
+                if (rotated)
+                    Trim(DirectoryPath);
             }
         }
         catch
