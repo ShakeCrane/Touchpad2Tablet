@@ -131,7 +131,11 @@ public sealed class UsbIpServer : IAsyncDisposable
                     _listener.Start();
                     break;
                 }
-                catch (SocketException) when (++attempt < 10)
+                // Only the two conditions that a previous session can cause are worth waiting for; anything
+                // else (bad address family, missing permission) would just delay a real failure by two seconds.
+                catch (SocketException ex) when (++attempt < 10
+                                                 && ex.SocketErrorCode is SocketError.AddressAlreadyInUse
+                                                     or SocketError.AccessDenied)
                 {
                     Thread.Sleep(200);
                 }
