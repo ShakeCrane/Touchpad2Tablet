@@ -15,6 +15,10 @@ public partial class App : System.Windows.Application
     private Thread? _activationThread;
     private bool _ownsMutex;
 
+    /// <summary>Rate limit for repeated UI exceptions: same signature is logged once a minute.</summary>
+    private static string? _lastUiExceptionSignature;
+    private static DateTime _lastUiExceptionAt;
+
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
@@ -23,7 +27,16 @@ public partial class App : System.Windows.Application
         // happened and keep the process (and the pen state it is responsible for) alive.
         DispatcherUnhandledException += (_, args) =>
         {
-            try { AppLog.Write("unhandled UI exception: " + args.Exception); } catch { }
+            // A UI exception that repeats on every callback would otherwise rotate the 2 MB log every couple of
+            // minutes and bury everything else. Same signature is logged once a minute; the count is kept.
+            var signature = args.Exception.GetType().Name + ": " + args.Exception.Message;
+            if (signature != _lastUiExceptionSignature || DateTime.UtcNow - _lastUiExceptionAt > TimeSpan.FromMinutes(1))
+            {
+                _lastUiExceptionSignature = signature;
+                _lastUiExceptionAt = DateTime.UtcNow;
+                try { AppLog.Write("unhandled UI exception: " + args.Exception); } catch { }
+            }
+
             args.Handled = true;
         };
 

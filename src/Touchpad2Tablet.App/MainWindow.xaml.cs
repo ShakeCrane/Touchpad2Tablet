@@ -3476,9 +3476,18 @@ public partial class MainWindow : Window
 
         _sessionSuspended = true;
         AppLog.Write("session suspended (" + reason + "): stopping capture and releasing the pen");
-        StopCapture();
-        EvaluateActivationState();
-        UpdateActivationStatus();
+        try
+        {
+            StopCapture();
+            EvaluateActivationState();
+            UpdateActivationStatus();
+        }
+        catch (Exception ex)
+        {
+            // Defence in depth: even if something calls this from a foreign thread, losing one suspension is
+            // better than taking the process down while the user is away from the keyboard.
+            AppLog.Write("session suspend failed: " + ex.GetType().Name + ": " + ex.Message);
+        }
     }
 
     private void ResumeFromSession(string reason)

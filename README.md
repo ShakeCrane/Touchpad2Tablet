@@ -234,6 +234,7 @@ powershell -ExecutionPolicy Bypass -File tools\self-check.ps1
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — 虚拟笔报告协议与实测结论
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — 虚拟数位板身份选择、驱动路线与参数映射
 - [docs/research/](docs/research/) — osu!lazer / osu!stable 输入链与 Windows 绝对笔注入调研
+- [docs/RELEASE-NOTES-v1.8.12.md](docs/RELEASE-NOTES-v1.8.12.md) — 钩子线程卡住会上报、会话回调加兜底、UI 异常按签名限速；一条评审误报经核实不成立
 - [docs/RELEASE-NOTES-v1.8.11.md](docs/RELEASE-NOTES-v1.8.11.md) — 修锁屏崩溃回归、读线程超时后的 use-after-free、数位板放弃后不兜底、拔插不自愈与统计定时器空转
 - [docs/RELEASE-NOTES-v1.8.10.md](docs/RELEASE-NOTES-v1.8.10.md) — 挂载浸泡/会话循环/刷新泄漏三个可重跑脚本与实测数字；日志计数不再留空
 - [docs/RELEASE-NOTES-v1.8.9.md](docs/RELEASE-NOTES-v1.8.9.md) — 发布样本受会话序号保护；首启提示按实际运行模式与白名单内容说话
