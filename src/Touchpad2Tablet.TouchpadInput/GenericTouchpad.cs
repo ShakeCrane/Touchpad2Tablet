@@ -29,10 +29,12 @@ public sealed partial class TouchpadDevice
     public int InputLength;
 
     /// <summary>Descriptor summary, so a report can be matched against a known-good device.</summary>
-    public ushort LinkCollections, DescriptorInputBytes;
-    public string DescriptorFingerprint = "";
+    public ushort LinkCollectionNodes, DeclaredInputBytes;
     /// <summary>Runtime decode counters, so a report can say why a device produced nothing.</summary>
     public long ShortPackets, HandleMismatchDrops, MalformedReports, UnexpectedReportLengths;
+
+    /// <summary>Report length seen on the wire; differs from the declared one on devices that omit the id.</summary>
+    public int? ObservedReportLength;
 
     /// <summary>When the first and the most recent raw report arrived, per device.</summary>
     public DateTimeOffset? FirstReportAtUtc, LastReportAtUtc;
@@ -279,9 +281,9 @@ public static partial class TouchpadNative
     }
 
     /// <summary>
-    /// Summary and fingerprint of the preparsed descriptor. Two devices that look identical in a report but
-    /// behave differently can be told apart by this hash, and the collection count says whether the contact
-    /// fields sit in one link collection or many.
+    /// Summary of the descriptor. The value that identifies a device model is <see cref="TouchpadDevice.Signature"/>,
+    /// which is derived from the field list and therefore comparable between machines; a hash of the preparsed
+    /// data would depend on the Windows HID parser version and could not be compared anywhere else.
     /// </summary>
     static void DescribeDescriptor(TouchpadDevice dev, int size)
     {
@@ -290,10 +292,10 @@ public static partial class TouchpadNative
         {
             if (HidP_GetCaps(dev.Descriptor, caps) == Success)
             {
-                // HIDP_CAPS: Usage(0), UsagePage(2), InputReportByteLength(4), Output(6), Feature(8),
-                // 17 reserved ushorts (10..43), NumberLinkCollectionNodes(44).
-                dev.DescriptorInputBytes = (ushort)Marshal.ReadInt16(caps, 4);
-                dev.LinkCollections = (ushort)Marshal.ReadInt16(caps, 44);
+                // HIDP_CAPS: Usage(0), UsagePage(2), InputReportByteLength(4, includes the report id),
+                // Output(6), Feature(8), 17 reserved ushorts (10..43), NumberLinkCollectionNodes(44).
+                dev.DeclaredInputBytes = (ushort)Marshal.ReadInt16(caps, 4);
+                dev.LinkCollectionNodes = (ushort)Marshal.ReadInt16(caps, 44);
             }
         }
         catch
@@ -304,15 +306,6 @@ public static partial class TouchpadNative
             Marshal.FreeHGlobal(caps);
         }
 
-        try
-        {
-            var bytes = new byte[Math.Max(0, size)];
-            Marshal.Copy(dev.Descriptor, bytes, 0, bytes.Length);
-            dev.DescriptorFingerprint = Convert.ToHexString(SHA256.HashData(bytes)).Substring(0, 16);
-        }
-        catch
-        {
-        }
     }
 
     static void ReadFields(TouchpadDevice dev, ushort count, bool buttons)
@@ -456,7 +449,7 @@ public static partial class TouchpadNative
                 d.LastAxisMinX = x.Min;
                 d.LastAxisMaxX = x.Max;
             }
-            contacts.Add((new(id.Value, normalizedX, normalizedY), active));
+            contacts.Add((new(id.Value, normalizedX, normalizedY, vx.Value, vy.Value), active));
         }
 
         d.FramesDecoded++;

@@ -66,6 +66,9 @@ public partial class MainWindow : Window
     private string? _lastInputError;
 
     private PublishedSample? _lastPublished;
+
+    /// <summary>Identifies the capture session a published sample came from, so a stale one can be spotted.</summary>
+    private int _publishedSessionId;
     private DateTimeOffset? _captureStartedAtUtc;
     private double? _captureStartedCpuMs;
     private bool _settingsDirty;
@@ -659,6 +662,7 @@ public partial class MainWindow : Window
         try
         {
             _devices = TouchpadNative.Enumerate();
+        Volatile.Write(ref _lastPublished, null);
         }
         catch (Exception ex)
         {
@@ -1468,6 +1472,7 @@ public partial class MainWindow : Window
             // hook cannot tell the virtual pen apart from a real mouse, which froze the cursor.
             _receiver = new TouchpadReceiver(device, integration: true, suppressRelative: false);
             _captureStartedAtUtc = DateTimeOffset.UtcNow;
+            Interlocked.Increment(ref _publishedSessionId);
             using (var self = Process.GetCurrentProcess())
                 _captureStartedCpuMs = self.TotalProcessorTime.TotalMilliseconds;
 
@@ -1576,14 +1581,16 @@ public partial class MainWindow : Window
                     var usingTablet = _tablet is { IsRunning: true };
                     var (mappedForOutput, gateMapped) = usingTablet ? (mapped, mapped) : ApplyOutputMonitor(mapped);
 
-                    // Kept for the diagnostic report: raw -> normalised -> area-mapped -> published.
-                    _lastPublished = new PublishedSample(
+                    // Kept for the diagnostic report: raw usage -> normalised -> area-mapped -> published, all
+                    // taken from the same contact of the same frame.
+                    Volatile.Write(ref _lastPublished, new PublishedSample(
                         points[0].X, points[0].Y,
+                        points[0].RawX, points[0].RawY,
                         mapped.X, mapped.Y,
                         mappedForOutput.X, mappedForOutput.Y,
                         usingTablet ? "tablet" : "vmulti",
-                        tipDown,
-                        DateTimeOffset.UtcNow);
+                        tipDown, Volatile.Read(ref _publishedSessionId), SelectedDevice?.Path,
+                        DateTimeOffset.UtcNow));
                     if (_tablet is { IsRunning: true } tablet)
                     {
                         // The stored pressure is 15-bit (the VMulti pen's range). The tablet report is
@@ -2303,9 +2310,12 @@ public partial class MainWindow : Window
             + $"single={Interlocked.Read(ref _singleFrames)} multi={Interlocked.Read(ref _multiFrames)} "
             + $"penWrites={Interlocked.Read(ref _penWrites)} "
             + $"gateSuppressed={_mouseGate?.SuppressedCount} gatePassed={_mouseGate?.PassedCount} gatePromoted={_mouseGate?.PromotedCount}";
-        // A stop ends the session: leaving the start marker in place made a finished session read as live.
+        // A stop ends the session: leaving the start marker (or the last published point) in place made a
+        // finished session read as live.
         _captureStartedAtUtc = null;
         _captureStartedCpuMs = null;
+        Volatile.Write(ref _lastPublished, null);
+        Interlocked.Increment(ref _publishedSessionId);
 
         var stoppedCleanly = true;
         try
@@ -2545,9 +2555,9 @@ public partial class MainWindow : Window
                 TestListening: _testListening,
                 EmergencyPaused: !TouchpadControl.Enabled,
                 ReceiverAlive: _receiver is not null,
-                Published: _lastPublished,
-                RawX: SelectedDevice?.LastRawX,
-                RawY: SelectedDevice?.LastRawY,
+                Published: Volatile.Read(ref _lastPublished),
+                SessionGeneration: Volatile.Read(ref _publishedSessionId),
+                GateAvailable: _mouseGate is not null,
                 ProcessCpuMs: process.TotalProcessorTime.TotalMilliseconds,
                 SessionCpuMs: _captureStartedCpuMs is { } sessionStart
                     ? Math.Max(0, process.TotalProcessorTime.TotalMilliseconds - sessionStart)
@@ -2558,7 +2568,7 @@ public partial class MainWindow : Window
                 PrivateMb: Math.Round(process.PrivateMemorySize64 / 1048576d, 1));
 
             var generated = DiagnosticReportService.Generate(_settings, _devices, runtime,
-                _receiver?.FirstRawReport, _receiver?.FirstContactReport, _receiver?.FirstContactReportPoints ?? 0);
+                _receiver?.FirstRawReport, _receiver?.FirstContactReport);
             _reportJson = generated.Json;
             _reportPath = generated.FilePath;
             ReportPreview.Text = _reportJson;
@@ -3370,11 +3380,17 @@ internal static class CoordinateMapper
 /// The last point the backend actually received, next to what produced it. A "the cursor is in the wrong
 /// place" report is only actionable when raw, normalised, area-mapped and published values are all visible.
 /// </summary>
-internal readonly record struct PublishedSample(
-    ushort NormalizedX, ushort NormalizedY,
-    double MappedX, double MappedY,
-    double PublishedX, double PublishedY,
-    string Backend, bool Tip, DateTimeOffset AtUtc);
+/// <summary>
+/// One published point with both ends of the chain. Immutable and swapped as a single reference, so a reader
+/// can never see the raw value of one frame next to the mapped value of another. Units are in the names:
+/// <c>U16</c> is the 0..65535 normalised range, <c>01</c> the 0..1 fraction the backends take.
+/// </summary>
+internal sealed record PublishedSample(
+    ushort NormalizedU16X, ushort NormalizedU16Y,
+    uint RawUsageX, uint RawUsageY,
+    double Mapped01X, double Mapped01Y,
+    double Published01X, double Published01Y,
+    string Backend, bool Tip, int SessionGeneration, string? DevicePath, DateTimeOffset AtUtc);
 
 /// <summary>Live state at the moment the report was produced, so it can explain "it does nothing".</summary>
 internal sealed record DiagnosticRuntime(
@@ -3399,8 +3415,8 @@ internal sealed record DiagnosticRuntime(
     bool EmergencyPaused,
     bool ReceiverAlive,
     PublishedSample? Published,
-    uint? RawX,
-    uint? RawY,
+    int SessionGeneration,
+    bool GateAvailable,
     double ProcessCpuMs,
     double SessionCpuMs,
     int ThreadCount,
@@ -3415,8 +3431,7 @@ internal static class DiagnosticReportService
         IReadOnlyCollection<TouchpadDevice> devices,
         DiagnosticRuntime? runtime = null,
         byte[]? firstRawReport = null,
-        byte[]? contactReport = null,
-        int contactPoints = 0)
+        ContactReport? contactReport = null)
     {
         var version = Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "0.1.0";
         var report = new
@@ -3495,9 +3510,16 @@ internal static class DiagnosticReportService
                     // contact fields live in one link collection or many.
                     descriptor = new
                     {
-                        linkCollections = device.LinkCollections,
-                        inputReportBytes = device.DescriptorInputBytes,
-                        fingerprint = device.DescriptorFingerprint
+                        // Stable across machines: derived from the field list, not from the local HID parser.
+                        fieldSignature = device.Signature,
+                        // Nodes in the whole descriptor; the per-contact count is structure.contactLinks.
+                        linkCollectionNodes = device.LinkCollectionNodes,
+                        declaredInputBytes = device.DeclaredInputBytes,
+                        // Declared versus seen: a device whose buffer omits the report id shows one byte less.
+                        observedInputBytes = device.ObservedReportLength,
+                        reportIdPrefixPresent = device.DeclaredInputBytes == 0 || device.ObservedReportLength is null
+                            ? (bool?)null
+                            : device.DeclaredInputBytes == device.ObservedReportLength
                     },
 
                     // Raw usage next to what it was mapped to: a "pointer is in the wrong place" report is
@@ -3579,6 +3601,7 @@ internal static class DiagnosticReportService
                 gateSuppressed = runtime.GateSuppressed,
                 gatePassed = runtime.GatePassed,
                 gatePromoted = runtime.GatePromoted,
+                gateAvailable = runtime.GateAvailable,
                 lastInputError = runtime.LastInputError,
                 captureStartedAtUtc = runtime.CaptureStartedAtUtc,
                 receiverStartupError = runtime.ReceiverStartupError,
@@ -3597,27 +3620,31 @@ internal static class DiagnosticReportService
             lastPublished = runtime?.Published is { } published
                 ? new
                 {
-                    rawX = runtime.RawX,
-                    rawY = runtime.RawY,
-                    normalizedX = published.NormalizedX,
-                    normalizedY = published.NormalizedY,
-                    mappedX = Math.Round(published.MappedX, 5),
-                    mappedY = Math.Round(published.MappedY, 5),
-                    publishedX = Math.Round(published.PublishedX, 5),
-                    publishedY = Math.Round(published.PublishedY, 5),
+                    rawUsageX = published.RawUsageX,
+                    rawUsageY = published.RawUsageY,
+                    normalizedU16X = published.NormalizedU16X,
+                    normalizedU16Y = published.NormalizedU16Y,
+                    mapped01X = Math.Round(published.Mapped01X, 5),
+                    mapped01Y = Math.Round(published.Mapped01Y, 5),
+                    published01X = Math.Round(published.Published01X, 5),
+                    published01Y = Math.Round(published.Published01Y, 5),
                     backend = published.Backend,
                     tip = published.Tip,
+                    devicePathSelected = published.DevicePath is not null,
                     atUtc = published.AtUtc,
                     outputMonitorMode = settings.OutputMonitorMode,
-                    outputMonitorIndex = settings.OutputMonitorIndex
+                    outputMonitorIndex = settings.OutputMonitorIndex,
+                    stale = published.SessionGeneration != runtime.SessionGeneration
                 }
                 : null,
-            firstContactReport = contactReport is { Length: > 0 }
+            firstDecodedContactReport = contactReport is { } contactSample
                 ? new
                 {
-                    length = contactReport.Length,
-                    points = contactPoints,
-                    hex = System.Convert.ToHexString(contactReport.AsSpan(0, Math.Min(contactReport.Length, 64)))
+                    length = contactSample.Bytes.Length,
+                    points = contactSample.Points,
+                    atUtc = contactSample.AtUtc,
+                    hex = System.Convert.ToHexString(
+                        contactSample.Bytes.AsSpan(0, Math.Min(contactSample.Bytes.Length, 64)))
                 }
                 : null,
             firstRawReport = firstRawReport is { Length: > 0 }

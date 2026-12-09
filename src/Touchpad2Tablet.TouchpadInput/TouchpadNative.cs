@@ -38,7 +38,11 @@ public sealed partial class TouchpadDevice : IDisposable
     public override string ToString() => Path + "\n" + string.Join("\n", Axes);
 }
 
-public record TouchPoint(uint Id, ushort X, ushort Y);
+/// <summary>
+/// One contact: <paramref name="X"/>/<paramref name="Y"/> are the normalised 0..65535 values, and the raw
+/// usages are kept alongside so a diagnostic sample is always self-consistent.
+/// </summary>
+public record TouchPoint(uint Id, ushort X, ushort Y, uint RawX = 0, uint RawY = 0);
 public static class TouchpadControl
 {
     public static volatile bool Enabled = true;
@@ -109,6 +113,9 @@ public static partial class TouchpadNative
 
 /// <summary>Whether this process ever managed to register for raw touchpad input, and why not.</summary>
 public readonly record struct RegistrationResult(bool Attempted, bool Succeeded, int Win32Error);
+
+/// <summary>The first report of a session that decoded into at least one contact.</summary>
+public sealed record ContactReport(byte[] Bytes, int Points, DateTimeOffset AtUtc);
 
 public sealed class TouchpadReceiver : IDisposable
 {
@@ -207,11 +214,9 @@ public sealed class TouchpadReceiver : IDisposable
     /// First report that decoded into at least one contact, with the result. The very first report of a session
     /// is usually an idle frame, which made it useless as evidence.
     /// </summary>
-    public byte[]? FirstContactReport => Volatile.Read(ref firstContactReport);
+    public ContactReport? FirstContactReport => Volatile.Read(ref firstContactReport);
 
-    public int FirstContactReportPoints { get; private set; }
-
-    byte[]? firstContactReport;
+    ContactReport? firstContactReport;
 
     /// <summary>Outcome of the last RegisterRawInputDevices call, with its Win32 error code.</summary>
     public static RegistrationResult LastRegistration { get; private set; } = new(false, false, 0);
@@ -385,6 +390,7 @@ public sealed class TouchpadReceiver : IDisposable
                 // Counters for the diagnostic report: how many raw reports arrive at all, and what the
                 // decoder made of them. Without these a report cannot say why a device produced no touch.
                 device.RawReports++;
+                device.ObservedReportLength ??= length;
                 device.LastReportAtUtc = DateTimeOffset.UtcNow;
                 if (device.FirstReportAtUtc is null)
                     device.FirstReportAtUtc = device.LastReportAtUtc;
@@ -397,8 +403,8 @@ public sealed class TouchpadReceiver : IDisposable
                 {
                     if (frame.Points.Count > 0 && Volatile.Read(ref firstContactReport) is null)
                     {
-                        Volatile.Write(ref firstContactReport, (byte[])bytes.Clone());
-                        FirstContactReportPoints = frame.Points.Count;
+                        Volatile.Write(ref firstContactReport,
+                            new ContactReport((byte[])bytes.Clone(), frame.Points.Count, DateTimeOffset.UtcNow));
                     }
 
                     if (frame.Points.Count == 0)
