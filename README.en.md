@@ -238,6 +238,7 @@ listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md): touchpad parsing reu
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — pen report protocol and measurements
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — identity choice, driver route, parameter mapping
 - [docs/research/](docs/research/) — osu!/Windows input-chain research
+- [docs/RELEASE-NOTES-v1.8.17.md](docs/RELEASE-NOTES-v1.8.17.md) - fixes the log rotation leaving six files, and adds measured evidence for in-app attach cycles and rotation
 - [docs/RELEASE-NOTES-v1.8.16.md](docs/RELEASE-NOTES-v1.8.16.md) - the evidence register rewritten after review: nine criteria tightened, log limit moved to code-level, test count corrected to 138
 - [docs/RELEASE-NOTES-v1.8.15.md](docs/RELEASE-NOTES-v1.8.15.md) - an evidence register that separates measured from inferred, plus three first-page false alarms fixed
 - [docs/RELEASE-NOTES-v1.8.14.md](docs/RELEASE-NOTES-v1.8.14.md) - activation and deactivation latency are now measured and reported (50 ms pen backend, 692 ms tablet)
