@@ -266,7 +266,14 @@ public sealed class NativeMouseGate : IDisposable
         }
 
         if (_thread is { } thread && Thread.CurrentThread != thread)
-            thread.Join(TimeSpan.FromSeconds(2));
+        {
+            if (!thread.Join(TimeSpan.FromSeconds(2)))
+            {
+                // The hook is still installed and will keep filtering every mouse message. Say so instead of
+                // silently forgetting it - a leaked global hook is invisible until input behaves oddly.
+                Debug.WriteLine($"NativeMouseGate: hook thread did not stop; hook={_hook} still installed");
+            }
+        }
 
         _thread = null;
 
