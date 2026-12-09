@@ -239,6 +239,9 @@
                                                 HorizontalAlignment="Left" Style="{StaticResource BaseButton}"
                                                 Height="28" Padding="12,0" FontSize="12"
                                                 Click="LiveHintAction_Click"/>
+                                        <TextBlock x:Name="FirstRunText" Margin="0,10,0,0" Visibility="Collapsed"
+                                                   TextWrapping="Wrap" FontSize="12"
+                                                   Foreground="{StaticResource InkSoft}"/>
                                     </StackPanel>
                                 </Border>
                             </Grid>

@@ -177,18 +177,19 @@ public class DiagnosticAnalyzerTests
     }
 
     [Fact]
-    public void ASwitchIsOnlyOfferedWhenItCanActuallyBeDone()
+    public void TheSwitchIsOfferedWithAndWithoutTheDriver()
     {
         var withDriver = DiagnosticAnalyzer.Analyze(Healthy() with { OutputBackend = "vmulti", VirtualTabletRunning = false });
         Assert.Equal(Actions.SwitchToTablet, Assert.Single(withDriver, f => f.Code == "vmulti-backend").Action);
 
+        // Without the driver the same action starts the install flow, so it must still be offered.
         var withoutDriver = DiagnosticAnalyzer.Analyze(Healthy() with
         {
             OutputBackend = "vmulti",
             VirtualTabletRunning = false,
             UsbIpClientFound = false
         });
-        Assert.Null(Assert.Single(withoutDriver, f => f.Code == "vmulti-backend").Action);
+        Assert.Equal(Actions.SwitchToTablet, Assert.Single(withoutDriver, f => f.Code == "vmulti-backend").Action);
     }
 
     [Fact]

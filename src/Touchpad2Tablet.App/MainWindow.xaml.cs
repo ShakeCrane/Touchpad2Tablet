@@ -29,6 +29,12 @@ namespace Touchpad2Tablet.App;
 public partial class MainWindow : Window
 {
     private readonly AppSettings _settings = SettingsStore.Load();
+
+    /// <summary>
+    /// True when this launch had no settings file yet: the first launch of a fresh install. Used once to say
+    /// what is already prepared, instead of leaving a new user to guess whether anything is set up.
+    /// </summary>
+    private readonly bool _freshInstall = !File.Exists(SettingsStore.FilePath);
     private readonly PenClickController _penClicks = new();
     private List<TouchpadDevice> _devices = new();
     private TouchpadReceiver? _receiver;
@@ -337,6 +343,13 @@ public partial class MainWindow : Window
             // Watchdog is started below even when the event hook succeeds.
         }
         _previewVisible = PreviewWanted;
+
+        if (_freshInstall && SelectedDevice is { } firstDevice)
+        {
+            FirstRunText.Text = $"已经准备好了：使用「{firstDevice.Name}」，白名单里已有 osu!，"
+                + "打开游戏就会生效。想改映射就在「手感」页调。";
+            FirstRunText.Visibility = Visibility.Visible;
+        }
         _activationTimer.Start();
         ActivationTimer_Tick(this, EventArgs.Empty);
     }
@@ -1475,6 +1488,9 @@ public partial class MainWindow : Window
             // hook cannot tell the virtual pen apart from a real mouse, which froze the cursor.
             _receiver = new TouchpadReceiver(device, integration: true, suppressRelative: false);
             _captureStartedAtUtc = DateTimeOffset.UtcNow;
+
+            if (_freshInstall && FirstRunText is not null)
+                FirstRunText.Visibility = Visibility.Collapsed;
             Interlocked.Increment(ref _publishedSessionId);
             using (var self = Process.GetCurrentProcess())
                 _captureStartedCpuMs = self.TotalProcessorTime.TotalMilliseconds;
@@ -2359,7 +2375,7 @@ public partial class MainWindow : Window
             Actions.ResumeInput => "恢复输入",
             Actions.RescanDevices => "重新扫描设备",
             Actions.StartTouchTest => "开启触点测试",
-            Actions.SwitchToTablet => "切到虚拟数位板",
+            Actions.SwitchToTablet => VirtualTabletBackend.ClientPath is null ? "安装驱动并切换" : "切到虚拟数位板",
             Actions.SwitchToVirtualPen => "切回虚拟笔",
             _ => null
         };
@@ -2396,9 +2412,13 @@ public partial class MainWindow : Window
                     ToggleTouchTest_Click(this, new RoutedEventArgs());
                 break;
 
-            // The combo is the one path that updates the setting, the checklist and the capture state.
+            // With the driver present the combo is the one path that updates the setting, the checklist and
+            // the capture state; without it, the same button has to start the install flow instead.
             case Actions.SwitchToTablet:
-                BackendCombo.SelectedValue = "tablet";
+                if (VirtualTabletBackend.ClientPath is null)
+                    InstallDriver_Click(this, new RoutedEventArgs());
+                else
+                    BackendCombo.SelectedValue = "tablet";
                 break;
 
             case Actions.SwitchToVirtualPen:
@@ -3353,7 +3373,7 @@ internal static class SettingsStore
     public static string DirectoryPath =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Touchpad2Tablet");
 
-    private static string FilePath => Path.Combine(DirectoryPath, "settings.json");
+    internal static string FilePath => Path.Combine(DirectoryPath, "settings.json");
 
     public static AppSettings Load()
     {
