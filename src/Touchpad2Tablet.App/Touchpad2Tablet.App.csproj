@@ -9,7 +9,7 @@
     <Nullable>enable</Nullable>
     <AssemblyName>Touchpad2Tablet</AssemblyName>
     <RootNamespace>Touchpad2Tablet.App</RootNamespace>
-    <Version>1.6.0</Version>
+    <Version>1.6.1</Version>
     <ApplicationIcon>..\..\assets\icon.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <NoWarn>$(NoWarn);CA1416</NoWarn>

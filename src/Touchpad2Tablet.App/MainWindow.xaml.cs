@@ -492,6 +492,7 @@ public partial class MainWindow : Window
         // Keep the device-test page in step with whatever the state machine just decided.
         UpdateChecklist();
         RefreshPreviewWanted();
+        UpdateLiveHint();
         UpdateTouchCanvasSize();
 }
 
@@ -2079,6 +2080,8 @@ public partial class MainWindow : Window
     /// </summary>
     private void StatsTimer_Tick(object? sender, EventArgs e)
     {
+        UpdateLiveHint();
+
         if (_receiver is null)
             return;
 
@@ -2272,7 +2275,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Flattens the live state for the analyzer; the rules themselves live in Core and are tested.</summary>
-    private DiagnosticFacts BuildDiagnosticFacts(DiagnosticRuntime runtime)
+    private DiagnosticFacts BuildLiveFacts(bool sampleStale = false)
     {
         var devices = _devices;
         var rejected = TouchpadDiscovery.Rejected;
@@ -2310,9 +2313,38 @@ public partial class MainWindow : Window
             HasConfidenceField = devices.Any(device =>
                 device.Fields.Any(field => field.Page == 0x0D && field.Usage == 0x47 && field.Button)),
 
-            SampleStale = runtime.Published is { } sample && sample.SessionGeneration != runtime.SessionGeneration,
+            SampleStale = sampleStale,
             GateAvailable = _mouseGate is not null
         };
+    }
+
+    /// <summary>
+    /// Shows the most important verdict on the first page while the app runs. A report is only generated once
+    /// someone suspects a problem; this makes the software say it out loud instead.
+    /// </summary>
+    private void UpdateLiveHint()
+    {
+        if (LiveHintText is null)
+            return;
+
+        var findings = DiagnosticAnalyzer.Analyze(BuildLiveFacts());
+        var top = findings.FirstOrDefault(f => f.Severity is DiagnosticAnalyzer.High or DiagnosticAnalyzer.Medium);
+
+        if (top is null)
+        {
+            if (LiveHintText.Visibility != Visibility.Collapsed)
+            {
+                LiveHintText.Visibility = Visibility.Collapsed;
+                LiveHintText.Text = "";
+            }
+            return;
+        }
+
+        var text = top.Severity == DiagnosticAnalyzer.High ? "需要处理：" + top.Message : "注意：" + top.Message;
+        if (LiveHintText.Text != text)
+            LiveHintText.Text = text;
+        if (LiveHintText.Visibility != Visibility.Visible)
+            LiveHintText.Visibility = Visibility.Visible;
     }
 
     private static string FormatVerdict(IReadOnlyList<DiagnosticFinding> findings)
@@ -2628,7 +2660,8 @@ public partial class MainWindow : Window
                 WorkingSetMb: Math.Round(process.WorkingSet64 / 1048576d, 1),
                 PrivateMb: Math.Round(process.PrivateMemorySize64 / 1048576d, 1));
 
-            var verdict = DiagnosticAnalyzer.Analyze(BuildDiagnosticFacts(runtime));
+            var verdict = DiagnosticAnalyzer.Analyze(BuildLiveFacts(
+                sampleStale: runtime.Published is { } sample && sample.SessionGeneration != runtime.SessionGeneration));
 
             var generated = DiagnosticReportService.Generate(_settings, _devices, runtime,
                 _receiver?.FirstRawReport, _receiver?.FirstContactReport, verdict);

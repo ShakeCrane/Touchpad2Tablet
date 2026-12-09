@@ -233,6 +233,8 @@
                                         <TextBlock x:Name="ServiceStatusText" Text="后台服务尚未启动。"
                                                    Foreground="{StaticResource Accent}" Margin="0,8,0,0"
                                                    TextWrapping="Wrap" FontSize="12"/>
+                                        <TextBlock x:Name="LiveHintText" Margin="0,8,0,0" Visibility="Collapsed"
+                                                   TextWrapping="Wrap" FontSize="12" Foreground="#C2410C"/>
                                     </StackPanel>
                                 </Border>
                             </Grid>
