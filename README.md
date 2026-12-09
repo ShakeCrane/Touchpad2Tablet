@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| 版本 | **v1.2.0**（安装程序 + 虚拟数位板默认后端；详见发布页） |
+| 版本 | **v1.8.8**（安装程序 + 虚拟数位板后端；详见发布页） |
 | 平台 | Windows 10 / 11 x64（Windows 11 26200 实测） |
 | 运行方式 | 单文件自包含 exe，无需安装 .NET；日常使用不需要管理员权限 |
 | 可选驱动 | 虚拟数位板后端需要已签名的 USB/IP 客户端驱动（见下） |
@@ -43,8 +43,8 @@ Precision Touchpad（Raw Input 触点）
 
 | 后端 | 适用 | 你能得到 | 代价 |
 |---|---|---|---|
-| **VMulti 虚拟笔**（默认） | 绝大多数情况 | 绝对坐标笔；osu!stable 与 lazer 都能收到，菜单里不会拖拽 | lazer 的 Tablet 设置不会出现（它只认内置 OTD 列表里的设备） |
-| **虚拟数位板**（USB/IP） | 想在 lazer 里用区域 / 旋转 / 压力阈值 | lazer 会把它识别为 `Waltop Slim Tablet 5.8"`（`GeniusReportParserV2`），Tablet 设置真正生效 | 需要已签名驱动 + 一次管理员操作 |
+| **VMulti 虚拟笔** | 免驱动、最省事 | 绝对坐标笔；osu!stable 与 lazer 都能收到，菜单里不会拖拽 | lazer 的 Tablet 设置不会出现（它只认内置 OTD 的数位板） |
+| **虚拟数位板**（USB/IP，默认） | 想在 lazer 里用区域 / 旋转 / 压力阈值 | lazer 会把它识别为 `Waltop Slim Tablet 5.8"`（`GeniusReportParserV2`），Tablet 设置真正生效 | 需要已签名驱动 + 一次管理员操作 |
 
 同一时刻只启用一个后端。两个后端都只在"工作状态"下存在：失活立刻释放笔尖、卸载虚拟设备。
 
@@ -231,10 +231,11 @@ powershell -ExecutionPolicy Bypass -File tools\self-check.ps1
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — 虚拟笔报告协议与实测结论
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — 虚拟数位板身份选择、驱动路线与参数映射
 - [docs/research/](docs/research/) — osu!lazer / osu!stable 输入链与 Windows 绝对笔注入调研
+- [docs/RELEASE-NOTES-v1.8.8.md](docs/RELEASE-NOTES-v1.8.8.md) — 修评审指出的 6 处代码风险（含 Windows 端口抢占、假抬手释放笔）与 10 条文档事实错误
 - [docs/RELEASE-NOTES-v1.8.7.md](docs/RELEASE-NOTES-v1.8.7.md) — 产品自身的数位板后端实测挂载成功（日志为证）；端口重试收窄到真正该等的错误
 - [docs/RELEASE-NOTES-v1.8.6.md](docs/RELEASE-NOTES-v1.8.6.md) — 自检扩到 8 项（含"OTD 是否认得虚拟数位板"）；修端口 TIME_WAIT 导致的下一次挂载失败
 - [docs/RELEASE-NOTES-v1.8.5.md](docs/RELEASE-NOTES-v1.8.5.md) — 更正上一版：lazer 确实能识别虚拟数位板（附日志与可复现步骤）
-- [docs/RELEASE-NOTES-v1.8.4.md](docs/RELEASE-NOTES-v1.8.4.md) — 查穿并更正：lazer 目前仍看不到虚拟数位板；探针新增 OTD 接受规则与打开路径检查
+- [docs/RELEASE-NOTES-v1.8.4.md](docs/RELEASE-NOTES-v1.8.4.md) — 查穿并更正：lazer 目前仍看不到虚拟数位板；探针新增 OTD 接受规则与打开路径检查（该结论已在 v1.8.5 撤回：当时设备并未真正挂载）
 - [docs/RELEASE-NOTES-v1.8.3.md](docs/RELEASE-NOTES-v1.8.3.md) — 新探针 `tablet-visible`：验证虚拟数位板真的被 Windows 与游戏枚举到；自检扩到 7 项
 - [docs/RELEASE-NOTES-v1.8.2.md](docs/RELEASE-NOTES-v1.8.2.md) — `tools\self-check.ps1` 一条命令跑完全部证据检查；启动时把环境摘要写进日志
 - [docs/RELEASE-NOTES-v1.8.1.md](docs/RELEASE-NOTES-v1.8.1.md) — 检查清单不再写死"过滤已启用/测试不统计"；结论写入日志，只发日志也能定位

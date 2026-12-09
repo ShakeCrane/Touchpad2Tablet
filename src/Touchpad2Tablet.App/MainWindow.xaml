@@ -558,7 +558,7 @@
                                         <ComboBox x:Name="BackendCombo" Width="250"
                                                   HorizontalAlignment="Right" SelectedValuePath="Tag"
                                                   SelectionChanged="OutputBackend_SelectionChanged">
-                                            <ComboBoxItem Content="VMulti 虚拟笔（默认）" Tag="vmulti"/>
+                                            <ComboBoxItem Content="VMulti 虚拟笔" Tag="vmulti"/>
                                             <ComboBoxItem Content="虚拟数位板（需驱动）" Tag="tablet"/>
                                         </ComboBox>
                                     </DockPanel>

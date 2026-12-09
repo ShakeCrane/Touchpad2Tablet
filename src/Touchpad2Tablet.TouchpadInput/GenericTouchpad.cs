@@ -47,7 +47,7 @@ public sealed partial class TouchpadDevice
     public ushort? LastNormalizedX, LastNormalizedY;
     public int? LastAxisMinX, LastAxisMaxX;
 
-    public long SlotUsagesFailed, SlotValueMissing;
+    public long SlotUsagesFailed, SlotValueMissing, NoContactsDecoded;
 
     public long FramesDecoded, NoMatchingSlots, NoContactCountField, NoContactCountValue, MissingValues,
         DecodeReportIds, RawReports, EmptyFrames, MaxContactsSeen;
@@ -406,8 +406,10 @@ public static partial class TouchpadNative
         var count = Value(d, report, 13, countField.Link, 0x54);
         if (!count.HasValue)
         {
+            // Same reasoning as above: this report carries no usable information, so it is dropped rather than
+            // mistaken for a release.
             d.NoContactCountValue++;
-            return new(new(), 0, null);
+            return null;
         }
 
         var scanField = d.Fields.FirstOrDefault(f => f.Report == effectiveReportId && f.Page == 13 && f.Usage == 0x56 && !f.Button);
@@ -453,6 +455,14 @@ public static partial class TouchpadNative
         }
 
         d.FramesDecoded++;
+        if (contacts.Count == 0)
+        {
+            // Every slot in this report was unusable (short buffer, layout mismatch, missing values). Saying
+            // "no contact" here would look exactly like a finger lift and release the pen mid-stroke.
+            d.NoContactsDecoded++;
+            return null;
+        }
+
         return d.Frames.Push(count.Value, scan, contacts);
     }
 }

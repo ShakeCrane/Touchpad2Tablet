@@ -14,7 +14,9 @@
 #>
 param(
     # Skip the probes that need a virtual device to be attached (useful on a locked-down machine).
-    [switch]$SkipDevices
+    [switch]$SkipDevices,
+    # Reuse the probes already in bin\Release instead of rebuilding them.
+    [switch]$SkipBuild
 )
 
 $ErrorActionPreference = 'Stop'
@@ -28,10 +30,16 @@ foreach ($build in @(
         @{ Path = $probe; Project = 'tools\Touchpad2Tablet.Diagnostics\Touchpad2Tablet.Diagnostics.csproj' },
         @{ Path = $otdProbe; Project = 'tools\OtdEnumProbe\OtdEnumProbe.csproj' }))
 {
-    if (Test-Path $build.Path) { continue }
-    Write-Host ("building {0}..." -f (Split-Path $build.Project -Leaf))
-    & dotnet build (Join-Path $root $build.Project) -c Release --nologo -v q | Out-Null
-    if (-not (Test-Path $build.Path)) { throw "probe not found after build: $($build.Path)" }
+    # Always build: a probe left over from an earlier run would make the whole check report on code that is no
+    # longer in the tree. -SkipBuild exists for people who know what they are doing.
+    if (-not $SkipBuild)
+    {
+        Write-Host ("building {0}..." -f (Split-Path $build.Project -Leaf))
+        & dotnet build (Join-Path $root $build.Project) -c Release --nologo -v q | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "build failed: $($build.Project)" }
+    }
+
+    if (-not (Test-Path $build.Path)) { throw "probe not found: $($build.Path)" }
 }
 
 # name, arguments, and whether it needs a virtual device attached
@@ -56,6 +64,11 @@ foreach ($check in $checks)
     $exe = if ($check.ContainsKey('Probe')) { $check.Probe } else { $probe }
     Write-Host ("running: {0}..." -f $check.Name)
 
+    if (-not (Test-Path $exe)) { throw "probe missing: $exe" }
+    # Reset before every run: a probe that never starts would otherwise inherit the previous exit code and be
+    # recorded as PASS without having executed.
+    $global:LASTEXITCODE = -1
+
     # The probes write diagnostics to stderr, and with 'Stop' PowerShell would turn those into terminating
     # errors - a probe reporting a failure must be recorded as FAIL, not abort the whole check.
     $ErrorActionPreference = 'Continue'
@@ -75,6 +88,12 @@ foreach ($check in $checks)
 }
 
 $results | Format-Table -AutoSize -Wrap
+
+if ($results.Count -eq 0)
+{
+    Write-Host 'self-check: no checks were executed'
+    exit 1
+}
 
 $failed = @($results | Where-Object { $_.Result -eq 'FAIL' })
 if ($failed.Count -eq 0)

@@ -74,6 +74,13 @@ public partial class MainWindow : Window
     private string? _lastInputError;
 
     private PublishedSample? _lastPublished;
+
+    /// <summary>
+    /// The selected device path as a plain string. The frame path runs on the raw-input thread, where reading a
+    /// WPF element (the combo box behind <c>SelectedDevice</c>) can throw - and that exception would be reported
+    /// as a backend failure.
+    /// </summary>
+    private volatile string? _selectedDevicePath;
     private string? _liveHintAction;
 
     /// <summary>Identifies the capture session a published sample came from, so a stale one can be spotted.</summary>
@@ -727,6 +734,7 @@ public partial class MainWindow : Window
             FooterStatus.Text = $"发现 {_devices.Count} 个触摸板，请选择要使用的设备。";
         }
 
+        _selectedDevicePath = SelectedDevice?.Path;
         UpdateDeviceSummary();
         UpdateStatusBadge();
         UpdateTouchCanvasSize();
@@ -1624,7 +1632,7 @@ public partial class MainWindow : Window
                         mapped.X, mapped.Y,
                         mappedForOutput.X, mappedForOutput.Y,
                         usingTablet ? "tablet" : "vmulti",
-                        tipDown, Volatile.Read(ref _publishedSessionId), SelectedDevice?.Path,
+                        tipDown, Volatile.Read(ref _publishedSessionId), _selectedDevicePath,
                         DateTimeOffset.UtcNow));
                     if (_tablet is { IsRunning: true } tablet)
                     {
@@ -3821,6 +3829,7 @@ internal static class DiagnosticReportService
                     declaredCountMismatches = device.Frames.DeclaredCountMismatches,
                     slotUsagesFailed = device.SlotUsagesFailed,
                     slotValueMissing = device.SlotValueMissing,
+                    reportsWithNoDecodableContact = device.NoContactsDecoded,
 
                     firstReportAtUtc = device.FirstReportAtUtc,
                     lastReportAtUtc = device.LastReportAtUtc,
