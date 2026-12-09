@@ -37,6 +37,7 @@ internal static class Program
                 "vmulti-latency" => VMultiLatencyProbe.Run(args.Skip(1).ToArray()),
                 "game-screen-tablet" => TabletGameProbe.Run(args.Skip(1).ToArray()),
                 "tablet-gesture" => TabletGestureProbe.Run(args.Skip(1).ToArray()),
+                "tablet-visible" => TabletVisibleProbe.Run(args.Skip(1).ToArray()),
             "usbip-selftest" => UsbIpSelfTestProbe.Run(),
                 "usbip-serve" => UsbIpServeProbe.Run(args.Skip(1).ToArray()),
                 "hidsharp" => HidSharpProbe.Run(args.Skip(1).ToArray()),
