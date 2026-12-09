@@ -87,6 +87,9 @@ public partial class MainWindow : Window
 
     /// <summary>Throttles the "did the missing touchpad come back" probe.</summary>
     private DateTime _deviceRecoveryAfterUtc;
+
+    /// <summary>False until the first device enumeration finished; the first-run note waits for it.</summary>
+    private bool _devicesEnumerated;
     private string? _liveHintAction;
 
     /// <summary>Log-friendly gate counter: "n/a" when the filter is not running, instead of an empty value.</summary>
@@ -743,6 +746,8 @@ public partial class MainWindow : Window
         {
             FooterStatus.Text = "设备枚举失败：" + ex.Message;
         }
+
+        _devicesEnumerated = true;
 
         // A refresh may be exactly when the touchpad finally shows up.
         UpdateFirstRunNote();
@@ -2607,7 +2612,11 @@ public partial class MainWindow : Window
 
         if (SelectedDevice is not { } device)
         {
-            // Nothing is ready yet, and this is the step that actually helps.
+            // Only say "nothing found" once an enumeration has actually run, otherwise every fresh install
+            // briefly shows it before the device list is ready.
+            if (!_devicesEnumerated)
+                return;
+
             FirstRunText.Text = "还没发现 Precision Touchpad：确认触摸板在 Windows 设置里可用，"
                 + "或到「诊断」页生成报告看是哪一步被拒。";
             FirstRunText.Visibility = Visibility.Visible;
