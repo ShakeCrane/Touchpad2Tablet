@@ -44,7 +44,7 @@ Precision Touchpad（Raw Input 触点）
 | 后端 | 适用 | 你能得到 | 代价 |
 |---|---|---|---|
 | **VMulti 虚拟笔**（默认） | 绝大多数情况 | 绝对坐标笔；osu!stable 与 lazer 都能收到，菜单里不会拖拽 | lazer 的 Tablet 设置不会出现（它只认内置 OTD 列表里的设备） |
-| **虚拟数位板**（USB/IP） | 想在 lazer 里用区域 / 旋转 / 压力阈值 | 设备确实被 Windows 枚举为数字化仪；**但 osu!lazer 目前仍未识别到它**（`input.log` 报 `No tablets were detected.`），正在排查 | 需要已签名驱动 + 一次管理员操作 |
+| **虚拟数位板**（USB/IP） | 想在 lazer 里用区域 / 旋转 / 压力阈值 | lazer 会把它识别为 `Waltop Slim Tablet 5.8"`（`GeniusReportParserV2`），Tablet 设置真正生效 | 需要已签名驱动 + 一次管理员操作 |
 
 同一时刻只启用一个后端。两个后端都只在"工作状态"下存在：失活立刻释放笔尖、卸载虚拟设备。
 
@@ -75,7 +75,7 @@ Precision Touchpad（Raw Input 触点）
 
 更多截图与索引见 [docs/ui/README.md](docs/ui/README.md)。
 
-> 关于虚拟数位板与 lazer：设备的可见性（Windows 枚举、Raw Input 列表、报告长度、OTD 的 `CanOpen` 名单）都已用 `tools\self-check.ps1` 里的 `tablet-visible` 逐项验证通过，但 lazer 自己的 `input.log` 仍然报`No tablets were detected.`，说明从「系统看得见」到「osu! 认到」之间还差一步。在查清之前，请把虚拟数位板视为**实验特性**；日常使用（含 lazer）用 VMulti 虚拟笔是稳定的。
+> 虚拟数位板与 lazer：osu!lazer 会把它识别为 `Waltop Slim Tablet 5.8"` 并加载 `GeniusReportParserV2`。启动日志里的 `Failed to set device feature: 02-04-00` 是 OTD 初始化报告的 warning（本设备没有 feature report），不影响识别与输入。复验步骤见 `docs/VERIFY.md` §3.10。
 
 ## 安装
 
@@ -230,6 +230,7 @@ powershell -ExecutionPolicy Bypass -File tools\self-check.ps1
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — 虚拟笔报告协议与实测结论
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — 虚拟数位板身份选择、驱动路线与参数映射
 - [docs/research/](docs/research/) — osu!lazer / osu!stable 输入链与 Windows 绝对笔注入调研
+- [docs/RELEASE-NOTES-v1.8.5.md](docs/RELEASE-NOTES-v1.8.5.md) — 更正上一版：lazer 确实能识别虚拟数位板（附日志与可复现步骤）
 - [docs/RELEASE-NOTES-v1.8.4.md](docs/RELEASE-NOTES-v1.8.4.md) — 查穿并更正：lazer 目前仍看不到虚拟数位板；探针新增 OTD 接受规则与打开路径检查
 - [docs/RELEASE-NOTES-v1.8.3.md](docs/RELEASE-NOTES-v1.8.3.md) — 新探针 `tablet-visible`：验证虚拟数位板真的被 Windows 与游戏枚举到；自检扩到 7 项
 - [docs/RELEASE-NOTES-v1.8.2.md](docs/RELEASE-NOTES-v1.8.2.md) — `tools\self-check.ps1` 一条命令跑完全部证据检查；启动时把环境摘要写进日志
