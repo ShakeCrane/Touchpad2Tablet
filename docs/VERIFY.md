@@ -132,6 +132,24 @@ Remove-Item Env:\T2T_USBIP_PATH
 
 `T2T_USBIP_PATH` 也可以指向真实的 `usbip.exe`，用于驱动装在非标准路径的便携场景。
 
+## 3.10 lazer 是否识别虚拟数位板（可重复）
+
+1. 关闭 osu!lazer 与 Touchpad2Tablet（释放 3240 端口）；
+2. 运行 `tools\OtdEnumProbe\bin\Release\net10.0-windows\OtdEnumProbe.exe --attach --hold 150`
+   —— 它会自己挂载并保持，同时打印 `HidSharpCore` 与 `SetupAPI` 的枚举数量（应各为 N 与 N，且含 `172F:0032`）；
+3. 另开窗口启动 osu!lazer；
+4. 读 `%APPDATA%\osu\logs\` 最新的 `*.input.log`，应包含：
+
+```
+[OpenTabletDriverHandler] Detect: Found tablet 'Waltop Slim Tablet 5.8"'
+[OpenTabletDriverHandler] Device: Initializing device 'Touchpad2Tablet Virtual Tablet' \\?\hid#vid_172f&pid_0032#...
+[OpenTabletDriverHandler] Device: Using report parser type '...Genius.GeniusReportParserV2'
+```
+
+5. 结束：关闭 lazer（**必须**），等探针 hold 结束或直接结束进程后再 `usbip detach`。
+
+> 2026-12-09 实测通过。此前一版发布说明曾写"lazer 看不到"，那是取样时设备并未真正挂载导致的误判，已更正。
+
 ## 3.95 读一份诊断报告（用户机器上出问题时）
 
 按这个顺序看，能定位到"卡在哪一步"：
