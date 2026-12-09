@@ -12,6 +12,7 @@ using System.Windows.Controls;
 using System.Windows.Threading;
 using Touchpad2Tablet.Core.Hid;
 using Touchpad2Tablet.Core.Input;
+using Touchpad2Tablet.Core.Diagnostics;
 using Touchpad2Tablet.Core.Mapping;
 using Touchpad2Tablet.Core.Output;
 using Touchpad2Tablet.Core.Settings;
@@ -2270,6 +2271,66 @@ public partial class MainWindow : Window
         _touchDots.Clear();
     }
 
+    /// <summary>Flattens the live state for the analyzer; the rules themselves live in Core and are tested.</summary>
+    private DiagnosticFacts BuildDiagnosticFacts(DiagnosticRuntime runtime)
+    {
+        var devices = _devices;
+        var rejected = TouchpadDiscovery.Rejected;
+
+        return new DiagnosticFacts
+        {
+            RegistrationAttempted = TouchpadReceiver.LastRegistration.Attempted,
+            RegistrationSucceeded = TouchpadReceiver.LastRegistration.Succeeded,
+            RegistrationWin32Error = TouchpadReceiver.LastRegistration.Win32Error,
+
+            Capturing = _receiver is not null,
+            ServiceActive = _serviceActive,
+            TestListening = _testListening,
+            EmergencyPaused = !TouchpadControl.Enabled,
+            ReceiverStartupError = _lastReceiverError,
+            LastInputError = _lastInputError,
+
+            DevicesAccepted = devices.Count,
+            DevicesRejected = (int)(TouchpadDiscovery.HidDevices - TouchpadDiscovery.Accepted),
+            FirstRejectionReason = rejected.FirstOrDefault()?.Reason,
+
+            OutputBackend = _settings.OutputBackend,
+            VirtualTabletRunning = _tablet is { IsRunning: true },
+            UsbIpClientFound = VirtualTabletBackend.ClientPath is not null,
+
+            RawReports = devices.Sum(device => device.RawReports),
+            FramesDecoded = devices.Sum(device => device.FramesDecoded),
+            FramesWithNoContacts = devices.Sum(device => device.EmptyFrames),
+            HandleMismatchDrops = devices.Sum(device => device.HandleMismatchDrops),
+            NoMatchingSlots = devices.Sum(device => device.NoMatchingSlots),
+            NoContactCountValue = devices.Sum(device => device.NoContactCountValue),
+            SlotValueMissing = devices.Sum(device => device.SlotValueMissing),
+            DeclaredCountMismatches = devices.Sum(device => device.Frames.DeclaredCountMismatches),
+            PenWrites = Interlocked.Read(ref _penWrites),
+            HasConfidenceField = devices.Any(device =>
+                device.Fields.Any(field => field.Page == 0x0D && field.Usage == 0x47 && field.Button)),
+
+            SampleStale = runtime.Published is { } sample && sample.SessionGeneration != runtime.SessionGeneration,
+            GateAvailable = _mouseGate is not null
+        };
+    }
+
+    private static string FormatVerdict(IReadOnlyList<DiagnosticFinding> findings)
+    {
+        var lines = new List<string> { "结论：" };
+        foreach (var finding in findings)
+        {
+            var mark = finding.Severity switch
+            {
+                DiagnosticAnalyzer.High => "[需处理]",
+                DiagnosticAnalyzer.Medium => "[注意]",
+                _ => "[信息]"
+            };
+            lines.Add($"  {mark} {finding.Message}");
+        }
+        return string.Join(Environment.NewLine, lines);
+    }
+
     private void Receiver_Error(Exception exception)    {
         _lastInputError = $"{exception.GetType().Name}: {exception.Message}";
         AppLog.Write($"input reading failed: {_lastInputError}");
@@ -2567,11 +2628,13 @@ public partial class MainWindow : Window
                 WorkingSetMb: Math.Round(process.WorkingSet64 / 1048576d, 1),
                 PrivateMb: Math.Round(process.PrivateMemorySize64 / 1048576d, 1));
 
+            var verdict = DiagnosticAnalyzer.Analyze(BuildDiagnosticFacts(runtime));
+
             var generated = DiagnosticReportService.Generate(_settings, _devices, runtime,
-                _receiver?.FirstRawReport, _receiver?.FirstContactReport);
+                _receiver?.FirstRawReport, _receiver?.FirstContactReport, verdict);
             _reportJson = generated.Json;
             _reportPath = generated.FilePath;
-            ReportPreview.Text = _reportJson;
+            ReportPreview.Text = FormatVerdict(verdict) + "\n\n" + _reportJson;
             FooterStatus.Text = "诊断报告已生成并保存在本地：" + _reportPath;
         }
         catch (Exception ex)
@@ -3431,7 +3494,8 @@ internal static class DiagnosticReportService
         IReadOnlyCollection<TouchpadDevice> devices,
         DiagnosticRuntime? runtime = null,
         byte[]? firstRawReport = null,
-        ContactReport? contactReport = null)
+        ContactReport? contactReport = null,
+        IReadOnlyList<DiagnosticFinding>? verdict = null)
     {
         var version = Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "0.1.0";
         var report = new
@@ -3569,6 +3633,12 @@ internal static class DiagnosticReportService
                 settings.PenPressure,
                 usbipClientFound = VirtualTabletBackend.ClientPath is not null
             },
+            verdict = verdict?.Select(finding => new
+            {
+                severity = finding.Severity,
+                code = finding.Code,
+                message = finding.Message
+            }).ToArray(),
             inputRegistration = new
             {
                 attempted = TouchpadReceiver.LastRegistration.Attempted,

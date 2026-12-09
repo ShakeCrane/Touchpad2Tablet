@@ -136,6 +136,7 @@ Remove-Item Env:\T2T_USBIP_PATH
 
 按这个顺序看，能定位到"卡在哪一步"：
 
+0. `verdict[]` —— 报告开头的自动结论，按严重度排序；多数情况看这一条就够了；
 1. `inputRegistration.succeeded` —— 注册 Raw Input 是否成功；失败看 `win32Error`；
 2. `runtime.capturing` / `runtime.receiverStartupError` —— 采集会话有没有起来；
 3. `discovery.accepted` / `discovery.rejected[].Reason` —— 设备有没有被接受，没接受是为什么；
