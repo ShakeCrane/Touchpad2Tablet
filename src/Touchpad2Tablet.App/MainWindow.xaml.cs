@@ -65,6 +65,7 @@ public partial class MainWindow : Window
     private bool _deviceRemoved;
     private string? _lastInputError;
     private DateTimeOffset? _captureStartedAtUtc;
+    private double? _captureStartedCpuMs;
     private bool _settingsDirty;
     private volatile bool _captureStopping;
 
@@ -327,7 +328,7 @@ public partial class MainWindow : Window
             FooterStatus.Text = "Windows 前台事件监听不可用，已启用低频备用检测：" + ex.Message;
             // Watchdog is started below even when the event hook succeeds.
         }
-        _previewVisible = IsVisible && !IsMinimized;
+        _previewVisible = PreviewWanted;
         _activationTimer.Start();
         ActivationTimer_Tick(this, EventArgs.Empty);
     }
@@ -483,6 +484,7 @@ public partial class MainWindow : Window
     
         // Keep the device-test page in step with whatever the state machine just decided.
         UpdateChecklist();
+        RefreshPreviewWanted();
         UpdateTouchCanvasSize();
 }
 
@@ -1463,6 +1465,8 @@ public partial class MainWindow : Window
             // hook cannot tell the virtual pen apart from a real mouse, which froze the cursor.
             _receiver = new TouchpadReceiver(device, integration: true, suppressRelative: false);
             _captureStartedAtUtc = DateTimeOffset.UtcNow;
+            using (var self = Process.GetCurrentProcess())
+                _captureStartedCpuMs = self.TotalProcessorTime.TotalMilliseconds;
 
             // A new session is live: clear the "stopping" flag here, on the successful path. It used to be
             // cleared only in the failure handler, so after the first stop it stayed set for the rest of the
@@ -2477,6 +2481,7 @@ public partial class MainWindow : Window
     {
         try
         {
+            using var process = Process.GetCurrentProcess();
             var runtime = new DiagnosticRuntime(
                 Capturing: _receiver is not null,
                 OutputBackend: _settings.OutputBackend,
@@ -2493,7 +2498,15 @@ public partial class MainWindow : Window
                 GateState: _mouseGate is null ? "not installed" : "installed",
                 LastInputError: _lastInputError,
                 CaptureStartedAtUtc: _captureStartedAtUtc,
-                ReceiverStartupError: _lastReceiverError);
+                ReceiverStartupError: _lastReceiverError,
+                ProcessCpuMs: process.TotalProcessorTime.TotalMilliseconds,
+                SessionCpuMs: _captureStartedCpuMs is { } sessionStart
+                    ? Math.Max(0, process.TotalProcessorTime.TotalMilliseconds - sessionStart)
+                    : -1,
+                ThreadCount: process.Threads.Count,
+                HandleCount: process.HandleCount,
+                WorkingSetMb: Math.Round(process.WorkingSet64 / 1048576d, 1),
+                PrivateMb: Math.Round(process.PrivateMemorySize64 / 1048576d, 1));
 
             var generated = DiagnosticReportService.Generate(_settings, _devices, runtime, _receiver?.FirstRawReport);
             _reportJson = generated.Json;
@@ -2850,9 +2863,29 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>
+    /// True when the app should draw its preview at all. While another application is in the foreground the
+    /// window sits behind it, nobody can see the dots, and WPF would still redraw them up to 60 times a second
+    /// on the GPU the game is using.
+    /// </summary>
+    private bool PreviewWanted => IsVisible && !IsMinimized && (_foregroundIsSelf || !_serviceActive);
+
+    private void RefreshPreviewWanted()
+    {
+        var wanted = PreviewWanted;
+        if (wanted == _previewVisible)
+            return;
+
+        _previewVisible = wanted;
+        // One line per transition, so a log can show the preview really idles while a game has focus.
+        AppLog.Write($"preview rendering: {(wanted ? "on" : "off")} "
+            + $"(foreground={(_foregroundIsSelf ? "app" : "other")}, visible={IsVisible}, minimised={IsMinimized}, "
+            + $"capture={(_serviceActive ? "active" : "idle")})");
+    }
+
     private void Window_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
     {
-        _previewVisible = e.NewValue is true;
+        _previewVisible = PreviewWanted;
 
         // Coming back from the tray: render whatever the last frame was, otherwise the picture keeps
         // showing the state from before the window was hidden until the finger moves again.
@@ -2900,7 +2933,7 @@ public partial class MainWindow : Window
 
     private void Window_StateChanged(object? sender, EventArgs e)
     {
-        _previewVisible = IsVisible && !IsMinimized;
+        _previewVisible = PreviewWanted;
         if (_previewVisible)
             RepostPreview();
     }
@@ -3288,7 +3321,13 @@ internal sealed record DiagnosticRuntime(
     string GateState,
     string? LastInputError,
     DateTimeOffset? CaptureStartedAtUtc,
-    string? ReceiverStartupError);
+    string? ReceiverStartupError,
+    double ProcessCpuMs,
+    double SessionCpuMs,
+    int ThreadCount,
+    int HandleCount,
+    double WorkingSetMb,
+    double PrivateMb);
 
 internal static class DiagnosticReportService
 {
@@ -3447,7 +3486,14 @@ internal static class DiagnosticReportService
                 gatePromoted = runtime.GatePromoted,
                 lastInputError = runtime.LastInputError,
                 captureStartedAtUtc = runtime.CaptureStartedAtUtc,
-                receiverStartupError = runtime.ReceiverStartupError
+                receiverStartupError = runtime.ReceiverStartupError,
+                // Our own cost, so "the game drops frames" can be answered with a number instead of a guess.
+                processCpuMs = Math.Round(runtime.ProcessCpuMs, 0),
+                sessionCpuMs = Math.Round(runtime.SessionCpuMs, 0),
+                threadCount = runtime.ThreadCount,
+                handleCount = runtime.HandleCount,
+                workingSetMb = runtime.WorkingSetMb,
+                privateMb = runtime.PrivateMb
             },
             firstRawReport = firstRawReport is { Length: > 0 }
                 ? new
