@@ -214,6 +214,7 @@ listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md): touchpad parsing reu
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — pen report protocol and measurements
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — identity choice, driver route, parameter mapping
 - [docs/research/](docs/research/) — osu!/Windows input-chain research
+- [docs/RELEASE-NOTES-v1.7.3.md](docs/RELEASE-NOTES-v1.7.3.md) - the verdict stops misleading in combined states, and the first-run note only promises what the driver can deliver
 - [docs/RELEASE-NOTES-v1.7.2.md](docs/RELEASE-NOTES-v1.7.2.md) - stops the guaranteed "tablet not mounted" false alarm at rest, opens the report for evidence-only problems, better rejection sampling
 - [docs/RELEASE-NOTES-v1.7.1.md](docs/RELEASE-NOTES-v1.7.1.md) - the switch button also starts the driver install, and a fresh install says what is already set up
 - [docs/RELEASE-NOTES-v1.7.0.md](docs/RELEASE-NOTES-v1.7.0.md) - the first-page verdict now comes with a one-click fix, and end-to-end testing removed two false alarms

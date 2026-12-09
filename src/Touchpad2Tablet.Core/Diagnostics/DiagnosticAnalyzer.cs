@@ -84,10 +84,10 @@ public static class DiagnosticAnalyzer
                 $"无法注册触摸板原始输入（Win32 错误 {facts.RegistrationWin32Error}）：本机其它程序可能已独占，或会话权限不足。"));
         }
 
-        if (facts.EmergencyPaused)
+        if (facts.EmergencyPaused && facts.Capturing)
         {
             findings.Add(new(High, "emergency-paused",
-                "已被紧急暂停（Ctrl+Alt+F12）：输入被吞掉但不会输出任何笔。", Actions.ResumeInput));
+                "已暂停映射（Ctrl+Alt+F12）：触摸板回到系统原生行为，本软件不输出笔。", Actions.ResumeInput));
         }
 
         if (!string.IsNullOrEmpty(facts.ReceiverStartupError))
@@ -101,7 +101,7 @@ public static class DiagnosticAnalyzer
             findings.Add(new(High, "input-error", "读取循环报错：" + facts.LastInputError));
         }
 
-        if (!facts.Capturing && !facts.ServiceActive && !facts.TestListening && !facts.EmergencyPaused)
+        if (!facts.Capturing && !facts.ServiceActive && !facts.TestListening)
         {
             findings.Add(new(Medium, "not-activated",
                 "当前没有在采集：前台程序不在白名单里。打开游戏就会生效；想先确认触点能不能进来，就点下面的按钮。",
@@ -129,7 +129,7 @@ public static class DiagnosticAnalyzer
                       + $"（{facts.HandleMismatchDrops} 次丢弃）：选中的设备集合不是输出触点的那个。"
                     : $"采集已经运行 {facts.CaptureSeconds:F0} 秒，一个原始报告都没收到。"
                       + "如果这段时间里手指确实在触摸板上，说明这个设备没有在报触点。",
-                Actions.RescanDevices));
+                facts.Capturing ? Actions.OpenReport : Actions.RescanDevices));
         }
 
         if (facts.RawReports > 0 && facts.FramesDecoded == 0)
@@ -169,6 +169,8 @@ public static class DiagnosticAnalyzer
                 Actions.SwitchToTablet));
         }
         else if (facts.Capturing
+                 && facts.ServiceActive
+                 && !facts.TestListening
                  && string.Equals(facts.OutputBackend, "tablet", StringComparison.OrdinalIgnoreCase)
                  && !facts.VirtualTabletRunning)
         {

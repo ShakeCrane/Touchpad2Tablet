@@ -125,6 +125,42 @@ public class DiagnosticAnalyzerTests
     }
 
     [Fact]
+    public void ATouchTestNeverClaimsTheTabletIsMissing()
+    {
+        // Test mode is listen-only by design: no backend is opened, so nothing is mounted. Reporting that made
+        // the screen right after "start touch test" accuse the setup, with a button that rewrites the backend.
+        var findings = DiagnosticAnalyzer.Analyze(Healthy() with
+        {
+            TestListening = true,
+            ServiceActive = false,
+            VirtualTabletRunning = false
+        });
+
+        Assert.DoesNotContain(findings, f => f.Code == "tablet-not-mounted");
+    }
+
+    [Fact]
+    public void ARescanIsNotOfferedWhileItWouldKillTheRunningSession()
+    {
+        var capturing = DiagnosticAnalyzer.Analyze(Healthy() with
+        {
+            RawReports = 0, FramesDecoded = 0, CaptureSeconds = 60
+        });
+        Assert.Equal(Actions.OpenReport, Assert.Single(capturing, f => f.Code == "no-raw-reports").Action);
+
+        var idle = DiagnosticAnalyzer.Analyze(Healthy() with
+        {
+            Capturing = false,
+            ServiceActive = false,
+            DevicesAccepted = 0,
+            DevicesRejected = 3,
+            RawReports = 0,
+            FramesDecoded = 0
+        });
+        Assert.Equal(Actions.RescanDevices, Assert.Single(idle, f => f.Code == "no-touchpad").Action);
+    }
+
+    [Fact]
     public void PausingAndIdlingAreReportedOnceNotTwice()
     {
         // Emergency pause is the reason nothing works; "not activated" would be a second, misleading cause.
@@ -138,8 +174,12 @@ public class DiagnosticAnalyzerTests
             PenWrites = 0
         });
 
-        Assert.Contains(findings, f => f.Code == "emergency-paused");
-        Assert.DoesNotContain(findings, f => f.Code == "not-activated");
+        // Idle: the pause is not the reason, and it must not hide the real one.
+        Assert.DoesNotContain(findings, f => f.Code == "emergency-paused");
+        Assert.Contains(findings, f => f.Code == "not-activated");
+
+        var pausedWhileCapturing = DiagnosticAnalyzer.Analyze(Healthy() with { EmergencyPaused = true });
+        Assert.Contains(pausedWhileCapturing, f => f.Code == "emergency-paused");
     }
 
     [Fact]
