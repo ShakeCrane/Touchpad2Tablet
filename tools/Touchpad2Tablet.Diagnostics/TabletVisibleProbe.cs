@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
 using Touchpad2Tablet.Core.Hid;
 using Touchpad2Tablet.VirtualTablet;
 
@@ -74,6 +75,24 @@ internal static class TabletVisibleProbe
                 Console.WriteLine($"  raw input visible   {(rawVisible ? "PASS" : "FAIL")}  "
                     + (rawVisible ? $"usage page 0x{rawUsage:X2} (this is what a game enumerates)" : "not listed"));
                 if (!rawVisible)
+                    failures++;
+
+                // osu!lazer detects tablets through OpenTabletDriver, whose HID layer refuses to open devices
+                // whose top-level usage is Generic Desktop pointer/keyboard or Digitizer Pen/TouchScreen/
+                // TouchPad. Generic Digitizer (0x0D/0x01) is precisely what keeps this device eligible, so this
+                // check guards against "fixing" the descriptor into something lazer would ignore.
+                // Replicate the three steps OpenTabletDriver's HID layer performs before it will even list a
+                // device, so a "lazer does not see it" report can be answered with the step that failed.
+                var (openable, detail) = ProbeOpen(device.DevicePath);
+                Console.WriteLine($"  openable like otd   {(openable ? "PASS" : "FAIL")}  {detail}");
+                if (!openable)
+                    failures++;
+
+                var restricted = IsRestrictedForTabletDriver(device.UsagePage, device.Usage);
+                Console.WriteLine($"  otd would accept    {(!restricted ? "PASS" : "FAIL")}  "
+                    + $"0x{device.UsagePage:X2}/0x{device.Usage:X2} "
+                    + (restricted ? "(restricted: OTD filters it out)" : "(allowed; Pen 0x02 would be filtered out)"));
+                if (restricted)
                     failures++;
 
                 var expected = TabletPenReport.Length; // the constant already includes the report id
@@ -203,6 +222,65 @@ internal static class TabletVisibleProbe
 
         return false;
     }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern SafeFileHandle CreateFileW(string path, uint access, uint share,
+        IntPtr security, uint disposition, uint flags, IntPtr template);
+
+    [DllImport("hid.dll", SetLastError = true)]
+    private static extern bool HidD_GetAttributes(SafeFileHandle device, ref HidAttributes attributes);
+
+    [DllImport("hid.dll", SetLastError = true)]
+    private static extern bool HidD_GetPreparsedData(SafeFileHandle device, out IntPtr data);
+
+    [DllImport("hid.dll")]
+    private static extern bool HidD_FreePreparsedData(IntPtr data);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct HidAttributes
+    {
+        public int Size;
+        public ushort VendorID;
+        public ushort ProductID;
+        public ushort VersionNumber;
+    }
+
+    /// <summary>
+    /// Opens the device the way OpenTabletDriver does (no access, shared read/write) and then asks for the
+    /// attributes and the preparsed data. Any of the three failing means OTD never sees the device at all,
+    /// which is a different problem from "it sees it but does not match the config".
+    /// </summary>
+    private static (bool Ok, string Detail) ProbeOpen(string path)
+    {
+        try
+        {
+            using var handle = CreateFileW(path, 0, 3 /* FILE_SHARE_READ|WRITE */, IntPtr.Zero, 3 /* OPEN_EXISTING */, 0, IntPtr.Zero);
+            if (handle.IsInvalid)
+                return (false, $"CreateFile failed: {Marshal.GetLastWin32Error()}");
+
+            var attributes = new HidAttributes { Size = Marshal.SizeOf<HidAttributes>() };
+            if (!HidD_GetAttributes(handle, ref attributes))
+                return (false, $"HidD_GetAttributes failed: {Marshal.GetLastWin32Error()}");
+
+            if (!HidD_GetPreparsedData(handle, out var preparsed))
+                return (false, $"HidD_GetPreparsedData failed: {Marshal.GetLastWin32Error()}");
+
+            HidD_FreePreparsedData(preparsed);
+            return (true, $"opened, {attributes.VendorID:X4}:{attributes.ProductID:X4}, preparsed data ok");
+        }
+        catch (Exception ex)
+        {
+            return (false, ex.GetType().Name + ": " + ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// The usage pairs OpenTabletDriver's HID layer treats as unusable, so a device carrying one is invisible to
+    /// osu!lazer no matter how well it works everywhere else.
+    /// </summary>
+    private static bool IsRestrictedForTabletDriver(ushort usagePage, ushort usage) =>
+        (usagePage == 0x01 && usage is 1 or 2 or 6 or 7)
+        || (usagePage == 0x0D && usage is 2 or 4 or 5);
 
     private static string? FindClient()
     {
