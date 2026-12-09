@@ -17,7 +17,7 @@ external tablet are completely unaffected.
 
 | | |
 |---|---|
-| Version | **v1.0.13** (first stable release plus 8 patches: safety, recovery, distribution, concurrency) |
+| Version | **v1.8.8** (installer plus the virtual tablet backend; see the release page) |
 | Platform | Windows 10 / 11 x64 (verified on Windows 11 26200) |
 | Distribution | Single self-contained exe; no .NET install; no admin rights for normal use |
 | Optional driver | The virtual tablet backend needs a signed USB/IP client driver (below) |
@@ -45,8 +45,8 @@ Activation rules (always on / whitelist / blacklist / always off)
 
 | Backend | Use it when | What you get | Cost |
 |---|---|---|---|
-| **VMulti pen** (default) | almost always | Absolute pen input; osu!stable and lazer both receive it; no drag in menus | lazer's Tablet settings stay empty (it only accepts devices from its embedded OTD list) |
-| **Virtual tablet** (USB/IP) | you want lazer's area / rotation / pressure threshold | lazer's **Tablet settings actually work** against a recognised tablet | one admin install of a signed driver; must be selected explicitly |
+| **VMulti pen** | no driver, simplest | Absolute pen input; osu!stable and lazer both receive it; no drag in menus | lazer's Tablet settings stay empty (it only accepts devices from its embedded OTD list) |
+| **Virtual tablet** (USB/IP, default) | per-area mapping, rotation and pressure thresholds in lazer | lazer detects it as `Waltop Slim Tablet 5.8"` and its Tablet page works | signed driver plus one admin action |
 
 Only one backend runs at a time, and only while the app is active: deactivation lifts the pen and
 unmounts the virtual device immediately.
@@ -92,7 +92,7 @@ More in [docs/ui/README.md](docs/ui/README.md).
 
 ### Portable (recommended)
 
-1. Download `Touchpad2Tablet-v1.0.13-win-x64.zip` and extract it anywhere (not under `Program Files`).
+1. Download `Touchpad2Tablet-<version>-win-x64.zip` (or the `-setup.exe`) and extract it anywhere (not under `Program Files`).
 2. Run `Touchpad2Tablet.exe`. The VMulti backend works as soon as a compatible VMulti is present.
 
 ### Installed mode (optional, no administrator rights)
@@ -119,7 +119,7 @@ One admin step installs a signed USB/IP client driver
 powershell -ExecutionPolicy Bypass -File tools\install-virtual-tablet.ps1
 ```
 
-The script downloads the pinned installer, verifies its SHA256 and Authenticode signature, then
+The script resolves the latest release (falling back to a pinned version), verifies its SHA256 and Authenticode signature, then
 installs silently. It does **not** disable Secure Boot, memory integrity, driver signature enforcement
 or enable test signing. Afterwards switch the backend to "virtual tablet" on the output page.
 Uninstall with the same script plus `-Uninstall`.
@@ -178,7 +178,7 @@ powershell -ExecutionPolicy Bypass -File tools\self-check.ps1
 
 It runs every evidence probe in the repository and prints a PASS/FAIL table: system information, touchpad
 discovery, the USB/IP self test (29 checks), VMulti write latency, the 8-point absolute pipeline check and the
-tablet press/drag/lift check. `-SkipDevices` skips the probes that need a virtual device. Exit code 0 means all
+the tablet press/drag/lift check, whether Windows exposes the virtual tablet as a HID digitizer, and whether OpenTabletDriver's own HID library can see it. `-SkipDevices` skips the probes that need a virtual device. Exit code 0 means all
 passed; otherwise it prints the log directory and returns 1.
 
 > This is a maintainer tool (it builds the probes from the source tree). Users do not need it: the first page
@@ -230,6 +230,7 @@ listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md): touchpad parsing reu
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — pen report protocol and measurements
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — identity choice, driver route, parameter mapping
 - [docs/research/](docs/research/) — osu!/Windows input-chain research
+- [docs/RELEASE-NOTES-v1.8.8.md](docs/RELEASE-NOTES-v1.8.8.md) - fixes six code risks (port hijacking, phantom pen releases) and ten documentation errors
 - [docs/RELEASE-NOTES-v1.8.7.md](docs/RELEASE-NOTES-v1.8.7.md) - the product own tablet backend verified end to end, and the port retry narrowed to the errors worth waiting for
 - [docs/RELEASE-NOTES-v1.8.6.md](docs/RELEASE-NOTES-v1.8.6.md) - self check now has 8 items including "OTD sees the tablet", and the TIME_WAIT rebind failure is fixed
 - [docs/RELEASE-NOTES-v1.8.5.md](docs/RELEASE-NOTES-v1.8.5.md) - correction: lazer does detect the virtual tablet, with the log and a reproducible procedure

@@ -118,26 +118,37 @@ public sealed class UsbIpServer : IAsyncDisposable
             if (_started)
                 throw new InvalidOperationException("The USB/IP server has already been started.");
 
-            // A session that just ended can leave the loopback port in TIME_WAIT; without this the next
-            // attach fails with "address already in use" for a minute or so, which looked exactly like the
-            // feature being broken.
-            _listener.Server.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
+            // Exclusive use, not reuse: on Windows SO_REUSEADDR lets a second bind steal a port that is already
+            // in use, so a second instance would look healthy while talking to nothing - and the caller would
+            // tear down the device the first instance had attached. Failing loudly is the correct behaviour.
+            _listener.ExclusiveAddressUse = true;
 
             var attempt = 0;
             while (true)
             {
+                if (Volatile.Read(ref _disposed) != 0 || _shutdown.IsCancellationRequested)
+                    throw new ObjectDisposedException(nameof(UsbIpServer), "stopped while starting");
+
                 try
                 {
                     _listener.Start();
                     break;
                 }
-                // Only the two conditions that a previous session can cause are worth waiting for; anything
-                // else (bad address family, missing permission) would just delay a real failure by two seconds.
+                // Only a port that a previous session is still releasing is worth waiting for; anything else
+                // (bad address family, missing permission) would just delay a real failure.
                 catch (SocketException ex) when (++attempt < 10
                                                  && ex.SocketErrorCode is SocketError.AddressAlreadyInUse
                                                      or SocketError.AccessDenied)
                 {
-                    Thread.Sleep(200);
+                    Trace($"bind attempt {attempt} failed on port {_port}: {ex.SocketErrorCode}");
+                    // Waiting on the shutdown token means a stop request interrupts the retry instead of
+                    // blocking it for the whole budget.
+                    _shutdown.Token.WaitHandle.WaitOne(200);
+                }
+                catch (SocketException ex)
+                {
+                    Trace($"bind failed on port {_port} after {attempt + 1} attempt(s): {ex.SocketErrorCode}");
+                    throw;
                 }
             }
             Volatile.Write(ref _port, ((IPEndPoint)_listener.LocalEndpoint).Port);
