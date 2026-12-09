@@ -214,6 +214,7 @@ listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md): touchpad parsing reu
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — pen report protocol and measurements
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — identity choice, driver route, parameter mapping
 - [docs/research/](docs/research/) — osu!/Windows input-chain research
+- [docs/RELEASE-NOTES-v1.6.0.md](docs/RELEASE-NOTES-v1.6.0.md) - the report now opens with an automatic verdict, with 12 unit tests pinning the rules
 - [docs/RELEASE-NOTES-v1.5.1.md](docs/RELEASE-NOTES-v1.5.1.md) - the published sample is now same-frame and thread safe, the fingerprint is machine-independent, and units/staleness are explicit
 - [docs/RELEASE-NOTES-v1.5.0.md](docs/RELEASE-NOTES-v1.5.0.md) - report schema 4: descriptor summary and fingerprint, first report with a contact, the final published sample, discovery time
 - [docs/RELEASE-NOTES-v1.4.2.md](docs/RELEASE-NOTES-v1.4.2.md) - fixes a reader-shutdown crash, an unbounded UI freeze and a dead trailing preview; five more decoder fixes; the report says why capture is idle

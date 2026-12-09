@@ -1,0 +1,171 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Touchpad2Tablet.Core.Diagnostics;
+
+/// <summary>
+/// Everything the analyzer needs, flattened. Keeping it a plain record (no UI, no HID types) is what makes the
+/// verdicts unit testable: the rules are the part that has to be right, and they can be wrong silently.
+/// </summary>
+public sealed record DiagnosticFacts
+{
+    public bool RegistrationAttempted { get; init; }
+    public bool RegistrationSucceeded { get; init; }
+    public int RegistrationWin32Error { get; init; }
+
+    public bool Capturing { get; init; }
+    public bool ServiceActive { get; init; }
+    public bool TestListening { get; init; }
+    public bool EmergencyPaused { get; init; }
+    public string? ReceiverStartupError { get; init; }
+    public string? LastInputError { get; init; }
+
+    public int DevicesAccepted { get; init; }
+    public int DevicesRejected { get; init; }
+    public string? FirstRejectionReason { get; init; }
+
+    public string OutputBackend { get; init; } = "";
+    public bool VirtualTabletRunning { get; init; }
+    public bool UsbIpClientFound { get; init; }
+
+    public long RawReports { get; init; }
+    public long FramesDecoded { get; init; }
+    public long FramesWithNoContacts { get; init; }
+    public long HandleMismatchDrops { get; init; }
+    public long NoMatchingSlots { get; init; }
+    public long NoContactCountValue { get; init; }
+    public long SlotValueMissing { get; init; }
+    public long DeclaredCountMismatches { get; init; }
+    public long PenWrites { get; init; }
+    public bool HasConfidenceField { get; init; }
+
+    public bool SampleStale { get; init; }
+    public bool GateAvailable { get; init; }
+}
+
+public sealed record DiagnosticFinding(string Severity, string Code, string Message);
+
+/// <summary>
+/// Turns the collected facts into the short list of conclusions a reader actually needs. Ordered by severity,
+/// so the first line of a report is the answer to "why does it not work".
+/// </summary>
+public static class DiagnosticAnalyzer
+{
+    public const string High = "high";
+    public const string Medium = "medium";
+    public const string Info = "info";
+
+    public static IReadOnlyList<DiagnosticFinding> Analyze(DiagnosticFacts facts)
+    {
+        var findings = new List<DiagnosticFinding>();
+
+        if (facts.RegistrationAttempted && !facts.RegistrationSucceeded)
+        {
+            findings.Add(new(High, "raw-input-registration-failed",
+                $"无法注册触摸板原始输入（Win32 错误 {facts.RegistrationWin32Error}）：本机其它程序可能已独占，或会话权限不足。"));
+        }
+
+        if (facts.EmergencyPaused)
+        {
+            findings.Add(new(High, "emergency-paused",
+                "已被紧急暂停（Ctrl+Alt+F12）：输入被吞掉但不会输出任何笔。再按一次恢复。"));
+        }
+
+        if (!string.IsNullOrEmpty(facts.ReceiverStartupError))
+        {
+            findings.Add(new(High, "receiver-start-failed",
+                "接收器启动失败：" + facts.ReceiverStartupError));
+        }
+
+        if (!string.IsNullOrEmpty(facts.LastInputError))
+        {
+            findings.Add(new(High, "input-error", "读取循环报错：" + facts.LastInputError));
+        }
+
+        if (!facts.Capturing && !facts.ServiceActive && !facts.TestListening && !facts.EmergencyPaused)
+        {
+            findings.Add(new(Medium, "not-activated",
+                "当前没有在采集：前台程序不在白名单里，也没有开启触点测试。打开游戏或切到始终运行即可。"));
+        }
+
+        if (facts.DevicesAccepted == 0)
+        {
+            var reason = string.IsNullOrEmpty(facts.FirstRejectionReason)
+                ? "没有找到任何 Precision Touchpad（0x0D/0x05）设备。"
+                : "没有可用的 Precision Touchpad：最近一次枚举里被拒的第一个原因是「" + facts.FirstRejectionReason + "」。";
+            findings.Add(new(High, "no-touchpad", reason + (facts.DevicesRejected > 0
+                ? $"（共 {facts.DevicesRejected} 个 HID 集合被拒，明细见 discovery.rejected）"
+                : "")));
+        }
+
+        if (facts.Capturing && facts.RawReports == 0)
+        {
+            findings.Add(new(High, "no-raw-reports",
+                facts.HandleMismatchDrops > 0
+                    ? $"采集在运行，但收到的报告属于别的 HID 句柄（{facts.HandleMismatchDrops} 次丢弃）：选中的设备集合不是输出触点的那个。"
+                    : "采集在运行，但一个原始报告都没收到：检查驱动/设备是否真的在报触点。"));
+        }
+
+        if (facts.RawReports > 0 && facts.FramesDecoded == 0)
+        {
+            var detail = facts.NoMatchingSlots > 0
+                ? $"报告里没有匹配的触点槽位（{facts.NoMatchingSlots} 次）"
+                : facts.NoContactCountValue > 0
+                    ? $"读不出接触计数（{facts.NoContactCountValue} 次）"
+                    : facts.SlotValueMissing > 0
+                        ? $"触点字段取值失败（{facts.SlotValueMissing} 次）"
+                        : "报告到达但解码没有产出";
+            findings.Add(new(High, "decode-failed", "收到报告但解不出触点：" + detail + "。"));
+        }
+        else if (facts.FramesDecoded > 0 && facts.FramesWithNoContacts == facts.FramesDecoded && facts.PenWrites == 0)
+        {
+            findings.Add(new(High, "never-in-contact",
+                facts.HasConfidenceField
+                    ? "所有帧都被判为「没有触点在接触」：该设备声明了 Confidence 位但可能从不置位。"
+                    : "所有帧都被判为「没有触点在接触」：设备的 Tip Switch 位可能没有按本软件预期的方式上报。"));
+        }
+
+        if (facts.DeclaredCountMismatches > 0 && facts.FramesDecoded > 0)
+        {
+            findings.Add(new(Info, "count-mismatch",
+                $"设备的接触计数与实测触点不一致 {facts.DeclaredCountMismatches} 次（属正常现象，本软件已不依赖该计数）。"));
+        }
+
+        if (string.Equals(facts.OutputBackend, "vmulti", StringComparison.OrdinalIgnoreCase))
+        {
+            findings.Add(new(Info, "vmulti-backend",
+                "当前用虚拟笔输出：osu!lazer 的 Tablet 设置不会生效，需要虚拟数位板。"
+                + (facts.UsbIpClientFound ? "（本机已具备驱动条件，可一键切换）" : "（尚未安装 USB/IP 驱动）")));
+        }
+        else if (string.Equals(facts.OutputBackend, "tablet", StringComparison.OrdinalIgnoreCase) && !facts.VirtualTabletRunning)
+        {
+            findings.Add(new(Medium, "tablet-not-mounted",
+                "后端选了虚拟数位板，但它此刻没有挂载：游戏里不会出现 Tablet 设备。"));
+        }
+
+        if (facts.SampleStale)
+        {
+            findings.Add(new(Medium, "stale-sample",
+                "lastPublished 来自已结束的会话：它描述的是过去，不是当前状态。"));
+        }
+
+        if (!facts.GateAvailable && facts.Capturing)
+        {
+            findings.Add(new(Medium, "no-mouse-filter",
+                "鼠标过滤没有安装：虚拟数位板后端下触摸板自身的相对移动会与绝对笔抢光标。"));
+        }
+
+        if (findings.Count == 0)
+        {
+            findings.Add(new(Info, "healthy",
+                facts.Capturing
+                    ? "没有发现问题：采集在运行，报告与触点都在正常流转。"
+                    : "没有发现异常；当前未在采集（未命中白名单或未开启测试）。"));
+        }
+
+        return findings
+            .OrderBy(finding => finding.Severity switch { High => 0, Medium => 1, _ => 2 })
+            .ToList();
+    }
+}
