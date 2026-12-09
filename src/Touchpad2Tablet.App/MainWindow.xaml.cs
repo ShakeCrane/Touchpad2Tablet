@@ -732,6 +732,14 @@ public partial class MainWindow : Window
         UpdateTouchCanvasSize();
         SaveSettings();
         EvaluateActivationState();
+
+        // One line with everything a triage needs before the first question is asked. The probes can print the
+        // same thing, but a user only ever sends the log.
+        AppLog.Write($"environment: session={Process.GetCurrentProcess().SessionId} "
+            + $"dpi={PointerInterop.SystemDpi()} screen={PointerInterop.VirtualScreen()} "
+            + $"touchpads={_devices.Count} backend={_settings.OutputBackend} "
+            + $"driver={(VirtualTabletBackend.ClientPath is null ? "missing" : "present")} "
+            + $"selected={(SelectedDevice is { } picked ? $"{picked.Vendor:X4}:{picked.Product:X4}" : "none")}");
     }
 
     /// <summary>

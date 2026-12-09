@@ -168,6 +168,22 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 
 Settings are written atomically (temp file + replace) with schema migration, so upgrades keep your choices.
 
+## One-command self check (do this on a new machine)
+
+On a new machine, or when the environment is suspect, run:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\self-check.ps1
+```
+
+It runs every evidence probe in the repository and prints a PASS/FAIL table: system information, touchpad
+discovery, the USB/IP self test (29 checks), VMulti write latency, the 8-point absolute pipeline check and the
+tablet press/drag/lift check. `-SkipDevices` skips the probes that need a virtual device. Exit code 0 means all
+passed; otherwise it prints the log directory and returns 1.
+
+> This is a maintainer tool (it builds the probes from the source tree). Users do not need it: the first page
+> states what is wrong, and the diagnostics page has the checklist and the report.
+
 ## Troubleshooting
 
 | Symptom | Check |
@@ -214,6 +230,7 @@ listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md): touchpad parsing reu
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — pen report protocol and measurements
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — identity choice, driver route, parameter mapping
 - [docs/research/](docs/research/) — osu!/Windows input-chain research
+- [docs/RELEASE-NOTES-v1.8.2.md](docs/RELEASE-NOTES-v1.8.2.md) - `tools\self-check.ps1` runs every evidence probe in one command; startup writes an environment summary to the log
 - [docs/RELEASE-NOTES-v1.8.1.md](docs/RELEASE-NOTES-v1.8.1.md) - the checklist stops hard-coding its two claims, and the verdict is written to the log
 - [docs/RELEASE-NOTES-v1.8.0.md](docs/RELEASE-NOTES-v1.8.0.md) - the first-run note uses an explicit marker, and a corrupt profile is surfaced on screen
 - [docs/RELEASE-NOTES-v1.7.3.md](docs/RELEASE-NOTES-v1.7.3.md) - the verdict stops misleading in combined states, and the first-run note only promises what the driver can deliver

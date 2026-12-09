@@ -1,0 +1,76 @@
+﻿<#
+.SYNOPSIS
+    Runs every evidence probe this repository has, in one command, and prints a pass/fail table.
+
+.DESCRIPTION
+    Meant for a machine the maintainer cannot touch: build it, plug the touchpad and the virtual devices in,
+    run this, and send the output (plus %LOCALAPPDATA%\Touchpad2Tablet\logs) if anything fails.
+
+    The probes only write to the virtual devices they create or to a collection named on the command line;
+    none of them installs a driver or writes to a physical pen tablet.
+
+.EXAMPLE
+    powershell -ExecutionPolicy Bypass -File tools\self-check.ps1
+#>
+param(
+    # Skip the probes that need a virtual device to be attached (useful on a locked-down machine).
+    [switch]$SkipDevices
+)
+
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent $PSScriptRoot
+$probe = Join-Path $root 'tools\Touchpad2Tablet.Diagnostics\bin\Release\net10.0-windows\Touchpad2Tablet.Diagnostics.exe'
+
+if (-not (Test-Path $probe))
+{
+    Write-Host 'building the diagnostics probe...'
+    & dotnet build (Join-Path $root 'tools\Touchpad2Tablet.Diagnostics\Touchpad2Tablet.Diagnostics.csproj') `
+        -c Release --nologo -v q | Out-Null
+    if (-not (Test-Path $probe)) { throw "probe not found after build: $probe" }
+}
+
+# name, arguments, and whether it needs a virtual device attached
+$checks = @(
+    @{ Name = 'system information'; Args = @('sysinfo'); Device = $false }
+    @{ Name = 'touchpad discovery'; Args = @('list'); Device = $false }
+    @{ Name = 'USB/IP self test'; Args = @('usbip-selftest'); Device = $true }
+    @{ Name = 'VMulti pen latency'; Args = @('vmulti-latency', '200'); Device = $true }
+    @{ Name = 'absolute pipeline 8 points'; Args = @('pipeline-test'); Device = $true }
+    @{ Name = 'tablet press drag and lift'; Args = @('tablet-gesture'); Device = $true }
+)
+
+$results = @()
+foreach ($check in $checks)
+{
+    if ($SkipDevices -and $check.Device) { continue }
+
+    Write-Host ("running: {0}..." -f $check.Name)
+    $output = & $probe @($check.Args) 2>&1 | Out-String
+    # Case sensitive: the probes print uppercase PASS/FAIL, and lines like 'failed to inspect: 0' are
+    # normal output, not a failure.
+    $ok = $LASTEXITCODE -eq 0 -and $output -cnotmatch 'FAIL'
+    $line = ($output -split "`r?`n" | Where-Object { $_ -match 'PASS|FAIL' } | Select-Object -Last 1)
+    if (-not $line) { $line = ($output -split "`r?`n" | Where-Object { $_.Trim() } | Select-Object -Last 1) }
+
+    $results += [pscustomobject]@{
+        Check  = $check.Name
+        Result = if ($ok) { 'PASS' } else { 'FAIL' }
+        Detail = ($line -replace '\s+', ' ').Trim()
+    }
+}
+
+$results | Format-Table -AutoSize -Wrap
+
+$failed = @($results | Where-Object { $_.Result -eq 'FAIL' })
+if ($failed.Count -eq 0)
+{
+    Write-Host ''
+    Write-Host 'self-check: everything passed'
+    exit 0
+}
+
+Write-Host ''
+Write-Host ("self-check: {0} of {1} checks failed" -f $failed.Count, $results.Count)
+Write-Host 'attach the log and the diagnostic report when reporting this:'
+Write-Host ("  {0}" -f (Join-Path $env:LOCALAPPDATA 'Touchpad2Tablet\logs'))
+exit 1
