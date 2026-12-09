@@ -227,6 +227,7 @@ powershell -ExecutionPolicy Bypass -File tools\self-check.ps1
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — 虚拟笔报告协议与实测结论
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — 虚拟数位板身份选择、驱动路线与参数映射
 - [docs/research/](docs/research/) — osu!lazer / osu!stable 输入链与 Windows 绝对笔注入调研
+- [docs/RELEASE-NOTES-v1.8.4.md](docs/RELEASE-NOTES-v1.8.4.md) — 查穿并更正：lazer 目前仍看不到虚拟数位板；探针新增 OTD 接受规则与打开路径检查
 - [docs/RELEASE-NOTES-v1.8.3.md](docs/RELEASE-NOTES-v1.8.3.md) — 新探针 `tablet-visible`：验证虚拟数位板真的被 Windows 与游戏枚举到；自检扩到 7 项
 - [docs/RELEASE-NOTES-v1.8.2.md](docs/RELEASE-NOTES-v1.8.2.md) — `tools\self-check.ps1` 一条命令跑完全部证据检查；启动时把环境摘要写进日志
 - [docs/RELEASE-NOTES-v1.8.1.md](docs/RELEASE-NOTES-v1.8.1.md) — 检查清单不再写死"过滤已启用/测试不统计"；结论写入日志，只发日志也能定位
