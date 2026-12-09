@@ -231,6 +231,7 @@ powershell -ExecutionPolicy Bypass -File tools\self-check.ps1
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — 虚拟笔报告协议与实测结论
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — 虚拟数位板身份选择、驱动路线与参数映射
 - [docs/research/](docs/research/) — osu!lazer / osu!stable 输入链与 Windows 绝对笔注入调研
+- [docs/RELEASE-NOTES-v1.8.9.md](docs/RELEASE-NOTES-v1.8.9.md) — 发布样本受会话序号保护；首启提示按实际运行模式与白名单内容说话
 - [docs/RELEASE-NOTES-v1.8.8.md](docs/RELEASE-NOTES-v1.8.8.md) — 修评审指出的 6 处代码风险（含 Windows 端口抢占、假抬手释放笔）与 10 条文档事实错误
 - [docs/RELEASE-NOTES-v1.8.7.md](docs/RELEASE-NOTES-v1.8.7.md) — 产品自身的数位板后端实测挂载成功（日志为证）；端口重试收窄到真正该等的错误
 - [docs/RELEASE-NOTES-v1.8.6.md](docs/RELEASE-NOTES-v1.8.6.md) — 自检扩到 8 项（含"OTD 是否认得虚拟数位板"）；修端口 TIME_WAIT 导致的下一次挂载失败

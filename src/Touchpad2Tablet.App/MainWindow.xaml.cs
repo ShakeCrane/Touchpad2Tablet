@@ -1626,14 +1626,21 @@ public partial class MainWindow : Window
 
                     // Kept for the diagnostic report: raw usage -> normalised -> area-mapped -> published, all
                     // taken from the same contact of the same frame.
-                    Volatile.Write(ref _lastPublished, new PublishedSample(
+                    // The generation is read before the sample is built and re-checked before it is published:
+                    // a frame that was already in flight when the session stopped must not resurrect the sample
+                    // that stop just cleared, and an old sample must not be tagged with the new session either.
+                    var sampleGeneration = Volatile.Read(ref _publishedSessionId);
+                    var sample = new PublishedSample(
                         points[0].X, points[0].Y,
                         points[0].RawX, points[0].RawY,
                         mapped.X, mapped.Y,
                         mappedForOutput.X, mappedForOutput.Y,
                         usingTablet ? "tablet" : "vmulti",
-                        tipDown, Volatile.Read(ref _publishedSessionId), _selectedDevicePath,
-                        DateTimeOffset.UtcNow));
+                        tipDown, sampleGeneration, _selectedDevicePath,
+                        DateTimeOffset.UtcNow);
+
+                    if (!_captureStopping && Volatile.Read(ref _publishedSessionId) == sampleGeneration)
+                        Volatile.Write(ref _lastPublished, sample);
                     if (_tablet is { IsRunning: true } tablet)
                     {
                         // The stored pressure is 15-bit (the VMulti pen's range). The tablet report is
@@ -2549,10 +2556,29 @@ public partial class MainWindow : Window
               + $"{device.Width.Value:F0}×{device.Height.Value:F0} mm"
             : $"{device.Name} [{device.Vendor:X4}:{device.Product:X4}]";
 
-        FirstRunText.Text = _settings.OutputBackend == "tablet" && VirtualTabletBackend.ClientPath is null
+        // What "ready" means depends on the activation mode and on the whitelist's actual contents: claiming
+        // "osu! is whitelisted" while the app is in blacklist or always-off mode was simply false.
+        var mode = ActivationPolicy.Normalize(_settings.ActivationMode);
+        var whitelistHasOsu = _settings.WhitelistApplications
+            .Any(app => app.Contains("osu", StringComparison.OrdinalIgnoreCase));
+
+        var modeNote = mode switch
+        {
+            ActivationPolicy.AlwaysOn => "当前是「始终运行」",
+            ActivationPolicy.Whitelist when whitelistHasOsu => "白名单里已有 osu!",
+            ActivationPolicy.Whitelist => "但白名单里还没有 osu!，在开始页添加后才会生效",
+            ActivationPolicy.Blacklist => "当前是黑名单模式（除黑名单外都会生效）",
+            ActivationPolicy.AlwaysOff => "当前是「始终关闭」，要在开始页切换模式才会生效",
+            _ => ""
+        };
+
+        var driverMissing = _settings.OutputBackend == "tablet" && VirtualTabletBackend.ClientPath is null;
+        FirstRunText.Text = driverMissing
             ? $"已经认出「{identity}」，但还差一步：先按上面的提示安装虚拟数位板驱动，再打开游戏。"
-            : $"已经准备好了：使用「{identity}」，白名单里已有 osu!，打开游戏就会生效。"
-              + "想改映射就在「手感」页调。";
+            : mode == ActivationPolicy.AlwaysOff
+                ? $"已经认出「{identity}」。{modeNote}。"
+                : $"已经准备好了：使用「{identity}」，{modeNote}，打开游戏就会生效。想改映射就在「手感」页调。";
+
         FirstRunText.Visibility = Visibility.Visible;
     }
 
