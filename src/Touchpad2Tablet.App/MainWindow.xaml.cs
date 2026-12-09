@@ -77,7 +77,8 @@ public partial class MainWindow : Window
     /// <summary>True while a preview render is already queued, so frames cannot pile up on the UI thread.</summary>
     private volatile bool _previewPostPending;
     private long _lastPreviewRender;
-    private bool _previewTrailingScheduled;
+    private volatile bool _previewTrailingScheduled;
+    private DispatcherTimer? _previewTrailingTimer;
 
     /// <summary>
     /// Newest frame handed to the preview. Points and contact count travel together so a render can never
@@ -2291,7 +2292,20 @@ public partial class MainWindow : Window
             + $"single={Interlocked.Read(ref _singleFrames)} multi={Interlocked.Read(ref _multiFrames)} "
             + $"penWrites={Interlocked.Read(ref _penWrites)} "
             + $"gateSuppressed={_mouseGate?.SuppressedCount} gatePassed={_mouseGate?.PassedCount} gatePromoted={_mouseGate?.PromotedCount}";
-        try { receiver?.Dispose(); } catch (Exception ex) { AppLog.Write("receiver dispose failed: " + ex.Message); }
+        // A stop ends the session: leaving the start marker in place made a finished session read as live.
+        _captureStartedAtUtc = null;
+        _captureStartedCpuMs = null;
+
+        var stoppedCleanly = true;
+        try
+        {
+            receiver?.Dispose();
+            stoppedCleanly = receiver?.DisposedCleanly ?? true;
+        }
+        catch (Exception ex)
+        {
+            AppLog.Write("receiver dispose failed: " + ex.Message);
+        }
         receiver = null;
 
         DisposeMouseGate();
@@ -2299,9 +2313,24 @@ public partial class MainWindow : Window
         try { _tablet?.Stop(); } catch { }
         try { _tablet?.Dispose(); } catch { }
         _tablet = null;
-        try { _vmultiOutput?.Release(); } catch { }
-        try { _vmultiOutput?.Dispose(); } catch { }
+        // A reader that refused to stop may still be inside a synchronous HID write while holding the
+        // output's lock. Releasing it here would then block the UI thread for ever, so hand it to the pool.
+        var output = _vmultiOutput;
         _vmultiOutput = null;
+        if (stoppedCleanly)
+        {
+            try { output?.Release(); } catch { }
+            try { output?.Dispose(); } catch { }
+        }
+        else
+        {
+            AppLog.Write("capture stop: reader did not stop in time, releasing the pen output off-thread");
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                try { output?.Release(); } catch { }
+                try { output?.Dispose(); } catch { }
+            });
+        }
         TouchpadControl.Reset();
 
         if (receiver is not null)
@@ -2499,6 +2528,12 @@ public partial class MainWindow : Window
                 LastInputError: _lastInputError,
                 CaptureStartedAtUtc: _captureStartedAtUtc,
                 ReceiverStartupError: _lastReceiverError,
+                // "capturing" alone cannot tell "not activated" from "start failed" from "paused by the user",
+                // and those are the three usual answers to "it does nothing".
+                ServiceActive: _serviceActive,
+                TestListening: _testListening,
+                EmergencyPaused: !TouchpadControl.Enabled,
+                ReceiverAlive: _receiver is not null,
                 ProcessCpuMs: process.TotalProcessorTime.TotalMilliseconds,
                 SessionCpuMs: _captureStartedCpuMs is { } sessionStart
                     ? Math.Max(0, process.TotalProcessorTime.TotalMilliseconds - sessionStart)
@@ -2893,20 +2928,32 @@ public partial class MainWindow : Window
             RepostPreview();
     }
 
+    /// <summary>
+    /// Schedules one extra render shortly after a throttled frame. Called from the receiver thread, where a
+    /// DispatcherTimer would be bound to a thread that has no dispatcher loop and therefore never tick - the
+    /// flag then stayed set and the preview never refreshed again.
+    /// </summary>
     private void ScheduleTrailingPreview()
     {
-        if (_previewTrailingScheduled)
-            return;
-
-        _previewTrailingScheduled = true;
-        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(20) };
-        timer.Tick += (_, _) =>
+        Dispatcher.BeginInvoke(new Action(() =>
         {
-            timer.Stop();
-            _previewTrailingScheduled = false;
-            RepostPreview();
-        };
-        timer.Start();
+            if (_previewTrailingTimer is null)
+            {
+                _previewTrailingTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(20) };
+                _previewTrailingTimer.Tick += (_, _) =>
+                {
+                    _previewTrailingTimer!.Stop();
+                    _previewTrailingScheduled = false;
+                    RepostPreview();
+                };
+            }
+
+            if (_previewTrailingScheduled)
+                return;
+
+            _previewTrailingScheduled = true;
+            _previewTrailingTimer!.Start();
+        }));
     }
 
     /// <summary>Renders the pending frame once, e.g. after the window becomes visible again.</summary>
@@ -3322,6 +3369,10 @@ internal sealed record DiagnosticRuntime(
     string? LastInputError,
     DateTimeOffset? CaptureStartedAtUtc,
     string? ReceiverStartupError,
+    bool ServiceActive,
+    bool TestListening,
+    bool EmergencyPaused,
+    bool ReceiverAlive,
     double ProcessCpuMs,
     double SessionCpuMs,
     int ThreadCount,
@@ -3400,8 +3451,12 @@ internal static class DiagnosticReportService
 
                     // Frame assembly: the counts these devices disagree about.
                     impossibleCounts = device.Frames.ImpossibleCounts,
-                    duplicateContacts = device.Frames.DuplicateContacts,
-                    contactCountDisagreements = device.Frames.CountDisagreements,
+                    // These two are expected conditions on some hardware, not faults: they are named for
+                    // what was observed so a reader does not hunt for a bug that is not there.
+                    duplicateContactsIgnored = device.Frames.DuplicateContactsIgnored,
+                    declaredCountMismatches = device.Frames.DeclaredCountMismatches,
+                    slotUsagesFailed = device.SlotUsagesFailed,
+                    slotValueMissing = device.SlotValueMissing,
 
                     firstReportAtUtc = device.FirstReportAtUtc,
                     lastReportAtUtc = device.LastReportAtUtc,
@@ -3487,6 +3542,10 @@ internal static class DiagnosticReportService
                 lastInputError = runtime.LastInputError,
                 captureStartedAtUtc = runtime.CaptureStartedAtUtc,
                 receiverStartupError = runtime.ReceiverStartupError,
+                serviceActive = runtime.ServiceActive,
+                testListening = runtime.TestListening,
+                emergencyPaused = runtime.EmergencyPaused,
+                receiverAlive = runtime.ReceiverAlive,
                 // Our own cost, so "the game drops frames" can be answered with a number instead of a guess.
                 processCpuMs = Math.Round(runtime.ProcessCpuMs, 0),
                 sessionCpuMs = Math.Round(runtime.SessionCpuMs, 0),
@@ -3504,14 +3563,16 @@ internal static class DiagnosticReportService
                 : null,
             privacy = new
             {
-                devicePathsIncluded = false,
+                // The settings block carries the selected device path and lastSample carries coordinates;
+                // claiming otherwise in the same document would be a lie.
+                devicePathsIncluded = true,
                 foregroundApplicationPathsIncluded = false,
                 applicationRuleListsIncluded = false,
                 serialNumbersIncluded = false,
                 userNameIncluded = false,
                 machineNameIncluded = false,
                 rawInputReportsIncluded = firstRawReport is { Length: > 0 },
-                touchCoordinatesIncluded = false,
+                touchCoordinatesIncluded = true,
                 networkInformationIncluded = false
             }
         };
