@@ -112,6 +112,23 @@ internal static class TabletVisibleProbe
         Console.WriteLine(failures == 0
             ? "PASS: the virtual tablet is visible to Windows as a pen digitizer and streams reports"
             : $"FAIL: {failures} check(s) failed");
+
+        // --hold <seconds> keeps the device attached after the checks, so another program (a game) can be
+        // started while it is present. Without it the probe detaches immediately, which is the normal case.
+        if (failures == 0 && args.Length > 0 && args[0].Equals("--hold", StringComparison.OrdinalIgnoreCase))
+        {
+            var seconds = args.Length > 1 && int.TryParse(args[1], out var parsed) ? parsed : 60;
+            Console.WriteLine($"holding the tablet for {seconds}s; start the game now");
+            var deadline = DateTime.UtcNow.AddSeconds(seconds);
+            while (DateTime.UtcNow < deadline)
+            {
+                server.State.Publish(TabletPenReport.MaxX / 2, TabletPenReport.MaxY / 2, tipDown: false, pressure: 0);
+                Thread.Sleep(100);
+            }
+
+            Console.WriteLine($"held. reports={server.ReportsSent}");
+        }
+
         return failures == 0 ? 0 : 1;
     }
 
