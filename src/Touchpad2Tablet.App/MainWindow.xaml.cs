@@ -34,7 +34,8 @@ public partial class MainWindow : Window
     /// True when this launch had no settings file yet: the first launch of a fresh install. Used once to say
     /// what is already prepared, instead of leaving a new user to guess whether anything is set up.
     /// </summary>
-    private readonly bool _freshInstall = !File.Exists(SettingsStore.FilePath);
+    /// <summary>True once the one-time note has been shown or dismissed in this launch.</summary>
+    private bool _firstRunNoteDone;
     private readonly PenClickController _penClicks = new();
     private List<TouchpadDevice> _devices = new();
     private TouchpadReceiver? _receiver;
@@ -342,23 +343,10 @@ public partial class MainWindow : Window
             FooterStatus.Text = "Windows 前台事件监听不可用，已启用低频备用检测：" + ex.Message;
             // Watchdog is started below even when the event hook succeeds.
         }
+
         _previewVisible = PreviewWanted;
 
-        if (_freshInstall && SelectedDevice is { } firstDevice)
-        {
-            // Name, id and size: two panels can share a FriendlyName, so the bare name did not identify which
-            // one was picked. And "it will work" is only true when the chosen backend can actually output.
-            var identity = firstDevice.Width.HasValue && firstDevice.Height.HasValue
-                ? $"{firstDevice.Name} [{firstDevice.Vendor:X4}:{firstDevice.Product:X4}] · "
-                  + $"{firstDevice.Width.Value:F0}×{firstDevice.Height.Value:F0} mm"
-                : $"{firstDevice.Name} [{firstDevice.Vendor:X4}:{firstDevice.Product:X4}]";
-
-            FirstRunText.Text = _settings.OutputBackend == "tablet" && VirtualTabletBackend.ClientPath is null
-                ? $"已经认出「{identity}」，但还差一步：先按上面的提示安装虚拟数位板驱动，再打开游戏。"
-                : $"已经准备好了：使用「{identity}」，白名单里已有 osu!，打开游戏就会生效。"
-                  + "想改映射就在「手感」页调。";
-            FirstRunText.Visibility = Visibility.Visible;
-        }
+        UpdateFirstRunNote();
         _activationTimer.Start();
         ActivationTimer_Tick(this, EventArgs.Empty);
     }
@@ -693,6 +681,9 @@ public partial class MainWindow : Window
         {
             FooterStatus.Text = "设备枚举失败：" + ex.Message;
         }
+
+        // A refresh may be exactly when the touchpad finally shows up.
+        UpdateFirstRunNote();
 
         _loading = true;
         DeviceCombo.ItemsSource = _devices.Select(device =>
@@ -1499,8 +1490,14 @@ public partial class MainWindow : Window
             _captureStartedAtUtc = DateTimeOffset.UtcNow;
             _lastReceiverError = null;
 
-            if (_freshInstall && FirstRunText is not null)
-                FirstRunText.Visibility = Visibility.Collapsed;
+            // A working session is the proof the note was talking about: stop saying it, and record that it
+            // was said so the next launch does not start over.
+            if (!_settings.FirstRunAcknowledged)
+            {
+                _settings.FirstRunAcknowledged = true;
+                SaveSettings();
+            }
+            HideFirstRunNote();
             Interlocked.Increment(ref _publishedSessionId);
             using (var self = Process.GetCurrentProcess())
                 _captureStartedCpuMs = self.TotalProcessorTime.TotalMilliseconds;
@@ -2469,6 +2466,59 @@ public partial class MainWindow : Window
         return string.Join(Environment.NewLine, lines);
     }
 
+    /// <summary>
+    /// Renders the one-time note: a corrupt profile, a fresh install, or an install never proven to work.
+    /// Re-run after a device refresh, so a first launch that found no touchpad still explains itself later.
+    /// </summary>
+    private void UpdateFirstRunNote()
+    {
+        if (FirstRunText is null || _firstRunNoteDone)
+            return;
+
+        // One line per decision: whether the note is visible was impossible to check from the outside.
+        AppLog.Write($"first-run note: created={_settings.WasCreated} "
+            + $"acknowledged={_settings.FirstRunAcknowledged} corrupt={SettingsStore.ProfileCorrupt} "
+            + $"safe={SettingsStore.ForceSafeMode} device={(SelectedDevice is null ? "none" : "yes")}");
+
+        if (SettingsStore.ProfileCorrupt)
+        {
+            FirstRunText.Text = "配置无法读取，已使用默认值；原文件备份为 settings.json.bak。"
+                + "需要的话在「高级设置」里重新选一次设备。";
+            FirstRunText.Visibility = Visibility.Visible;
+            return;
+        }
+
+        if ((!_settings.WasCreated && _settings.FirstRunAcknowledged) || SettingsStore.ForceSafeMode)
+            return;
+
+        if (SelectedDevice is not { } device)
+        {
+            // Nothing is ready yet, and this is the step that actually helps.
+            FirstRunText.Text = "还没发现 Precision Touchpad：确认触摸板在 Windows 设置里可用，"
+                + "或到「诊断」页生成报告看是哪一步被拒。";
+            FirstRunText.Visibility = Visibility.Visible;
+            return;
+        }
+
+        var identity = device.Width.HasValue && device.Height.HasValue
+            ? $"{device.Name} [{device.Vendor:X4}:{device.Product:X4}] · "
+              + $"{device.Width.Value:F0}×{device.Height.Value:F0} mm"
+            : $"{device.Name} [{device.Vendor:X4}:{device.Product:X4}]";
+
+        FirstRunText.Text = _settings.OutputBackend == "tablet" && VirtualTabletBackend.ClientPath is null
+            ? $"已经认出「{identity}」，但还差一步：先按上面的提示安装虚拟数位板驱动，再打开游戏。"
+            : $"已经准备好了：使用「{identity}」，白名单里已有 osu!，打开游戏就会生效。"
+              + "想改映射就在「手感」页调。";
+        FirstRunText.Visibility = Visibility.Visible;
+    }
+
+    private void HideFirstRunNote()
+    {
+        _firstRunNoteDone = true;
+        if (FirstRunText is not null)
+            FirstRunText.Visibility = Visibility.Collapsed;
+    }
+
     private void Receiver_Error(Exception exception)    {
         _lastInputError = $"{exception.GetType().Name}: {exception.Message}";
         AppLog.Write($"input reading failed: {_lastInputError}");
@@ -3334,6 +3384,13 @@ internal sealed class AppSettings
     [JsonIgnore]
     public bool WasCreated { get; set; }
 
+    /// <summary>
+    /// Set once the first-run note has been shown for a working setup. Kept in the profile because the profile
+    /// is written right after startup, so "the file exists" cannot distinguish a first launch from a second
+    /// one - and an install that never worked must keep being told what to do.
+    /// </summary>
+    public bool FirstRunAcknowledged { get; set; }
+
     public int SchemaVersion { get; set; }
     public string SelectedDevicePath { get; set; } = "";
     public string SelectedDeviceSignature { get; set; } = "";
@@ -3388,6 +3445,9 @@ internal static class SettingsStore
     /// </summary>
     public static bool ForceSafeMode { get; set; }
 
+    /// <summary>True when the stored profile could not be read and defaults were used instead.</summary>
+    public static bool ProfileCorrupt { get; private set; }
+
     /// <summary>
     /// Set by <c>--trace-reports</c>. Logs the tablet reports actually sent (throttled to 20 per second), so a
     /// report from a user's machine shows exactly what the game was told when a movement looked wrong.
@@ -3414,6 +3474,7 @@ internal static class SettingsStore
             // A corrupt profile must not look like a fresh install (that would also change first-run
             // behaviour): say what happened and start from defaults.
             AppLog.Write("settings could not be read, using defaults: " + ex);
+            ProfileCorrupt = true;
             return new AppSettings { SchemaVersion = AppSettings.CurrentSchema, WasCreated = true };
         }
 
