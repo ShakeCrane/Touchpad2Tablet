@@ -678,7 +678,7 @@ public partial class MainWindow : Window
         try
         {
             _devices = TouchpadNative.Enumerate();
-        Volatile.Write(ref _lastPublished, null);
+            Volatile.Write(ref _lastPublished, null);
         }
         catch (Exception ex)
         {
@@ -2312,7 +2312,10 @@ public partial class MainWindow : Window
 
             DevicesAccepted = devices.Count,
             DevicesRejected = (int)(TouchpadDiscovery.HidDevices - TouchpadDiscovery.Accepted),
-            FirstRejectionReason = rejected.FirstOrDefault()?.Reason,
+            // Prefer a device that got past the usage-page check: those are digitizers that failed later,
+            // which is far more informative than a mouse being rejected for not being a touchpad.
+            FirstRejectionReason = rejected.FirstOrDefault(r => !r.Reason.StartsWith("usage page", StringComparison.Ordinal))?.Reason
+                ?? rejected.FirstOrDefault()?.Reason,
 
             OutputBackend = _settings.OutputBackend,
             VirtualTabletRunning = _tablet is { IsRunning: true },
@@ -2377,6 +2380,7 @@ public partial class MainWindow : Window
             Actions.StartTouchTest => "开启触点测试",
             Actions.SwitchToTablet => VirtualTabletBackend.ClientPath is null ? "安装驱动并切换" : "切到虚拟数位板",
             Actions.SwitchToVirtualPen => "切回虚拟笔",
+            Actions.OpenReport => "查看详细报告",
             _ => null
         };
 
@@ -2423,6 +2427,12 @@ public partial class MainWindow : Window
 
             case Actions.SwitchToVirtualPen:
                 BackendCombo.SelectedValue = "vmulti";
+                break;
+
+            // The evidence lives in the report, so the button takes the reader there instead of guessing.
+            case Actions.OpenReport:
+                DeviceTestTab.IsSelected = true;
+                GenerateReport_Click(this, new RoutedEventArgs());
                 break;
         }
 
