@@ -132,6 +132,22 @@ Remove-Item Env:\T2T_USBIP_PATH
 
 `T2T_USBIP_PATH` 也可以指向真实的 `usbip.exe`，用于驱动装在非标准路径的便携场景。
 
+## 3.11 产品自身的数位板后端（不经过探针）
+
+把设置改成"虚拟数位板 + 始终运行"，重启软件，日志里应出现：
+
+```
+tablet backend: starting on a background thread
+tablet backend: ready (已连接虚拟数位板（端口 1，172F:0032）。)
+capture start: device=… output=True detail=已连接虚拟数位板（端口 1，172F:0032）。 mode=AlwaysOn tipDown=True
+verdict at capture start: devices=2 healthy
+```
+
+同时 `Touchpad2Tablet.Diagnostics.exe hidsharp` 里能看到 `172F:0032`。
+验证完记得改回"虚拟笔 + 白名单"（或恢复 `settings.json`）。
+
+> 2026-12-09 实测通过；这一段验证的是**产品自己的**挂载路径（含 `UsbIpServer` 端口复用改动），不是探针。
+
 ## 3.10 lazer 是否识别虚拟数位板（可重复）
 
 1. 关闭 osu!lazer 与 Touchpad2Tablet（释放 3240 端口）；
