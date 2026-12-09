@@ -161,6 +161,30 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 
 设置写入是原子的（临时文件 + 替换），并带 schema 迁移；升级不会丢掉你的选择。
 
+## 一条命令自检（换机器时先跑这个）
+
+换到一台新机器（或怀疑是环境问题时），先跑这一条：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\self-check.ps1
+```
+
+它会依次运行仓库里全部证据探针，并给出 PASS/FAIL 表：
+
+| 检查 | 说明 |
+|---|---|
+| system information | 会话、DPI、虚拟桌面、已有的笔设备 |
+| touchpad discovery | 枚举到的 HID 集合与其中的 Precision Touchpad |
+| USB/IP self test | 虚拟数位板的 29 项请求/响应自检 |
+| VMulti pen latency | 虚拟笔写入路径的延迟（p95） |
+| absolute pipeline 8 points | 8 个绝对坐标是否落在请求位置 4px 内 |
+| tablet press drag and lift | 按下→拖动→抬起后笔是否仍在范围内 |
+
+加 `-SkipDevices` 可跳过需要虚拟设备的项。全部通过时退出码为 0，否则为 1 并提示日志目录。
+
+> 这是**面向维护者**的工具（需要源码树来构建探针）。普通用户不需要它：
+> 打开软件看首屏结论，或到「诊断」页点检查与生成报告即可。
+
 ## 排查
 
 | 现象 | 检查 |
@@ -200,6 +224,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — 虚拟笔报告协议与实测结论
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — 虚拟数位板身份选择、驱动路线与参数映射
 - [docs/research/](docs/research/) — osu!lazer / osu!stable 输入链与 Windows 绝对笔注入调研
+- [docs/RELEASE-NOTES-v1.8.2.md](docs/RELEASE-NOTES-v1.8.2.md) — `tools\self-check.ps1` 一条命令跑完全部证据检查；启动时把环境摘要写进日志
 - [docs/RELEASE-NOTES-v1.8.1.md](docs/RELEASE-NOTES-v1.8.1.md) — 检查清单不再写死"过滤已启用/测试不统计"；结论写入日志，只发日志也能定位
 - [docs/RELEASE-NOTES-v1.8.0.md](docs/RELEASE-NOTES-v1.8.0.md) — 首启提示改用显式标记（不再被自动保存吃掉/重复），配置损坏直接显示在首屏
 - [docs/RELEASE-NOTES-v1.7.3.md](docs/RELEASE-NOTES-v1.7.3.md) — 首屏结论不再在组合状态下误导：测试态/暂停/重扫/点击归属全部修正；首启提示按驱动状态说真话
