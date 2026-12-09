@@ -280,7 +280,7 @@ public sealed class TouchpadReceiver : IDisposable
         }
         finally
         {
-            ready.Set();
+            try { ready.Set(); } catch (ObjectDisposedException) { }
             if (mouseHook != IntPtr.Zero)
                 UnhookWindowsHookEx(mouseHook);
             if (integration && window != IntPtr.Zero)
@@ -389,7 +389,9 @@ public sealed class TouchpadReceiver : IDisposable
                         device.EmptyFrames++;
                     if (frame.ContactCount > device.MaxContactsSeen)
                         device.MaxContactsSeen = frame.ContactCount;
-                    if (frame.Points.Count == 1 && frame.ContactCount == 1)
+                    // Push reports the contacts it saw and derives the count from them, so a single point
+                    // is the only thing that matters here.
+                    if (frame.Points.Count == 1)
                         Interlocked.Exchange(ref TouchpadControl.LastContact, Environment.TickCount64);
                     else
                         TouchpadControl.Reset();
@@ -404,6 +406,9 @@ public sealed class TouchpadReceiver : IDisposable
         }
     }
 
+    /// <summary>False when the reader had to be abandoned; the caller must not free shared sinks inline.</summary>
+    public bool DisposedCleanly { get; private set; } = true;
+
     public void Dispose()
     {
         if (disposed)
@@ -411,14 +416,23 @@ public sealed class TouchpadReceiver : IDisposable
         disposed = true;
         if (window != IntPtr.Zero)
             PostMessage(window, 0x10, UIntPtr.Zero, IntPtr.Zero);
+
+        var joined = true;
         if (Thread.CurrentThread != thread)
         {
             // Bounded: the reader can be blocked inside a synchronous HID write, and this runs on the UI
             // thread. Waiting for ever here froze the whole window; two seconds is the same budget the mouse
             // filter uses.
-            if (!thread.Join(2000))
+            joined = thread.Join(2000);
+            if (!joined)
                 System.Diagnostics.Trace.WriteLine("touchpad reader did not stop within 2s");
         }
-        ready.Dispose();
+
+        DisposedCleanly = joined;
+
+        // Freeing the event while the abandoned thread can still reach its finally block would make that
+        // thread throw ObjectDisposedException on the way out: an unhandled exception that ends the process.
+        if (joined)
+            ready.Dispose();
     }
 }

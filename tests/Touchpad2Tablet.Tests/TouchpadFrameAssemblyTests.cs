@@ -58,8 +58,10 @@ public class TouchpadFrameAssemblyTests
     }
 
     [Fact]
-    public void ADuplicateContactIdIsRejectedRatherThanPretended()
+    public void ADuplicateContactIdKeepsTheFirstContact()
     {
+        // Some vendors report contact id 0 for everything. Dropping the frame hid the contact entirely;
+        // the first one is kept instead.
         var frames = new ContactFrames();
         var frame = frames.Push(2, null, new List<(TouchPoint, bool)>
         {
@@ -68,7 +70,9 @@ public class TouchpadFrameAssemblyTests
         });
 
         Assert.NotNull(frame);
-        Assert.Empty(frame!.Points);
+        Assert.Single(frame!.Points);
+        Assert.Equal(10, frame.Points[0].X);
+        Assert.Equal(1u, frames.DuplicateContactsIgnored);
     }
 
     [Fact]
@@ -124,14 +128,17 @@ public class TouchpadFrameAssemblyTests
     }
 
     [Fact]
-    public void AnImpossibleContactCountResetsInsteadOfAccumulating()
+    public void AnImpossibleContactCountDoesNotDiscardTheContact()
     {
+        // The count is advisory: a garbage value is recorded, but the contact that is in range is still
+        // reported, because the count was never what decided whether a pen exists.
         var frames = new ContactFrames();
         var frame = frames.Push(200, null, new List<(TouchPoint, bool)> { Slot(1, 10, active: true) });
 
         Assert.NotNull(frame);
-        Assert.Empty(frame!.Points);
-        Assert.Equal(0u, frame.ContactCount);
+        Assert.Single(frame!.Points);
+        Assert.Equal(1u, frame.ContactCount);
+        Assert.Equal(1, frames.ImpossibleCounts);
     }
 
     [Theory]
