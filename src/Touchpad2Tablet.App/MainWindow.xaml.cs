@@ -1489,6 +1489,7 @@ public partial class MainWindow : Window
             _receiver = new TouchpadReceiver(device, integration: true, suppressRelative: false);
             _captureStartedAtUtc = DateTimeOffset.UtcNow;
             _lastReceiverError = null;
+            AppLog.Write("verdict at capture start: " + VerdictCodes());
 
             // A working session is the proof the note was talking about: stop saying it, and record that it
             // was said so the next launch does not start over.
@@ -1936,12 +1937,25 @@ public partial class MainWindow : Window
             : new CheckRow(1, "点击方式：仅移动，触摸不会点击。想用触摸板点按，请在「输出」页打开「单指接触即点击」。"));
 
         // 5. Native input filter
+        var filterRunning = _mouseGate is not null;
         if (string.Equals(_settings.OutputBackend, "tablet", StringComparison.OrdinalIgnoreCase))
-            rows.Add(new CheckRow(0, "虚拟数位板是绝对笔，过滤已强制启用：触摸板的相对移动不会和它抢光标。"));
+        {
+            rows.Add(filterRunning
+                ? new CheckRow(0, "虚拟数位板是绝对笔，鼠标过滤正在运行：触摸板的相对移动不会和它抢光标。")
+                : new CheckRow(_receiver is null ? 1 : 2, _receiver is null
+                    ? "虚拟数位板是绝对笔，鼠标过滤会在开始采集时自动启用。"
+                    : "虚拟数位板已选定，但鼠标过滤没有在运行：触摸板的相对移动可能和绝对笔抢光标。"));
+        }
         else
+        {
+            // The setting decides; the hook only exists while a session runs, so "not running right now" must
+            // not read as "you should turn it on" when it already is.
             rows.Add(_settings.SuppressNativeMouseMove
-                ? new CheckRow(0, "已过滤触摸板自身的相对鼠标移动，避免和绝对笔互相拉扯。")
+                ? new CheckRow(0, filterRunning
+                    ? "已过滤触摸板自身的相对鼠标移动，避免和绝对笔互相拉扯。"
+                    : "过滤已开启，会在开始采集时生效。")
                 : new CheckRow(1, "未过滤触摸板自身的相对鼠标移动：指针可能被两路输入同时推动，建议打开过滤。"));
+        }
 
         // 6. Area
         var kept = _settings.AreaWidth / 100d * _settings.AreaHeight / 100d;
@@ -1953,16 +1967,27 @@ public partial class MainWindow : Window
         // 7. Live input evidence
         var frames = Interlocked.Read(ref _frameCount);
         var writes = Interlocked.Read(ref _penWrites);
+        var outputLive = _vmultiOutput is not null || _tablet is { IsRunning: true };
         if (_receiver is null)
+        {
             rows.Add(new CheckRow(1, "当前没有在监听触摸板（未激活）。把游戏窗口切到前台，或临时改成「总是开启」即可看到实时触点。"));
+        }
         else if (frames == 0)
+        {
             rows.Add(new CheckRow(1, "监听已启动，但还没收到触点：把手指放到触摸板上移动一下。"));
-        else if (_testListening)
-            rows.Add(new CheckRow(0, $"触点测试中：已收到 {frames} 帧触点（测试模式不统计笔输出）。"));
+        }
+        else if (_testListening && !outputLive)
+        {
+            rows.Add(new CheckRow(0, $"触点测试中：已收到 {frames} 帧触点（本次测试不输出笔）。"));
+        }
         else if (writes == 0)
+        {
             rows.Add(new CheckRow(1, $"收到 {frames} 帧触点但没有输出笔：多半是多指接触（会被立即抬笔），请用单指。"));
+        }
         else
+        {
             rows.Add(new CheckRow(0, $"正在输出：{frames} 帧触点 / {writes} 次笔写入。"));
+        }
 
         // 8. Another physical tablet competes with the virtual one inside lazer
         if (tabletSelected && FindForeignPen() is { } foreign)
@@ -2374,7 +2399,10 @@ public partial class MainWindow : Window
 
         var text = top.Severity == DiagnosticAnalyzer.High ? "需要处理：" + top.Message : "注意：" + top.Message;
         if (LiveHintText.Text != text)
+        {
             LiveHintText.Text = text;
+            AppLog.Write($"verdict changed: {top.Severity}/{top.Code}");
+        }
         if (LiveHintText.Visibility != Visibility.Visible)
             LiveHintText.Visibility = Visibility.Visible;
 
@@ -2512,6 +2540,22 @@ public partial class MainWindow : Window
         FirstRunText.Visibility = Visibility.Visible;
     }
 
+    /// <summary>
+    /// The verdict as codes, for the log. A user who will not export a report can still send the log, and this
+    /// line says which rules fired at the moment the session started or stopped.
+    /// </summary>
+    private string VerdictCodes()
+    {
+        var findings = DiagnosticAnalyzer.Analyze(BuildLiveFacts());
+
+        // The device count is part of the line on purpose: a stop that happens before enumeration runs would
+        // otherwise read as "no touchpad" and send someone hunting for the wrong problem.
+        var codes = findings.Count == 0
+            ? "none"
+            : string.Join(",", findings.Select(finding => finding.Code));
+        return $"devices={_devices.Count} {codes}";
+    }
+
     private void HideFirstRunNote()
     {
         _firstRunNoteDone = true;
@@ -2554,6 +2598,8 @@ public partial class MainWindow : Window
         // Order matters twice over: mark the session as stopping so an in-flight frame keeps quiet, then
         // stop the producer before its sinks are disposed, and only then filter/release.
         _captureStopping = true;
+
+        AppLog.Write("verdict at capture stop: " + VerdictCodes());
 
         var sessionSummary = $"capture stop: frames={Interlocked.Read(ref _frameCount)} "
             + $"single={Interlocked.Read(ref _singleFrames)} multi={Interlocked.Read(ref _multiFrames)} "
