@@ -47,6 +47,9 @@ public partial class MainWindow : Window
     private long _frameCount;
     private long _singleFrames;
     private long _multiFrames;
+
+    /// <summary>Frames in the current session that decoded to no contact at all.</summary>
+    private long _emptyFrames;
     private long _penWrites;
     private long _lastTracedReportTick;
     private readonly DispatcherTimer _statsTimer = new() { Interval = TimeSpan.FromSeconds(2) };
@@ -1510,6 +1513,7 @@ public partial class MainWindow : Window
         Interlocked.Exchange(ref _frameCount, 0);
         Interlocked.Exchange(ref _singleFrames, 0);
         Interlocked.Exchange(ref _multiFrames, 0);
+        Interlocked.Exchange(ref _emptyFrames, 0);
         Interlocked.Exchange(ref _penWrites, 0);
         _lastStatsFrames = 0;
         _lastStatsPenWrites = 0;
@@ -1682,6 +1686,8 @@ public partial class MainWindow : Window
     {
         Interlocked.Increment(ref _frameCount);
         var points = frame.Points.ToArray();
+        if (points.Length == 0)
+            Interlocked.Increment(ref _emptyFrames);
         var contactCount = frame.ContactCount;
         var output = _vmultiOutput;
 
@@ -2466,9 +2472,11 @@ public partial class MainWindow : Window
             CaptureSeconds = _captureStartedAtUtc is { } started
                 ? Math.Max(0, (DateTimeOffset.UtcNow - started).TotalSeconds)
                 : 0,
-            RawReports = devices.Sum(device => device.RawReports),
-            FramesDecoded = devices.Sum(device => device.FramesDecoded),
-            FramesWithNoContacts = devices.Sum(device => device.EmptyFrames),
+            // Session-scoped on purpose: the per-device counters live for the whole process, so using them
+            // here made a session that had not received anything yet look like "decoded frames, no contacts".
+            RawReports = Interlocked.Read(ref _frameCount),
+            FramesDecoded = Interlocked.Read(ref _frameCount),
+            FramesWithNoContacts = Interlocked.Read(ref _emptyFrames),
             HandleMismatchDrops = devices.Sum(device => device.HandleMismatchDrops),
             NoMatchingSlots = devices.Sum(device => device.NoMatchingSlots),
             NoContactCountValue = devices.Sum(device => device.NoContactCountValue),

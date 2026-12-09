@@ -121,14 +121,14 @@ public static class DiagnosticAnalyzer
         // A touchpad only reports while a finger is on it, so "no reports" means nothing until the session has
         // been running long enough for a finger to have been placed. Without this the summary accused a
         // perfectly healthy setup the moment a listen-only test started.
-        if (facts.Capturing && facts.RawReports == 0 && facts.CaptureSeconds >= 30)
+        if (facts.TestListening && facts.Capturing && facts.RawReports == 0 && facts.CaptureSeconds >= 15)
         {
             findings.Add(new(High, "no-raw-reports",
                 facts.HandleMismatchDrops > 0
-                    ? $"采集已经运行 {facts.CaptureSeconds:F0} 秒，收到的报告却都属于别的 HID 句柄"
+                    ? $"触点测试已运行 {facts.CaptureSeconds:F0} 秒，收到的报告却都属于别的 HID 句柄"
                       + $"（{facts.HandleMismatchDrops} 次丢弃）：选中的设备集合不是输出触点的那个。"
-                    : $"采集已经运行 {facts.CaptureSeconds:F0} 秒，一个原始报告都没收到。"
-                      + "如果这段时间里手指确实在触摸板上，说明这个设备没有在报触点。",
+                    : $"触点测试已运行 {facts.CaptureSeconds:F0} 秒，一个触点都没收到。"
+                      + "如果刚才手指确实在触摸板上，说明这个设备没有在报触点。",
                 facts.Capturing ? Actions.OpenReport : Actions.RescanDevices));
         }
 
@@ -143,12 +143,18 @@ public static class DiagnosticAnalyzer
                         : "报告到达但解码没有产出";
             findings.Add(new(High, "decode-failed", "收到报告但解不出触点：" + detail + "。", Actions.OpenReport));
         }
-        else if (facts.FramesDecoded > 0 && facts.FramesWithNoContacts == facts.FramesDecoded && facts.PenWrites == 0)
+        else if (facts.TestListening
+                 && facts.FramesDecoded > 0
+                 && facts.FramesWithNoContacts == facts.FramesDecoded
+                 && facts.PenWrites == 0
+                 && facts.CaptureSeconds >= 15)
         {
             findings.Add(new(High, "never-in-contact",
                 (facts.HasConfidenceField
-                    ? "所有帧都被判为「没有触点在接触」：该设备声明了 Confidence 位但可能从不置位。"
-                    : "所有帧都被判为「没有触点在接触」：设备的 Tip Switch 位可能没有按本软件预期的方式上报。"),
+                    ? $"触点测试已运行 {facts.CaptureSeconds:F0} 秒，所有帧都被判为「没有触点在接触」："
+                      + "该设备声明了 Confidence 位但可能从不置位。"
+                    : $"触点测试已运行 {facts.CaptureSeconds:F0} 秒，所有帧都被判为「没有触点在接触」："
+                      + "设备的 Tip Switch 位可能没有按本软件预期的方式上报。"),
                 Actions.OpenReport));
         }
 
