@@ -111,6 +111,23 @@ public static class Actions
 
     /// <summary>The user just ran the observation window; the useful next step is to share its result.</summary>
     public const string CopyDiagnoseSummary = "copy-diagnose-summary";
+
+    /// <summary>
+    /// The button caption for an action, next to its id so the two can never drift. A verdict that says
+    /// "点下面的按钮" is only useful when the button really has that name.
+    /// </summary>
+    /// <param name="driverInstalled">Only the tablet switch depends on it: it becomes "安装驱动并切换".</param>
+    public static string? Label(string? action, bool driverInstalled = true) => action switch
+    {
+        ResumeInput => "恢复输入",
+        RescanDevices => "重新扫描设备",
+        StartTouchTest => "开启触点测试",
+        SwitchToTablet => driverInstalled ? "切到虚拟数位板" : "安装驱动并切换",
+        SwitchToVirtualPen => "切回虚拟笔",
+        OpenReport => "查看详细报告",
+        CopyDiagnoseSummary => "复制这段结论",
+        _ => null
+    };
 }
 
 public static class DiagnosticAnalyzer

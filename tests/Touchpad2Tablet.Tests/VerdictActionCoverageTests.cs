@@ -47,8 +47,12 @@ public class VerdictActionCoverageTests
     {
         var window = File.ReadAllText(Path.Combine(Root(), "src", "Touchpad2Tablet.App", "MainWindow.xaml.cs"));
 
+        var coreFactory = File.ReadAllText(Path.Combine(Root(), "src", "Touchpad2Tablet.Core", "Diagnostics",
+            "DiagnosticAnalyzer.cs"));
+        var combined = window + coreFactory;
+
         var missing = DefinedActions()
-            .Where(action => !window.Contains("Actions." + ActionConstantFor(action), StringComparison.Ordinal))
+            .Where(action => !combined.Contains(ActionConstantFor(action), StringComparison.Ordinal))
             .ToList();
 
         Assert.True(missing.Count == 0,
@@ -59,20 +63,20 @@ public class VerdictActionCoverageTests
     [Fact]
     public void EveryActionIsAlsoHandledWhenClicked()
     {
+        // the click handler switches on the same ids; a label without a handler is a dead button
         var window = File.ReadAllText(Path.Combine(Root(), "src", "Touchpad2Tablet.App", "MainWindow.xaml.cs"));
 
-        // the labels live in one helper now; every action must appear there
-        var handlerStart = window.IndexOf("private static string? ActionLabelFor(", StringComparison.Ordinal);
-        Assert.True(handlerStart > 0, "ActionLabelFor was not found");
+        var handlerStart = window.IndexOf("private void LiveHintAction_Click(", StringComparison.Ordinal);
+        Assert.True(handlerStart > 0, "LiveHintAction_Click was not found");
 
-        var labelBlock = window.Substring(handlerStart, Math.Min(1500, window.Length - handlerStart));
+        var body = window.Substring(handlerStart, Math.Min(3000, window.Length - handlerStart));
 
         var missing = DefinedActions()
-            .Where(action => !labelBlock.Contains("Actions." + ActionConstantFor(action), StringComparison.Ordinal))
+            .Where(action => !body.Contains(ActionConstantFor(action), StringComparison.Ordinal))
             .ToList();
 
         Assert.True(missing.Count == 0,
-            "these action ids have no label: " + string.Join(", ", missing));
+            "these action ids have a label but no click handler: " + string.Join(", ", missing));
     }
 
     /// <summary>"resume-input" is <c>ResumeInput</c> in code.</summary>

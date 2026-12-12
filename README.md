@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| 版本 | **v1.12.2**（安装程序 + 虚拟数位板后端；详见发布页） |
+| 版本 | **v1.12.3**（安装程序 + 虚拟数位板后端；详见发布页） |
 | 平台 | Windows 10 / 11 x64（Windows 11 26200 实测） |
 | 运行方式 | 单文件自包含 exe，无需安装 .NET；日常使用不需要管理员权限 |
 | 许可 | **MIT**，免费开源；第三方组件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
@@ -325,6 +325,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 
 ## 发布说明（按版本）
 
+- [docs/RELEASE-NOTES-v1.12.3.md](docs/RELEASE-NOTES-v1.12.3.md) — 按钮名与动作 id 放在一起，结论里的"点下面的按钮"不再靠巧合
 - [docs/RELEASE-NOTES-v1.12.2.md](docs/RELEASE-NOTES-v1.12.2.md) — 结论文案不再出现 "HID 集合/Win32 错误" 这类内部名词
 - [docs/RELEASE-NOTES-v1.12.1.md](docs/RELEASE-NOTES-v1.12.1.md) — 采集中点"退出"会先确认（默认"否"）
 - [docs/RELEASE-NOTES-v1.12.0.md](docs/RELEASE-NOTES-v1.12.0.md) — 托盘悬停提示显示当前状态（工作中/已暂停/仅预览/未在采集）
