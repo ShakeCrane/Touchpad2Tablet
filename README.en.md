@@ -241,6 +241,7 @@ listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md): touchpad parsing reu
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — pen report protocol and measurements
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — identity choice, driver route, parameter mapping
 - [docs/research/](docs/research/) — osu!/Windows input-chain research
+- [docs/RELEASE-NOTES-v1.8.51.md](docs/RELEASE-NOTES-v1.8.51.md) - the tool list is grouped by purpose, with a check that every mentioned script exists and every script is described
 - [docs/RELEASE-NOTES-v1.8.50.md](docs/RELEASE-NOTES-v1.8.50.md) - a hard kill while mounted leaves no phantom tablet, and the next start re-attaches
 - [docs/RELEASE-NOTES-v1.8.49.md](docs/RELEASE-NOTES-v1.8.49.md) - an upgrade leaves no stale files, and uninstall keeps the user profile
 - [docs/RELEASE-NOTES-v1.8.48.md](docs/RELEASE-NOTES-v1.8.48.md) - the upgrade path measured: an old profile is translated and backed up, and a corrupt one does not block startup
