@@ -45,6 +45,12 @@ public sealed record DiagnosticFacts
 
     public bool SampleStale { get; init; }
     public bool GateAvailable { get; init; }
+
+    /// <summary>Filter counters. Every suppression should be attributable to a reason; a rule below checks it.</summary>
+    public long GateSuppressed { get; init; }
+    public long GateAwayFromPen { get; init; }
+    public long GatePromotedButtons { get; init; }
+    public long GateAtPen { get; init; }
 }
 
 /// <summary>
@@ -207,6 +213,19 @@ public static class DiagnosticAnalyzer
         {
             findings.Add(new(Medium, "no-mouse-filter",
                 "鼠标过滤没有安装：虚拟数位板后端下触摸板自身的相对移动会与绝对笔抢光标。"));
+        }
+
+        // Integrity check on the filter's own bookkeeping: every suppression has a reason, so the reasons must add
+        // up to the total. If they do not, something is being dropped that no rule accounts for - the one failure
+        // mode a player feels as "my mouse stopped working" and no counter would otherwise show.
+        if (facts.GateAvailable
+            && facts.GateSuppressed > facts.GateAwayFromPen + facts.GatePromotedButtons)
+        {
+            var unexplained = facts.GateSuppressed - facts.GateAwayFromPen - facts.GatePromotedButtons;
+            findings.Add(new(Medium, "gate-unexplained",
+                $"鼠标过滤拦下了 {facts.GateSuppressed} 条消息，但只有 "
+                + $"{facts.GateAwayFromPen + facts.GatePromotedButtons} 条能对应到已知理由"
+                + $"（另有 {unexplained} 条来历不明）：可能存在会吞掉真实鼠标操作的路径。"));
         }
 
         if (findings.Count == 0)

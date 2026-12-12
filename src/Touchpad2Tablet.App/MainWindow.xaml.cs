@@ -2512,7 +2512,10 @@ public partial class MainWindow : Window
                 device.Fields.Any(field => field.Page == 0x0D && field.Usage == 0x47 && field.Button)),
 
             SampleStale = sampleStale,
-            GateAvailable = _mouseGate is not null
+            GateAvailable = _mouseGate is not null,
+            GateAwayFromPen = _mouseGate?.SuppressedAwayFromPen ?? -1,
+            GatePromotedButtons = _mouseGate?.SuppressedPromotedButton ?? -1,
+            GateAtPen = _mouseGate?.PassedAtPenCount ?? -1
         };
     }
 
@@ -3157,6 +3160,9 @@ public partial class MainWindow : Window
                 Published: Volatile.Read(ref _lastPublished),
                 SessionGeneration: Volatile.Read(ref _publishedSessionId),
                 GateAvailable: _mouseGate is not null,
+                GateAwayFromPen: _mouseGate?.SuppressedAwayFromPen ?? -1,
+                GatePromotedButtons: _mouseGate?.SuppressedPromotedButton ?? -1,
+                GateAtPen: _mouseGate?.PassedAtPenCount ?? -1,
                 ActivationLatencyMs: _activationLatencyMs,
                 DeactivationLatencyMs: _deactivationLatencyMs,
                 ProcessCpuMs: process.TotalProcessorTime.TotalMilliseconds,
@@ -4050,6 +4056,9 @@ internal sealed record DiagnosticRuntime(
     PublishedSample? Published,
     int SessionGeneration,
     bool GateAvailable,
+    long GateAwayFromPen,
+    long GatePromotedButtons,
+    long GateAtPen,
     double ActivationLatencyMs,
     double DeactivationLatencyMs,
     double ProcessCpuMs,
@@ -4072,7 +4081,7 @@ internal static class DiagnosticReportService
         var version = Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "0.1.0";
         var report = new
         {
-            schemaVersion = 5,
+            schemaVersion = 6,
             generatedAtUtc = DateTimeOffset.UtcNow,
             application = new { name = "Touchpad2Tablet", version },
             system = new
@@ -4245,6 +4254,11 @@ internal static class DiagnosticReportService
                 gatePassed = runtime.GatePassed,
                 gatePromoted = runtime.GatePromoted,
                 gateAvailable = runtime.GateAvailable,
+                // Every suppression should be attributable; a report where the parts do not add up means the
+                // filter has a path nobody documented.
+                gateAwayFromPen = runtime.GateAwayFromPen,
+                gatePromotedButtons = runtime.GatePromotedButtons,
+                gateAtPen = runtime.GateAtPen,
                 // What the player actually feels: focus change -> pen available (and the reverse).
                 activationLatencyMs = runtime.ActivationLatencyMs < 0 ? (double?)null : Math.Round(runtime.ActivationLatencyMs, 0),
                 deactivationLatencyMs = runtime.DeactivationLatencyMs < 0 ? (double?)null : Math.Round(runtime.DeactivationLatencyMs, 0),
