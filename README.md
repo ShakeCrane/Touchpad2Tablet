@@ -213,6 +213,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — 虚拟笔报告协议与实测结论
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — 虚拟数位板身份选择、驱动路线与参数映射
 - [docs/research/](docs/research/) — osu!lazer / osu!stable 输入链与 Windows 绝对笔注入调研
+- [docs/RELEASE-NOTES-v1.8.20.md](docs/RELEASE-NOTES-v1.8.20.md) — 首屏新增「我摸了，但没反应」：30 秒观察窗直接区分"没上报触点"与"问题在游戏侧"
 - [docs/RELEASE-NOTES-v1.8.19.md](docs/RELEASE-NOTES-v1.8.19.md) — 新增 `docs/QUICK-VERIFY.md`（新机器 15 分钟清单）；README 瘦身，维护者内容下沉
 - [docs/RELEASE-NOTES-v1.8.18.md](docs/RELEASE-NOTES-v1.8.18.md) — 自检新增 `-IncludeLogRotation` / `-IncludeAppCycle` 两个可选阶段；A15 扩到 12 轮；测试脚本中断也会还原设置并关游戏
 - [docs/RELEASE-NOTES-v1.8.17.md](docs/RELEASE-NOTES-v1.8.17.md) — 修日志轮转后残留 6 个文件；新增"应用自身反复挂载/卸载"与"日志轮转"两项实测
