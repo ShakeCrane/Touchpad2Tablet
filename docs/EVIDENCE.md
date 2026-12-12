@@ -26,7 +26,7 @@
 | A10 | usbip 挂载/卸载可重复 | 10 轮**独立探针进程**的 attach/detach 全过，结束后无 `usbip` 进程、3240 无监听。**不含**应用进程内的反复挂载 | `tools\soak-attach.ps1 10` |
 | A11 | 反复刷新设备列表未检出泄漏 | 20 次刷新：净 **−7** 句柄（脚本判据：增量 ≤ 100 即 PASS，仅前后各一次快照，无趋势拟合）。更强的证据见 `docs/ACCEPTANCE.md` 的 60 分钟空转采样（句柄 780/36/50 不变） | `tools\leak-check.ps1` |
 | A12 | 反复开始/停止只读会话未检出明显泄漏 | 8 次循环：**+7 … +17**（≈1–2/次；脚本判据是合计 ≤ 64）。**只覆盖 output=False 的只读会话**，不覆盖数位板挂载/卸载会话 | `tools\session-cycle.ps1` |
-| A13 | 单元测试 **222** 例全通过 | `已通过! - 失败: 0，通过: 222`（2026-12-12，v1.8.52 树） | `tools\build-all.ps1` |
+| A13 | 单元测试 **226** 例全通过 | `已通过! - 失败: 0，通过: 226`（2026-12-12，v1.8.52 树） | `tools\build-all.ps1` |
 | A14 | 日志轮转真的生效，且文件数不超出上限 | 把当日日志填到 2,119,402 字节后触发一次写入：生成 1 个归档、当日文件重新从 998 字节开始，目录内 **5 个** `app-*.log` | `tools\log-rotation-test.ps1 [-Exe <path>]` |
 | A15 | 应用**自身**能反复挂载/卸载虚拟数位板 | **12 轮**"游戏获得焦点→挂载 / 切回→卸载"全部成功（12 attach / 12 detach），结束后无挂载设备、3240 无监听。句柄序列：挂载后 891→967（第 8 轮）后回落到 913，再 913→946；卸载后 835–969 之间往复。**有周期性回收、无单调增长**，但 N=12 只能说明"没有快速泄漏" | `tools\app-cycle-test.ps1 -Cycles 12` |
 | A16 | 一条命令跑完 10 项自检 | 8 个探针 + 2 项文档检查逐条 PASS，退出码 0 | `tools\self-check.ps1` |
@@ -57,6 +57,7 @@
 | A37 | 探针编译的是**产品里那份**解码器 | 此前探针通过 `<Compile Include>` 引的是 `third_party/…/upstream` 的 OTD 源码（266 行、无计数器），而产品用的是打过补丁的 `src/Touchpad2Tablet.TouchpadInput`（468 行、带计数器）——两者不是同一份代码。改指向后者后 `frame-pipeline` 仍 4/4 PASS（≤1.0px），说明补丁没有改变落点行为 | `Touchpad2Tablet.Diagnostics.exe frame-pipeline` |
 | A38 | 其余探针没有同一个坑 | 全 `tools\` 下的 `.csproj` 扫过：**没有任何探针再通过 `<Compile Include>` 引 `src/` 之外**的源码；诊断探针改为直接引用 `Touchpad2Tablet.TouchpadInput` 工程（单一份源码），`frame-pipeline` 与 `decode-failure` 均仍 PASS | `dotnet test`（`ProbeReferenceTests`） |
 | A39 | 锁屏成败的判据不会把"没锁屏"算成通过 | `lock-unlock-check.ps1` 分 `-Mark` / `-Check` 两段；没有看到锁屏/解锁事件时返回 **3（INCONCLUSIVE）** 而不是 PASS；本机实跑：未锁屏 → INCONCLUSIVE（exit 3） | `tools\lock-unlock-check.ps1 -Mark` 后 `-Check` |
+| A40 | 拔插自愈的判定规则被单独测了 | 重试节流、路径匹配两条规则抽到 `DeviceRecovery`：**节流不会提前触发**（间隔前一个 tick 必须为 false）、**只有同一设备路径才算重现**（同 VID/PID 的不同集合不算）；另加日志 `device recovery attempt N` 让用户能看见循环在跑 | `dotnet test`（`DeviceRecoveryTests`） |
 
 ## B. 仅代码级（**没有**在本机跑过）
 
@@ -79,7 +80,7 @@
 | 条目 | 缺什么 | 换成什么条件就能测 | 关掉后应看到 |
 |---|---|---|---|
 | B1 锁屏/休眠不崩 | **真人解锁**（锁屏后代理无法自行解锁） | 跑 `tools\lock-unlock-check.ps1 -Mark` → 锁屏至少一分钟 → 解锁 → `-Check`；脚本会区分"熬过去了"与"根本没锁屏"（后者返回 3 = INCONCLUSIVE） | 进程仍在且是同一个 pid、日志无 `unhandled exception`、解锁后输入恢复 |
-| B2 触摸板拔插自愈 | 可插拔的触摸板，或**管理员**权限禁用内建板 | 外接一块 Precision Touchpad，拔掉→等 5 秒→插回 | 日志出现移除与重连各一行；报告 `runtime.deviceRemoved` 由 `true` 回到 `false`；`verdict` 出现又消失 `device-disappeared` |
+| B2 触摸板拔插自愈 | 可插拔的触摸板，或**管理员**权限禁用内建板 | 外接一块 Precision Touchpad，拔掉→等 5 秒→插回；期间日志每 30 秒会出现一行 `device recovery attempt N`（说明重试循环真的在跑） | 重连后日志出现 `touchpad reappeared after N attempt(s)`；`runtime.deviceRemoved` 回到 `false`；`device-disappeared` 消失 |
 | B3 usbip 客户端被杀 | 本机 attach 不依赖可杀进程（已试，进程数 0） | 在一台 attach 由 `usbip.exe` 客户端完成的机器上结束该进程 | 数位板卸载 → 60 秒内自动重挂；日志有重挂记录 |
 | B4 多显示器/混合 DPI | **第二块屏**（含不同缩放） | 跑 `tools\multi-monitor-check.ps1` 打印布局与当前落点，再按它第 5 节的 5 步在双屏机上做 | 落点仍落在预期屏幕的对应位置；「整桌面」时笔横跨全部屏幕；`settings.monitorCount` 与选择一致 |
 | B5 干净机 | **未装过驱动与 VMulti 的机器** | 一台全新 Windows（无 .NET 也不需要装） | 双击即可运行；首屏提示"还差一步：装驱动"；装完即用 |
