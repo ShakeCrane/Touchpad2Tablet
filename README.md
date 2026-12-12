@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| 版本 | **v1.11.8**（安装程序 + 虚拟数位板后端；详见发布页） |
+| 版本 | **v1.11.9**（安装程序 + 虚拟数位板后端；详见发布页） |
 | 平台 | Windows 10 / 11 x64（Windows 11 26200 实测） |
 | 运行方式 | 单文件自包含 exe，无需安装 .NET；日常使用不需要管理员权限 |
 | 许可 | **MIT**，免费开源；第三方组件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
@@ -325,6 +325,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 
 ## 发布说明（按版本）
 
+- [docs/RELEASE-NOTES-v1.11.9.md](docs/RELEASE-NOTES-v1.11.9.md) — 托盘菜单补上「暂停映射/恢复映射」（热键被占用时的提示终于指向真东西）
 - [docs/RELEASE-NOTES-v1.11.8.md](docs/RELEASE-NOTES-v1.11.8.md) — 全量自检 10 项 + 验收通过；文档同步首屏的当前行为
 - [docs/RELEASE-NOTES-v1.11.7.md](docs/RELEASE-NOTES-v1.11.7.md) — 首屏只剩一句话说"下一步"，重复的首次运行说明收回到只在异常状态出现
 - [docs/RELEASE-NOTES-v1.11.6.md](docs/RELEASE-NOTES-v1.11.6.md) — "下一步做什么"提到首屏最上方：一张卡、一句话、一个按钮

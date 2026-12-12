@@ -62,6 +62,9 @@ public partial class MainWindow : Window
     private long _lastStatsPenWrites;
     private bool _lastTouchpadEnabled = true;
     private Forms.NotifyIcon? _tray;
+
+    /// <summary>Tray counterpart of the emergency hotkey; null until the tray is built.</summary>
+    private Forms.ToolStripMenuItem? _trayPauseItem;
     private readonly Dictionary<string, Forms.ToolStripMenuItem> _trayModeItems = new(StringComparer.OrdinalIgnoreCase);
     private readonly DispatcherTimer _activationTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };
     private ForegroundApplicationMonitor? _foregroundMonitor;
@@ -305,6 +308,13 @@ public partial class MainWindow : Window
         AddTrayMode(modeMenu, ActivationPolicy.AlwaysOff, "总是关闭");
         menu.Items.Add(modeMenu);
         menu.Items.Add(new Forms.ToolStripSeparator());
+
+        // The hotkey verdict tells the player "pause from the tray menu when Ctrl+Alt+F12 is taken". Until now
+        // that menu had no such item, so the advice pointed at nothing.
+        _trayPauseItem = new Forms.ToolStripMenuItem("暂停映射") { CheckOnClick = false };
+        _trayPauseItem.Click += (_, _) => Dispatcher.BeginInvoke(new Action(ToggleEmergencyPause));
+        menu.Items.Add(_trayPauseItem);
+
         menu.Items.Add("检查更新…", null,
             (_, _) => Dispatcher.BeginInvoke(new Action(() => _ = CheckForUpdatesAsync(trayInitiated: true))));
         menu.Items.Add("退出", null, (_, _) => Dispatcher.BeginInvoke(new Action(ExitApplication)));
@@ -341,6 +351,24 @@ public partial class MainWindow : Window
         }
 
         return System.Drawing.SystemIcons.Application;
+    }
+
+    /// <summary>The same flag the hotkey flips, reachable without the hotkey.</summary>
+    private void ToggleEmergencyPause()
+    {
+        TouchpadControl.Enabled = !TouchpadControl.Enabled;
+        UpdateTrayPauseItem();
+        UpdateActivationStatus();
+    }
+
+    private void UpdateTrayPauseItem()
+    {
+        if (_trayPauseItem is null)
+            return;
+
+        var paused = !TouchpadControl.Enabled;
+        _trayPauseItem.Text = paused ? "恢复映射" : "暂停映射";
+        _trayPauseItem.Checked = paused;
     }
 
     private void AddTrayMode(Forms.ToolStripMenuItem parent, string mode, string label)
@@ -640,6 +668,7 @@ public partial class MainWindow : Window
             : hasOutput ? "工作中" : "仅预览";
         StatusDot.Fill = _serviceActive && !mappingPaused && hasOutput ? OkDotBrush : PauseDotBrush;
         HeaderReasonText.Text = DescribeActivationReason();
+        UpdateTrayPauseItem();
 
         ActivationModeSummary.Text = $"当前模式：{mode}";
         ActivationStateText.Text = !_serviceActive
