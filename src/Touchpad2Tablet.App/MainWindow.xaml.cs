@@ -100,6 +100,12 @@ public partial class MainWindow : Window
     /// <summary>A pen write slower than this is worth a log line; anything below is normal device latency.</summary>
     private const double SlowPenWriteMilliseconds = 4;
 
+    /// <summary>Longest gap between two pen writes this session, in milliseconds.</summary>
+    private int _longestPenGapMs;
+
+    /// <summary>Pen writes slower than the threshold this session.</summary>
+    private long _slowPenWrites;
+
     /// <summary>Tick of the last slow-write line, so a stuck device cannot fill the log.</summary>
     private long _lastSlowWriteLogTick;
 
@@ -2019,6 +2025,7 @@ public partial class MainWindow : Window
             return;
 
         _lastSlowWriteLogTick = now;
+        Interlocked.Increment(ref _slowPenWrites);
         AppLog.Write($"slow pen write: {elapsedMs:F1} ms (threshold {SlowPenWriteMilliseconds} ms)");
     }
 
@@ -2133,7 +2140,16 @@ public partial class MainWindow : Window
 
                     TouchpadControl.NotifyAbsoluteOutput();
                     UpdateGate(gateMapped);
-                    _lastPenWriteTick = Environment.TickCount64;
+                    var wroteAt = Environment.TickCount64;
+                    var previousWrite = _lastPenWriteTick;
+                    if (previousWrite != 0)
+                    {
+                        var gap = (int)Math.Min(int.MaxValue, wroteAt - previousWrite);
+                        if (gap > _longestPenGapMs)
+                            _longestPenGapMs = gap;
+                    }
+
+                    _lastPenWriteTick = wroteAt;
                     _penHeldStale = false;
                     _staleContactNoted = false;
                     Interlocked.Increment(ref _singleFrames);
@@ -2408,6 +2424,18 @@ public partial class MainWindow : Window
         else
         {
             rows.Add(new CheckRow(2, "没有连上兼容的 VMulti 虚拟笔：点「高级设置」里的「刷新并重连」，或改用虚拟数位板后端。"));
+        }
+
+        // 3. This session's numbers: "it feels laggy" is not something anyone can act on.
+        if (_serviceActive && (Interlocked.Read(ref _penWrites) > 0 || Interlocked.Read(ref _slowPenWrites) > 0))
+        {
+            var stats = new SessionStats(
+                Interlocked.Read(ref _singleFrames) + Interlocked.Read(ref _multiFrames),
+                Interlocked.Read(ref _penWrites),
+                Interlocked.Read(ref _slowPenWrites),
+                _longestPenGapMs);
+
+            rows.Add(new CheckRow(stats.SlowWrites == 0 ? 0 : 1, stats.Summarize()));
         }
 
         // 3. Activation mode
@@ -3421,6 +3449,8 @@ public partial class MainWindow : Window
         _captureStartedAtUtc = null;
         _captureStartedCpuMs = null;
         TouchpadControl.Enabled = true;
+        _longestPenGapMs = 0;
+        Interlocked.Exchange(ref _slowPenWrites, 0);
         Volatile.Write(ref _lastPublished, null);
         Interlocked.Increment(ref _publishedSessionId);
 
