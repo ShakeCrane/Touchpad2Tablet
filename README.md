@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| 版本 | **v1.8.84**（安装程序 + 虚拟数位板后端；详见发布页） |
+| 版本 | **v1.8.85**（安装程序 + 虚拟数位板后端；详见发布页） |
 | 平台 | Windows 10 / 11 x64（Windows 11 26200 实测） |
 | 运行方式 | 单文件自包含 exe，无需安装 .NET；日常使用不需要管理员权限 |
 | 许可 | **MIT**，免费开源；第三方组件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
@@ -283,6 +283,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — 虚拟笔报告协议与实测结论
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — 虚拟数位板身份选择、驱动路线与参数映射
 - [docs/research/](docs/research/) — osu!lazer / osu!stable 输入链与 Windows 绝对笔注入调研
+- [docs/RELEASE-NOTES-v1.8.85.md](docs/RELEASE-NOTES-v1.8.85.md) — 实测跨日日志修剪：13 个文件一次修剪到 5 个，先删最旧（B7 转实测）
 - [docs/RELEASE-NOTES-v1.8.84.md](docs/RELEASE-NOTES-v1.8.84.md) — 触摸板被拔掉/禁用时，报告里现在有 `device-disappeared`（schema 12）
 - [docs/RELEASE-NOTES-v1.8.83.md](docs/RELEASE-NOTES-v1.8.83.md) — 用修好的安装包实测卸载：自启项消失、程序移除、用户数据保留（B10 转为实测）
 - [docs/RELEASE-NOTES-v1.8.82.md](docs/RELEASE-NOTES-v1.8.82.md) — 实测开机自启的注册表值；发现并修掉"卸载后自启项残留"的问题
