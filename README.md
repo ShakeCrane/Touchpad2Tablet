@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| 版本 | **v1.8.38**（安装程序 + 虚拟数位板后端；详见发布页） |
+| 版本 | **v1.8.39**（安装程序 + 虚拟数位板后端；详见发布页） |
 | 平台 | Windows 10 / 11 x64（Windows 11 26200 实测） |
 | 运行方式 | 单文件自包含 exe，无需安装 .NET；日常使用不需要管理员权限 |
 | 许可 | **MIT**，免费开源；第三方组件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
@@ -234,6 +234,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — 虚拟笔报告协议与实测结论
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — 虚拟数位板身份选择、驱动路线与参数映射
 - [docs/research/](docs/research/) — osu!lazer / osu!stable 输入链与 Windows 绝对笔注入调研
+- [docs/RELEASE-NOTES-v1.8.39.md](docs/RELEASE-NOTES-v1.8.39.md) — 两个 `async void` 安装处理器加护栏；新增源码卫生测试（可空委托、async void）并附反向验证
 - [docs/RELEASE-NOTES-v1.8.38.md](docs/RELEASE-NOTES-v1.8.38.md) — 修端口冲突时的 NullReferenceException（应为 10048）；降级链路四处一致并附实测
 - [docs/RELEASE-NOTES-v1.8.37.md](docs/RELEASE-NOTES-v1.8.37.md) — 报告升到 schema 7：`runtime.effectiveBackend` 说明实际生效的后端，并新增 `backend-fallback` 结论
 - [docs/RELEASE-NOTES-v1.8.36.md](docs/RELEASE-NOTES-v1.8.36.md) — 修"术语解释落进代码块"；直接回答"要不要装驱动"；补"借用型号标识不等于绕过反作弊"
