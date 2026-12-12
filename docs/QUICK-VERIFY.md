@@ -44,7 +44,7 @@
 
 | 看到的 | 说明 | 下一步 |
 |---|---|---|
-| `1.12.4.0` 这类四段号 | 正常 | 继续第 2 步 |
+| `1.12.5.0` 这类四段号 | 正常 | 继续第 2 步 |
 | 报"找不到路径" | 用的是便携版，或装到了别处 | 用便携版：直接看 zip 里那个 exe 的属性；或搜 `Touchpad2Tablet.exe` |
 | 版本号比 Release 页旧 | 装的是旧包 | 重新下载最新 setup 覆盖安装（配置与日志会保留） |
 
@@ -313,7 +313,8 @@ powershell -ExecutionPolicy Bypass -File tools\verify-verdict.ps1 -FromClipboard
 | `tools\report-summary-check.ps1 [-Exe path]` |
 | `tools\report-folder-check.ps1 [-Exe path]` |
 | `tools\first-run-dump.ps1 [-Exe path]` |
-| `tools\player-view-dump.ps1 [-Exe path]` | 逐个页签导出玩家能看到的全部句子 + 报告摘要与结论，用于"通读找不自洽" | 删掉配置（含 .bak）后启动，打印首屏可见文字与按钮——用于核对"首次运行"体验 | 生成报告后核对：报告落盘的目录与程序所说的目录一致 | 真实生成一份报告，断言它开头有一句中文总结（schema 14） | 延迟抬笔改动后的冒烟：进程存活、日志无帧错误 | 白/黑名单的「移除」在未选中时应为禁用（不留"点了没反应"） | 观察窗后首屏按钮是否变成"复制这段结论" |
+| `tools\player-view-dump.ps1 [-Exe path]` |
+| `tools\footer-status-check.ps1 [-Exe path]` | 触发一条状态栏消息后等 10 秒，确认它消失（无法触发时返回 3 INCONCLUSIVE） | 逐个页签导出玩家能看到的全部句子 + 报告摘要与结论，用于"通读找不自洽" | 删掉配置（含 .bak）后启动，打印首屏可见文字与按钮——用于核对"首次运行"体验 | 生成报告后核对：报告落盘的目录与程序所说的目录一致 | 真实生成一份报告，断言它开头有一句中文总结（schema 14） | 延迟抬笔改动后的冒烟：进程存活、日志无帧错误 | 白/黑名单的「移除」在未选中时应为禁用（不留"点了没反应"） | 观察窗后首屏按钮是否变成"复制这段结论" |
 | `tools\switch-test.ps1` |
 | `tools\lock-unlock-check.ps1 -Mark / -Check` | 锁屏前后取证：进程是否存活、日志有无异常；未锁屏时返回 INCONCLUSIVE | 三个命令行开关（`--safe` / `--trace-reports` / `--probe`）是否按文档工作 |
 
