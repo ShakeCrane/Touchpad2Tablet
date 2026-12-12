@@ -102,6 +102,7 @@
 | A83 | 本次会话的两个数字也进了报告 | `runtime.longestPenGapMs` 与 `runtime.slowPenWrites` 现在随报告一起发出，并各自有 `notes` 解释与 4.5 节字段行。上一版因为"位置参数记录要改 45 个参数"而放弃，这次改用 **init 成员 + 对象初始化器**，构造函数一行未动 | `dotnet test`（`RuntimeFieldDocumentationTests`、`ReportFieldNotesTests`） |
 | A84 | 每个命令行开关都被文档提到，且文档不虚构开关 | 应用解析 4 个开关（`--minimized` / `--trace-reports` / `--safe` / `--probe`），`QUICK-VERIFY` 的工具表原来一个都没写。现在四条都写清用途；测试双向核对：**代码里有但文档没写**、**文档写了但代码没有**，两个方向都会失败 | `dotnet test`（`CommandLineFlagTests`） |
 | A85 | 文档里的四个开关**真的按文档行为** | 写完文档后实测：`--minimized` 启动 6 秒后**进程存活且 MainWindowHandle=0**、`--trace-reports` 存活且日志出现 `launched with --trace-reports`、`--probe` **自行退出**（exit 0）。脚本 `tools\switches-check.ps1` 保留这三个断言。（第一次跑时脚本误报 `--trace-reports` 没写日志——原因是它按"行号偏移"读日志，而日志文件恰好在两次读取之间轮转了；改成读最新文件尾部后通过。） | `tools\switches-check.ps1` |
+| A86 | 6 分钟驻留窗口内没有增长趋势 | `tools\residency-sample.ps1` 按 pid 采样 13 次（60 s 间隔）：工作集 205.6 → 206.1 MB、私有 130.1 → 129.9 MB（平），句柄 792 → 784、线程 37 → 33（**下降**），CPU ≈ 0.1 % 单核。文档明确写"窗口内平，不作为长期结论"，并给出 1 小时采样命令 | `docs\TIMINGS.md` 3.45 节、`tools\residency-sample.ps1` |
 
 ## B. 仅代码级（**没有**在本机跑过）
 
