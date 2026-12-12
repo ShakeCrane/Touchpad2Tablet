@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| 版本 | **v1.8.56**（安装程序 + 虚拟数位板后端；详见发布页） |
+| 版本 | **v1.8.57**（安装程序 + 虚拟数位板后端；详见发布页） |
 | 平台 | Windows 10 / 11 x64（Windows 11 26200 实测） |
 | 运行方式 | 单文件自包含 exe，无需安装 .NET；日常使用不需要管理员权限 |
 | 许可 | **MIT**，免费开源；第三方组件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
@@ -235,6 +235,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — 虚拟笔报告协议与实测结论
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — 虚拟数位板身份选择、驱动路线与参数映射
 - [docs/research/](docs/research/) — osu!lazer / osu!stable 输入链与 Windows 绝对笔注入调研
+- [docs/RELEASE-NOTES-v1.8.57.md](docs/RELEASE-NOTES-v1.8.57.md) — 把 660 行附属类型从 `MainWindow` 搬进三个新文件（4550 → 3887 行），行为不变
 - [docs/RELEASE-NOTES-v1.8.56.md](docs/RELEASE-NOTES-v1.8.56.md) — 15 分钟清单新增"某项失败去哪查"对照表
 - [docs/RELEASE-NOTES-v1.8.55.md](docs/RELEASE-NOTES-v1.8.55.md) — 自检增至 10 项：数字漂移与文档链接成为默认阶段
 - [docs/RELEASE-NOTES-v1.8.54.md](docs/RELEASE-NOTES-v1.8.54.md) — 新增文档链接检查（221 条全有效、0 孤儿）并修掉一个没人引用的文档

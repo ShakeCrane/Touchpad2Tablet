@@ -1,0 +1,412 @@
+using AsusTouchpad;
+using Microsoft.Win32;
+using System.Diagnostics;
+using System.IO;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Threading;
+using Touchpad2Tablet.Core.Hid;
+using Touchpad2Tablet.Core.Input;
+using Touchpad2Tablet.Core.Diagnostics;
+using Touchpad2Tablet.Core.Mapping;
+using Touchpad2Tablet.Core.Output;
+using Touchpad2Tablet.Core.Settings;
+using Touchpad2Tablet.VirtualTablet;
+using WpfListBox = System.Windows.Controls.ListBox;
+using MediaBrush = System.Windows.Media.Brush;
+using MediaBrushes = System.Windows.Media.Brushes;
+using Ellipse = System.Windows.Shapes.Ellipse;
+using RadioButton = System.Windows.Controls.RadioButton;
+using Forms = System.Windows.Forms;
+
+namespace Touchpad2Tablet.App;
+
+/// <summary>
+/// Everything the diagnostic report is made of, kept out of the window so the data shapes and the serialiser can
+/// be read (and reasoned about) without scrolling through UI code.
+/// </summary>
+internal sealed record PublishedSample(
+    ushort NormalizedU16X, ushort NormalizedU16Y,
+    uint RawUsageX, uint RawUsageY,
+    double Mapped01X, double Mapped01Y,
+    double Published01X, double Published01Y,
+    string Backend, bool Tip, int SessionGeneration, string? DevicePath, DateTimeOffset AtUtc);
+
+/// <summary>Result of the user-invoked observation window, carried into the report.</summary>
+internal sealed record DiagnosticDiagnoseSample(
+    DateTimeOffset AtUtc,
+    string Severity,
+    string Code,
+    string Message,
+    long Frames,
+    long WithContact,
+    long EmptyFrames,
+    long SingleFrames,
+    long MultiFrames,
+    int? ReportLength);
+
+/// <summary>Live state at the moment the report was produced, so it can explain "it does nothing".</summary>
+internal sealed record DiagnosticRuntime(
+    bool Capturing,
+    string OutputBackend,
+    string VirtualTabletState,
+    string SelectedDeviceName,
+    int DeviceCount,
+    long Frames,
+    long SingleFrames,
+    long MultiFrames,
+    long PenWrites,
+    long GateSuppressed,
+    long GatePassed,
+    long GatePromoted,
+    string GateState,
+    string? LastInputError,
+    DateTimeOffset? CaptureStartedAtUtc,
+    string? ReceiverStartupError,
+    bool ServiceActive,
+    bool TestListening,
+    bool EmergencyPaused,
+    bool ReceiverAlive,
+    PublishedSample? Published,
+    int SessionGeneration,
+    /// <summary>The backend actually in use; differs from the configured one during a temporary fallback.</summary>
+    string EffectiveBackend,
+    bool GateAvailable,
+    long GateAwayFromPen,
+    long GatePromotedButtons,
+    long GateAtPen,
+    double ActivationLatencyMs,
+    double DeactivationLatencyMs,
+    double ProcessCpuMs,
+    double SessionCpuMs,
+    int ThreadCount,
+    int HandleCount,
+    double WorkingSetMb,
+    double PrivateMb);
+
+internal static class DiagnosticReportService
+{
+    public static (string Json, string FilePath) Generate(
+        AppSettings settings,
+        IReadOnlyCollection<TouchpadDevice> devices,
+        DiagnosticRuntime? runtime = null,
+        byte[]? firstRawReport = null,
+        ContactReport? contactReport = null,
+        IReadOnlyList<DiagnosticFinding>? verdict = null,
+        DiagnosticDiagnoseSample? diagnose = null)
+    {
+        var version = Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "0.1.0";
+        var report = new
+        {
+            schemaVersion = 9,
+            generatedAtUtc = DateTimeOffset.UtcNow,
+            application = new { name = "Touchpad2Tablet", version },
+            system = new
+            {
+                os = RuntimeInformation.OSDescription,
+                osVersion = Environment.OSVersion.Version.ToString(),
+                framework = RuntimeInformation.FrameworkDescription,
+                architecture = RuntimeInformation.OSArchitecture.ToString()
+            },
+            touchpads = devices.Select(device => new
+            {
+                name = device.Name,
+                vendorId = $"0x{device.Vendor:X4}",
+                productId = $"0x{device.Product:X4}",
+                // Raw Input only hands us PTP devices, so the top-level collection is Digitizer/TouchPad
+                // by construction. Named as expected values so the report never looks like a measurement.
+                expectedUsagePage = "0x000D",
+                expectedUsage = "0x0005",
+                inputReportLength = device.InputLength,
+                physicalWidthMm = device.Width,
+                physicalHeightMm = device.Height,
+                // Which one the app is listening to, and whether it is the integrated panel or a USB
+                // receiver: two "touchpads" in a report without that distinction cannot be triaged.
+                selected = string.Equals(device.Path, settings.SelectedDevicePath, StringComparison.OrdinalIgnoreCase),
+                connection = device.Path.Contains("VID_", StringComparison.OrdinalIgnoreCase)
+                    ? "usb"
+                    : "integrated (HIDI2C)",
+                structure = new
+                {
+                    contactLinks = device.Axes.Where(a => a.Usage == 0x30).Select(a => a.Link).Distinct().Count(),
+                    reportIds = device.Fields.Select(f => (int)f.Report).Distinct().ToArray(),
+                    fieldCount = device.Fields.Count,
+                    hasTipSwitch = device.Fields.Any(f => f.Page == 0x0D && f.Usage == 0x42 && f.Button),
+                    hasContactId = device.Fields.Any(f => f.Page == 0x0D && f.Usage == 0x51 && !f.Button),
+                    hasContactCount = device.Fields.Any(f => f.Page == 0x0D && f.Usage == 0x54 && !f.Button),
+                    hasConfidence = device.Fields.Any(f => f.Page == 0x0D && f.Usage == 0x47 && f.Button),
+                    hasScanTime = device.Fields.Any(f => f.Page == 0x0D && f.Usage == 0x56 && !f.Button)
+                },
+                observed = new
+                {
+                    rawReports = device.RawReports,
+                    framesDecoded = device.FramesDecoded,
+                    framesWithNoContacts = device.EmptyFrames,
+                    maxContactsSeen = device.MaxContactsSeen,
+
+                    // Why reports never reached the decoder.
+                    shortPackets = device.ShortPackets,
+                    handleMismatchDrops = device.HandleMismatchDrops,
+                    malformedReports = device.MalformedReports,
+                    unexpectedReportLengths = device.UnexpectedReportLengths,
+
+                    // Why the decoder produced nothing, by branch.
+                    noMatchingSlots = device.NoMatchingSlots,
+                    noContactCountField = device.NoContactCountField,
+                    noContactCountValue = device.NoContactCountValue,
+                    reportIdFallbackUsed = device.DecodeReportIds,
+
+                    // Frame assembly: the counts these devices disagree about.
+                    impossibleCounts = device.Frames.ImpossibleCounts,
+                    // These two are expected conditions on some hardware, not faults: they are named for
+                    // what was observed so a reader does not hunt for a bug that is not there.
+                    duplicateContactsIgnored = device.Frames.DuplicateContactsIgnored,
+                    declaredCountMismatches = device.Frames.DeclaredCountMismatches,
+                    slotUsagesFailed = device.SlotUsagesFailed,
+                    slotValueMissing = device.SlotValueMissing,
+                    reportsWithNoDecodableContact = device.NoContactsDecoded,
+
+                    firstReportAtUtc = device.FirstReportAtUtc,
+                    lastReportAtUtc = device.LastReportAtUtc,
+
+                    // Descriptor summary: tells two touchpads that look alike apart, and says whether the
+                    // contact fields live in one link collection or many.
+                    descriptor = new
+                    {
+                        // Stable across machines: derived from the field list, not from the local HID parser.
+                        fieldSignature = device.Signature,
+                        // Nodes in the whole descriptor; the per-contact count is structure.contactLinks.
+                        linkCollectionNodes = device.LinkCollectionNodes,
+                        declaredInputBytes = device.DeclaredInputBytes,
+                        // Declared versus seen: a device whose buffer omits the report id shows one byte less.
+                        observedInputBytes = device.ObservedReportLength,
+                        reportIdPrefixPresent = device.DeclaredInputBytes == 0 || device.ObservedReportLength is null
+                            ? (bool?)null
+                            : device.DeclaredInputBytes == device.ObservedReportLength
+                    },
+
+                    // Raw usage next to what it was mapped to: a "pointer is in the wrong place" report is
+                    // only actionable when both sides of the conversion are visible.
+                    lastSample = device.LastRawX is null ? null : new
+                    {
+                        rawX = device.LastRawX,
+                        rawY = device.LastRawY,
+                        normalizedX = device.LastNormalizedX,
+                        normalizedY = device.LastNormalizedY,
+                        declaredAxisMinX = device.LastAxisMinX,
+                        declaredAxisMaxX = device.LastAxisMaxX
+                    }
+                },
+                axes = device.Axes.Select(axis => new
+                {
+                    axis.Link,
+                    usage = $"0x{axis.Usage:X4}",
+                    axis.Min,
+                    axis.Max,
+                    axis.PhysicalMin,
+                    axis.PhysicalMax,
+                    axis.Units,
+                    axis.Exponent,
+                    axis.ReportId,
+                    axis.BitSize
+                }).ToArray()
+            }).ToArray(),
+            settings = new
+            {
+                areaLeft = settings.AreaLeft,
+                areaTop = settings.AreaTop,
+                areaWidth = settings.AreaWidth,
+                areaHeight = settings.AreaHeight,
+                invertX = settings.InvertX,
+                invertY = settings.InvertY,
+                startWithWindows = settings.StartWithWindows,
+                startMinimized = settings.StartMinimized,
+                closeToTray = settings.CloseToTray,
+                activationMode = settings.ActivationMode,
+                selectedDevicePath = settings.SelectedDevicePath,
+                tipDownOnContact = settings.TipDownOnContact,
+                suppressNativeMouseMove = settings.SuppressNativeMouseMove,
+                outputBackend = settings.OutputBackend,
+                outputMonitorMode = settings.OutputMonitorMode,
+                rotationDegrees = settings.RotationDegrees,
+                penPressure = settings.PenPressure,
+                usbipClientFound = VirtualTabletBackend.ClientPath is not null
+            },
+            // One word first: per-item verdicts alone make "nothing is wrong" look like "many notes".
+            status = DiagnosticAnalyzer.OverallStatus(verdict ?? Array.Empty<DiagnosticFinding>()),
+            counts = new
+            {
+                high = verdict?.Count(f => f.Severity == DiagnosticAnalyzer.High) ?? 0,
+                medium = verdict?.Count(f => f.Severity == DiagnosticAnalyzer.Medium) ?? 0,
+                info = verdict?.Count(f => f.Severity == DiagnosticAnalyzer.Info) ?? 0
+            },
+            // The observation window's numbers, structured, so a reader can check the conclusion instead of
+            // trusting the sentence it produced.
+            diagnose = diagnose is { } sample
+                ? new
+                {
+                    atUtc = sample.AtUtc,
+                    severity = sample.Severity,
+                    code = sample.Code,
+                    message = sample.Message,
+                    frames = sample.Frames,
+                    framesWithContact = sample.WithContact,
+                    emptyFrames = sample.EmptyFrames,
+                    singleFrames = sample.SingleFrames,
+                    multiFrames = sample.MultiFrames,
+                    reportLength = sample.ReportLength
+                }
+                : null,
+            verdict = verdict?.Select(finding => new
+            {
+                severity = finding.Severity,
+                code = finding.Code,
+                message = finding.Message
+            }).ToArray(),
+            inputRegistration = new
+            {
+                attempted = TouchpadReceiver.LastRegistration.Attempted,
+                succeeded = TouchpadReceiver.LastRegistration.Succeeded,
+                win32Error = TouchpadReceiver.LastRegistration.Win32Error
+            },
+            discovery = new
+            {
+                rawDevices = TouchpadDiscovery.RawDevices,
+                nonHidDevices = TouchpadDiscovery.NonHidDevices,
+                hidDevices = TouchpadDiscovery.HidDevices,
+                accepted = TouchpadDiscovery.Accepted,
+                discoveredAtUtc = TouchpadDiscovery.DiscoveredAtUtc,
+                rejectedCount = TouchpadDiscovery.Rejected.Count + TouchpadDiscovery.RejectedNotListed,
+                rejectedNotListed = TouchpadDiscovery.RejectedNotListed,
+                rejected = TouchpadDiscovery.Rejected.ToArray()
+            },
+            runtime = runtime is null ? null : new
+            {
+                capturing = runtime.Capturing,
+                outputBackend = runtime.OutputBackend,
+                virtualTablet = runtime.VirtualTabletState,
+                selectedDevice = runtime.SelectedDeviceName,
+                deviceCount = runtime.DeviceCount,
+                mouseFilter = runtime.GateState,
+                frames = runtime.Frames,
+                singleFrames = runtime.SingleFrames,
+                multiFrames = runtime.MultiFrames,
+                penWrites = runtime.PenWrites,
+                gateSuppressed = runtime.GateSuppressed,
+                gatePassed = runtime.GatePassed,
+                gatePromoted = runtime.GatePromoted,
+                effectiveBackend = runtime.EffectiveBackend,
+                gateAvailable = runtime.GateAvailable,
+                // Every suppression should be attributable; a report where the parts do not add up means the
+                // filter has a path nobody documented.
+                gateAwayFromPen = runtime.GateAwayFromPen,
+                gatePromotedButtons = runtime.GatePromotedButtons,
+                gateAtPen = runtime.GateAtPen,
+                // What the player actually feels: focus change -> pen available (and the reverse).
+                activationLatencyMs = runtime.ActivationLatencyMs < 0 ? (double?)null : Math.Round(runtime.ActivationLatencyMs, 0),
+                deactivationLatencyMs = runtime.DeactivationLatencyMs < 0 ? (double?)null : Math.Round(runtime.DeactivationLatencyMs, 0),
+                lastInputError = runtime.LastInputError,
+                captureStartedAtUtc = runtime.CaptureStartedAtUtc,
+                receiverStartupError = runtime.ReceiverStartupError,
+                serviceActive = runtime.ServiceActive,
+                testListening = runtime.TestListening,
+                emergencyPaused = runtime.EmergencyPaused,
+                receiverAlive = runtime.ReceiverAlive,
+                // Our own cost, so "the game drops frames" can be answered with a number instead of a guess.
+                processCpuMs = Math.Round(runtime.ProcessCpuMs, 0),
+                sessionCpuMs = Math.Round(runtime.SessionCpuMs, 0),
+                threadCount = runtime.ThreadCount,
+                handleCount = runtime.HandleCount,
+                workingSetMb = runtime.WorkingSetMb,
+                privateMb = runtime.PrivateMb
+            },
+            lastPublished = runtime?.Published is { } published
+                ? new
+                {
+                    rawUsageX = published.RawUsageX,
+                    rawUsageY = published.RawUsageY,
+                    normalizedU16X = published.NormalizedU16X,
+                    normalizedU16Y = published.NormalizedU16Y,
+                    mapped01X = Math.Round(published.Mapped01X, 5),
+                    mapped01Y = Math.Round(published.Mapped01Y, 5),
+                    published01X = Math.Round(published.Published01X, 5),
+                    published01Y = Math.Round(published.Published01Y, 5),
+                    backend = published.Backend,
+                    tip = published.Tip,
+                    devicePathSelected = published.DevicePath is not null,
+                    atUtc = published.AtUtc,
+                    outputMonitorMode = settings.OutputMonitorMode,
+                    outputMonitorIndex = settings.OutputMonitorIndex,
+                    stale = published.SessionGeneration != runtime.SessionGeneration
+                }
+                : null,
+            firstDecodedContactReport = contactReport is { } contactSample
+                ? new
+                {
+                    length = contactSample.Bytes.Length,
+                    points = contactSample.Points,
+                    atUtc = contactSample.AtUtc,
+                    hex = System.Convert.ToHexString(
+                        contactSample.Bytes.AsSpan(0, Math.Min(contactSample.Bytes.Length, 64)))
+                }
+                : null,
+            firstRawReport = firstRawReport is { Length: > 0 }
+                ? new
+                {
+                    length = firstRawReport.Length,
+                    hex = System.Convert.ToHexString(firstRawReport.AsSpan(0, Math.Min(firstRawReport.Length, 64)))
+                }
+                : null,
+            privacy = new
+            {
+                // The settings block carries the selected device path and lastSample carries coordinates;
+                // claiming otherwise in the same document would be a lie.
+                devicePathsIncluded = true,
+                foregroundApplicationPathsIncluded = false,
+                applicationRuleListsIncluded = false,
+                serialNumbersIncluded = false,
+                userNameIncluded = false,
+                machineNameIncluded = false,
+                rawInputReportsIncluded = firstRawReport is { Length: > 0 },
+                touchCoordinatesIncluded = true,
+                networkInformationIncluded = false
+            }
+        };
+
+        var json = JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true });
+        var reportDirectory = Path.Combine(SettingsStore.DirectoryPath, "Reports");
+        Directory.CreateDirectory(reportDirectory);
+        var fileName = $"Touchpad2Tablet-diagnostic-{DateTime.UtcNow:yyyyMMdd-HHmmss}.json";
+        var filePath = Path.Combine(reportDirectory, fileName);
+        File.WriteAllText(filePath, json, new UTF8Encoding(false));
+        return (json, filePath);
+    }
+}
+
+internal static class ReportSubmissionService
+{
+    public static string BuildIssueUrl(IReadOnlyCollection<TouchpadDevice> devices)
+    {
+        var device = devices.FirstOrDefault();
+        var title = device is null
+            ? "[Compatibility] No Precision Touchpad detected"
+            : $"[Compatibility] {device.Name} ({device.Vendor:X4}:{device.Product:X4})";
+        var version = Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "unknown";
+        var body =
+            "## What happened?\n\n<!-- Describe what does not work. -->\n\n"
+            + "## Expected behavior\n\n<!-- What did you expect? -->\n\n"
+            + "## Diagnostic report\n\nPlease attach the JSON diagnostic report generated by Touchpad2Tablet. "
+            + "The app does not upload it automatically; review the report locally and attach it yourself.\n\n"
+            + $"- App version: {version}\n- Detected Precision Touchpads: {devices.Count}\n";
+
+        return "https://github.com/ShakeCrane/Touchpad2Tablet/issues/new?title="
+            + Uri.EscapeDataString(title)
+            + "&body="
+            + Uri.EscapeDataString(body);
+    }
+}
