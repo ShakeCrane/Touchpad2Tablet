@@ -206,6 +206,8 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 
 ## 开发文档
 
+- [docs/TIMINGS.md](docs/TIMINGS.md) — 时序基线：激活 / 挂载 / 切换 / 每帧成本，含条件与异常判读
+- [docs/QUICK-VERIFY.md](docs/QUICK-VERIFY.md) — 拿到新机器 15 分钟清单
 - [docs/VERIFY.md](docs/VERIFY.md) — 自己复核每一条验收（命令 + 期望输出）
 - [docs/PROJECT-STATUS.md](docs/PROJECT-STATUS.md) — 支持边界与未验证项（给接手的人看）
 - [docs/UPSTREAM-NOTES.md](docs/UPSTREAM-NOTES.md) — 读 osu!framework 源码得到的上游行为（设备选择、无静默超时、压力滞回、区域默认值）
@@ -213,6 +215,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — 虚拟笔报告协议与实测结论
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — 虚拟数位板身份选择、驱动路线与参数映射
 - [docs/research/](docs/research/) — osu!lazer / osu!stable 输入链与 Windows 绝对笔注入调研
+- [docs/RELEASE-NOTES-v1.8.32.md](docs/RELEASE-NOTES-v1.8.32.md) — 新增 `docs/TIMINGS.md`：把激活/挂载/切换/每帧成本集中成基线表，附异常判读
 - [docs/RELEASE-NOTES-v1.8.31.md](docs/RELEASE-NOTES-v1.8.31.md) — 切换后端的中断实测：切到数位板 0.37s（挂载成本），切回虚拟笔 0.05s
 - [docs/RELEASE-NOTES-v1.8.30.md](docs/RELEASE-NOTES-v1.8.30.md) — 游戏运行中的每帧成本实测：p95 22.2µs，仍有 360 倍余量
 - [docs/RELEASE-NOTES-v1.8.29.md](docs/RELEASE-NOTES-v1.8.29.md) — `frame-pipeline rate` 量出每帧成本 p95=16.6µs，是 125Hz 报告间隔的 482 倍余量

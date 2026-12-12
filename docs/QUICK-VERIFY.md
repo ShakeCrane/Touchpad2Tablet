@@ -101,5 +101,7 @@ powershell -ExecutionPolicy Bypass -File tools\self-check.ps1 -IncludeAppCycle
 例如 `not-activated` 必须伴随 `capturing=false`、`never-in-contact` 必须伴随
 `framesDecoded > 0 且 framesWithNoContacts == framesDecoded`。
 
+如果反馈是"慢"而不是"不动"，先对照 [TIMINGS.md](TIMINGS.md) 的基线再判断是否异常。
+
 结论的证据等级（实测 / 仅代码级 / 已撤回）见 [EVIDENCE.md](EVIDENCE.md)；
 锁屏、拔插、多屏等**未人工确认**的条目见 [PROJECT-STATUS.md](PROJECT-STATUS.md)。
