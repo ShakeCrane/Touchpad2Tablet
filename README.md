@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| 版本 | **v1.8.68**（安装程序 + 虚拟数位板后端；详见发布页） |
+| 版本 | **v1.8.69**（安装程序 + 虚拟数位板后端；详见发布页） |
 | 平台 | Windows 10 / 11 x64（Windows 11 26200 实测） |
 | 运行方式 | 单文件自包含 exe，无需安装 .NET；日常使用不需要管理员权限 |
 | 许可 | **MIT**，免费开源；第三方组件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
@@ -269,6 +269,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — 虚拟笔报告协议与实测结论
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — 虚拟数位板身份选择、驱动路线与参数映射
 - [docs/research/](docs/research/) — osu!lazer / osu!stable 输入链与 Windows 绝对笔注入调研
+- [docs/RELEASE-NOTES-v1.8.69.md](docs/RELEASE-NOTES-v1.8.69.md) — 审遍 17 条结论的"触发计数器"，并加两个测试保证结论必须被记录
 - [docs/RELEASE-NOTES-v1.8.68.md](docs/RELEASE-NOTES-v1.8.68.md) — 把两条"永远不可能触发"的诊断规则接上真实计数器
 - [docs/RELEASE-NOTES-v1.8.67.md](docs/RELEASE-NOTES-v1.8.67.md) — 修"观察窗结论永不过期"、给 5 个无规则代码补规则、未知代码降为提示
 - [docs/RELEASE-NOTES-v1.8.66.md](docs/RELEASE-NOTES-v1.8.66.md) — 修掉 10 处文档自相矛盾，并补上"报告字段速查"与真实首屏文案
