@@ -1,6 +1,6 @@
 # Touchpad2Tablet
 
-把笔记本的 **Windows Precision Touchpad** 变成真正可用的**绝对坐标数位板输入**。
+把笔记本的 **Windows Precision Touchpad**（触摸板）变成真正可用的**绝对坐标**输入——也就是"落点直接对应屏幕上某个位置"，而不是触摸板那种相对滑动。
 
 面向音游玩家（osu!stable / osu!lazer 优先），也适用于任何接受 Windows HID 笔或数位板的程序。
 软件常驻系统托盘，按前台程序自动挂载/卸载输出设备；不工作时对原生触摸板、实体鼠标、外接数位板
@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| 版本 | **v1.8.34**（安装程序 + 虚拟数位板后端；详见发布页） |
+| 版本 | **v1.8.35**（安装程序 + 虚拟数位板后端；详见发布页） |
 | 平台 | Windows 10 / 11 x64（Windows 11 26200 实测） |
 | 运行方式 | 单文件自包含 exe，无需安装 .NET；日常使用不需要管理员权限 |
 | 许可 | **MIT**，免费开源；第三方组件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
@@ -51,6 +51,9 @@ Precision Touchpad（Raw Input 触点）
         │
         ├─→ VMulti 虚拟笔   → Windows HID 笔（WM_POINTER + 提升鼠标）
         └─→ 虚拟数位板后端  → 真实 USB HID 数位板（USB/IP），供 OTD/lazer 识别
+
+> 名词：**OTD** = OpenTabletDriver，osu!lazer 内置的数位板驱动层；
+> **USB/IP** = 把 USB 设备通过网络协议"搬"进本机的机制，这里用来让系统以为插了一块真数位板。
 ```
 
 ## 两个输出后端
@@ -143,15 +146,6 @@ powershell -ExecutionPolicy Bypass -File tools\install-virtual-tablet.ps1
 脚本会：解析 GitHub 上**最新**发行版 → 下载 → 校验 SHA-256 与 Authenticode 签名 → 静默安装（可能需要重启）。
 **不会**关闭 Secure Boot / 内存完整性 / 驱动签名强制，也不会启用测试签名。卸载：同一脚本加 `-Uninstall`。
 
-### 从源码构建
-
-```powershell
-dotnet build src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release
-dotnet test  tests\Touchpad2Tablet.Tests\Touchpad2Tablet.Tests.csproj -c Release
-dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r win-x64 `
-  --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o staging
-```
-
 ## 快速上手
 
 1. 打开「转换范围」，确认已选中你的触摸板（会显示 VID/PID 与物理尺寸）。
@@ -216,6 +210,15 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 本项目 MIT（[LICENSE](LICENSE)）。第三方组件、许可证与源码义务见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)：
 触摸板解析复用 OpenTabletDriver（LGPL-3.0）代码，虚拟笔驱动为 vmulti，虚拟数位板依赖 usbip-win2（BSD-2-Clause，由安装脚本下载并校验）。
 
+## 从源码构建
+
+```powershell
+dotnet build src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release
+dotnet test  tests\Touchpad2Tablet.Tests\Touchpad2Tablet.Tests.csproj -c Release
+dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r win-x64 `
+  --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o staging
+```
+
 ## 开发文档
 
 - [docs/TIMINGS.md](docs/TIMINGS.md) — 时序基线：激活 / 挂载 / 切换 / 每帧成本，含条件与异常判读
@@ -227,6 +230,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — 虚拟笔报告协议与实测结论
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — 虚拟数位板身份选择、驱动路线与参数映射
 - [docs/research/](docs/research/) — osu!lazer / osu!stable 输入链与 Windows 绝对笔注入调研
+- [docs/RELEASE-NOTES-v1.8.35.md](docs/RELEASE-NOTES-v1.8.35.md) — 「从源码构建」移到文末；绝对坐标 / OTD / USB-IP 在首次出现处加了白话解释
 - [docs/RELEASE-NOTES-v1.8.34.md](docs/RELEASE-NOTES-v1.8.34.md) — 修 README 事实错误（VMulti 也要装驱动）、补许可与设备范围、把已知边界提到前面
 - [docs/RELEASE-NOTES-v1.8.33.md](docs/RELEASE-NOTES-v1.8.33.md) — 修"临时失败永久改掉后端选择"；README 版本行不再漂移（新增单测）
 - [docs/RELEASE-NOTES-v1.8.32.md](docs/RELEASE-NOTES-v1.8.32.md) — 新增 `docs/TIMINGS.md`：把激活/挂载/切换/每帧成本集中成基线表，附异常判读
