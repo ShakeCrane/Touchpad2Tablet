@@ -40,6 +40,8 @@ powershell -ExecutionPolicy Bypass -File tools\self-check.ps1
 | tablet press drag and lift | 按下→拖动→抬起后笔是否仍在范围内 |
 | virtual tablet visible | 是否被 Windows 枚举为 HID 数字化仪、并出现在 Raw Input 列表里 |
 | OpenTabletDriver sees tablet | 用 OTD 真正使用的 HidSharpCore 枚举，确认 lazer 那条链路能认到设备 |
+| docs numbers match the build | 文档里写的报告 schema、单测数是否与代码/实测一致 |
+| docs links resolve | 文档里的本地链接是否都还存在 |
 
 可选阶段（会改变机器状态，默认不跑）：
 
@@ -48,7 +50,7 @@ powershell -ExecutionPolicy Bypass -File tools\self-check.ps1 -IncludeLogRotatio
 powershell -ExecutionPolicy Bypass -File tools\self-check.ps1 -IncludeAppCycle
 ```
 
-`-SkipDevices` 可跳过需要虚拟设备的项。全部通过时退出码为 0，否则为 1 并提示日志目录。
+`-SkipDevices` 可跳过需要虚拟设备的项，`-SkipDocs` 可跳过两项文档检查。全部通过时退出码为 0，否则为 1 并提示日志目录。
 
 ## 3. 打开软件，读首屏（2 分钟）
 
