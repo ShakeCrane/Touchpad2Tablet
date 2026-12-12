@@ -1,0 +1,59 @@
+using System.Linq;
+using Touchpad2Tablet.Core.Input;
+using Xunit;
+
+namespace Touchpad2Tablet.Tests;
+
+/// <summary>
+/// A fresh profile and the "应用推荐设置" button describe the same recommendation. They used to hold two copies of the
+/// same numbers, which is how the two drift apart without anyone noticing.
+/// </summary>
+public class RecommendedSettingsTests
+{
+    [Fact]
+    public void AFreshProfileIsTheRecommendation()
+    {
+        // defaults in AppSettings are the recommendation: nothing to apply on a new install
+        var osuNames = RecommendedSettings.Whitelist;
+
+        Assert.Contains("osu!.exe", osuNames);
+        Assert.Contains("osu!lazer.exe", osuNames);
+        Assert.Equal(100, RecommendedSettings.AreaWidth);
+        Assert.Equal(100, RecommendedSettings.AreaHeight);
+        Assert.Equal(0, RecommendedSettings.RotationDegrees);
+        Assert.False(RecommendedSettings.InvertX);
+        Assert.False(RecommendedSettings.InvertY);
+        Assert.True(RecommendedSettings.SuppressNativeMouseMove);
+        Assert.Equal(ActivationPolicy.Whitelist, RecommendedSettings.ActivationMode);
+    }
+
+    [Fact]
+    public void TheButtonAndTheDefaultsReadTheSameSource()
+    {
+        var directory = new System.IO.DirectoryInfo(System.AppContext.BaseDirectory);
+        while (directory is not null && !System.IO.File.Exists(System.IO.Path.Combine(directory.FullName, "README.md")))
+            directory = directory.Parent;
+
+        Assert.NotNull(directory);
+
+        var window = System.IO.File.ReadAllText(System.IO.Path.Combine(directory!.FullName, "src",
+            "Touchpad2Tablet.App", "MainWindow.xaml.cs"));
+        var settings = System.IO.File.ReadAllText(System.IO.Path.Combine(directory.FullName, "src",
+            "Touchpad2Tablet.App", "SettingsTypes.cs"));
+
+        // no second copy of the numbers: the button must not hard-code them again
+        Assert.DoesNotContain("osu!lazer.exe", window);
+        Assert.DoesNotContain("osu!lazer.exe", settings);
+        Assert.Contains("RecommendedSettings.Whitelist", window);
+        Assert.Contains("RecommendedSettings.Whitelist", settings);
+    }
+
+    [Fact]
+    public void TheAreaIsTheWholePad()
+    {
+        Assert.Equal(0, RecommendedSettings.AreaLeft);
+        Assert.Equal(0, RecommendedSettings.AreaTop);
+        Assert.Equal(100, RecommendedSettings.AreaLeft + RecommendedSettings.AreaWidth);
+        Assert.Equal(100, RecommendedSettings.AreaTop + RecommendedSettings.AreaHeight);
+    }
+}

@@ -43,8 +43,8 @@ internal sealed class AppSettings
     public bool StartWithWindows { get; set; } = false;
     public bool StartMinimized { get; set; } = true;
     public bool CloseToTray { get; set; } = true;
-    public string ActivationMode { get; set; } = ActivationPolicy.Whitelist;
-    public List<string> WhitelistApplications { get; set; } = new() { "osu!.exe", "osu!lazer.exe", "osu-lazer.exe" };
+    public string ActivationMode { get; set; } = RecommendedSettings.ActivationMode;
+    public List<string> WhitelistApplications { get; set; } = new(RecommendedSettings.Whitelist);
     public List<string> BlacklistApplications { get; set; } = new();
     public double AreaLeft { get; set; }
     public double AreaTop { get; set; }
@@ -61,7 +61,7 @@ internal sealed class AppSettings
     /// <summary>Digital pressure sent while the tip is down. The touchpad has no real pressure source.</summary>
     public int PenPressure { get; set; } = 2048;
     /// <summary>Filters the touchpad's own relative mouse movement while the virtual pen is active.</summary>
-    public bool SuppressNativeMouseMove { get; set; } = true;
+    public bool SuppressNativeMouseMove { get; set; } = RecommendedSettings.SuppressNativeMouseMove;
     /// <summary>Rotates the mapped area about its centre, in degrees.</summary>
     public double RotationDegrees { get; set; }
     /// <summary>"vmulti" (default) or "tablet" for the virtual HID tablet backend.</summary>
