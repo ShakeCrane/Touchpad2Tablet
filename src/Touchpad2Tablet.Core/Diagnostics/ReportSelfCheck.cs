@@ -138,6 +138,10 @@ public static class ReportSelfCheck
                         && string.Equals(ReadString(settings, "outputBackend"), "tablet", StringComparison.OrdinalIgnoreCase),
                     $"gateAvailable={ReadBool(runtime, "gateAvailable")} backend={ReadString(settings, "outputBackend")}");
 
+            case "output-not-connected":
+                return (!ReadBool(runtime, "outputConnected") && ReadBool(runtime, "capturing"),
+                    $"outputConnected={ReadBool(runtime, "outputConnected")} capturing={ReadBool(runtime, "capturing")}");
+
             case "tablet-not-mounted":
             {
                 // The generator writes a human-readable state here, not a bool: "not mounted" is the failure.

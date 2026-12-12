@@ -60,6 +60,12 @@ public sealed record DiagnosticFacts
     /// when the list is empty simply because it was cleared - and sent people hunting the wrong problem.
     /// </summary>
     public bool EnumerationRan { get; init; }
+
+    /// <summary>
+    /// Whether the active backend has a live output (a VMulti handle or a mounted virtual tablet). The diagnostics
+    /// page already told the user when this was false; the report could not, so nobody could check it.
+    /// </summary>
+    public bool OutputConnected { get; init; }
     public long GateAwayFromPen { get; init; }
     public long GatePromotedButtons { get; init; }
     public long GateAtPen { get; init; }
@@ -256,6 +262,14 @@ public static class DiagnosticAnalyzer
         {
             findings.Add(new(Medium, "tablet-not-mounted",
                 "后端选了虚拟数位板，但它此刻没有挂载：游戏里不会出现 Tablet 设备。", Actions.SwitchToVirtualPen));
+        }
+
+        // Capturing with nothing to write to: the session looks alive but no pen can move. The page said so, the
+        // report stayed silent, so this state is now a verdict of its own.
+        if (facts.Capturing && !facts.TestListening && !facts.OutputConnected)
+        {
+            findings.Add(new(Medium, "output-not-connected",
+                "在采集，但输出没有连上：笔不会动。点「刷新并重连」，或改用另一个后端。"));
         }
 
         if (facts.SampleStale)

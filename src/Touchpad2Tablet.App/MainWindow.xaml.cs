@@ -2545,6 +2545,7 @@ public partial class MainWindow : Window
             DevicesAccepted = devices.Count,
 
             EnumerationRan = TouchpadDiscovery.DiscoveredAtUtc is not null,
+            OutputConnected = _vmultiOutput is not null || _tablet is { IsRunning: true },
             DevicesRejected = (int)(TouchpadDiscovery.HidDevices - TouchpadDiscovery.Accepted),
             // Prefer a device that got past the usage-page check: those are digitizers that failed later,
             // which is far more informative than a mouse being rejected for not being a touchpad.
@@ -3292,6 +3293,7 @@ public partial class MainWindow : Window
                 VirtualTabletState: _tablet is { IsRunning: true } ? "running" : "not mounted",
                 SelectedDeviceName: SelectedDevice?.Name ?? "none",
                 DeviceCount: _devices.Count,
+                OutputConnected: _vmultiOutput is not null || _tablet is { IsRunning: true },
                 Frames: Interlocked.Read(ref _frameCount),
                 FramesWithNoContacts: Interlocked.Read(ref _emptyFrames),
                 CaptureSeconds: _captureStartedAtUtc is { } captureStarted

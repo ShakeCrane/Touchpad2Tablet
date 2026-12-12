@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| 版本 | **v1.8.73**（安装程序 + 虚拟数位板后端；详见发布页） |
+| 版本 | **v1.8.74**（安装程序 + 虚拟数位板后端；详见发布页） |
 | 平台 | Windows 10 / 11 x64（Windows 11 26200 实测） |
 | 运行方式 | 单文件自包含 exe，无需安装 .NET；日常使用不需要管理员权限 |
 | 许可 | **MIT**，免费开源；第三方组件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
@@ -269,6 +269,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — 虚拟笔报告协议与实测结论
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — 虚拟数位板身份选择、驱动路线与参数映射
 - [docs/research/](docs/research/) — osu!lazer / osu!stable 输入链与 Windows 绝对笔注入调研
+- [docs/RELEASE-NOTES-v1.8.74.md](docs/RELEASE-NOTES-v1.8.74.md) — 新增 `output-not-connected`：界面早就知道输出没连上，报告现在也知道了（schema 11）
 - [docs/RELEASE-NOTES-v1.8.73.md](docs/RELEASE-NOTES-v1.8.73.md) — "没有找到触摸板"不再在退出时误报（要求枚举真的跑过），并修正清单三处
 - [docs/RELEASE-NOTES-v1.8.72.md](docs/RELEASE-NOTES-v1.8.72.md) — 清单第 5 步改成"拿到结论 → 看三个字段 → 按 code 找动作"的表
 - [docs/RELEASE-NOTES-v1.8.71.md](docs/RELEASE-NOTES-v1.8.71.md) — 清单第 4 步改成"应看到哪几行日志 / 没看到说明什么"的对照表
