@@ -26,6 +26,28 @@ public static class ReportSelfCheck
 
         var runtime = root.GetProperty("runtime");
         var settings = root.GetProperty("settings");
+        // The headline word must agree with the list it summarises, or a reader who trusts it is misled.
+        if (root.TryGetProperty("status", out var status) && status.ValueKind == JsonValueKind.String)
+        {
+            var worst = "healthy";
+            foreach (var finding in verdict.EnumerateArray())
+            {
+                var severity = finding.GetProperty("severity").GetString() ?? "";
+                if (string.Equals(severity, "high", StringComparison.OrdinalIgnoreCase))
+                {
+                    worst = "problem";
+                    break;
+                }
+
+                if (string.Equals(severity, "medium", StringComparison.OrdinalIgnoreCase))
+                    worst = "attention";
+            }
+
+            var actual = status.GetString();
+            if (!string.Equals(actual, worst, StringComparison.OrdinalIgnoreCase))
+                problems.Add(new("status", $"status={actual} but the worst verdict is {worst}"));
+        }
+
         var touchpads = root.TryGetProperty("touchpads", out var pads) && pads.ValueKind == JsonValueKind.Array
             ? pads.GetArrayLength()
             : 0;

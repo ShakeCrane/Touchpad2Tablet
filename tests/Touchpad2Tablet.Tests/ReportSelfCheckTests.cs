@@ -12,7 +12,8 @@ public class ReportSelfCheckTests
 {
     private const string Template = """
         {
-          "schemaVersion": 6,
+          "schemaVersion": 8,
+          "status": "STATUS",
           "verdict": [ VERDICTS ],
           "settings": { "outputBackend": "BACKEND" },
           "runtime": {
@@ -40,6 +41,7 @@ public class ReportSelfCheckTests
 
     private static string Build(
         string verdicts,
+        string? status = null,
         string backend = "vmulti",
         string effective = "vmulti",
         bool capturing = false,
@@ -60,8 +62,13 @@ public class ReportSelfCheckTests
         double seconds = 0,
         string pads = "")
     {
+        status ??= verdicts.Contains("\"high\"", StringComparison.Ordinal) ? "problem"
+            : verdicts.Contains("\"medium\"", StringComparison.Ordinal) ? "attention"
+            : "healthy";
+
         return Template
             .Replace("VERDICTS", verdicts)
+            .Replace("STATUS", status)
             .Replace("BACKEND", backend)
             .Replace("EFFECTIVE", effective)
             .Replace("CAPTURING", capturing ? "true" : "false")
@@ -147,6 +154,19 @@ public class ReportSelfCheckTests
 
         var wrong = Build(Verdict("info", "backend-fallback"), backend: "tablet", effective: "tablet");
         Assert.Single(ReportSelfCheck.Verify(wrong), p => p.Code == "backend-fallback");
+    }
+
+    [Fact]
+    public void AStatusThatDisagreesWithItsOwnListIsReported()
+    {
+        var truthful = Build(Verdict("medium", "not-activated"), status: "attention", capturing: false);
+        Assert.Empty(ReportSelfCheck.Verify(truthful));
+
+        var wrong = Build(Verdict("medium", "not-activated"), status: "healthy", capturing: false);
+        Assert.Single(ReportSelfCheck.Verify(wrong), p => p.Code == "status");
+
+        var worse = Build(Verdict("high", "no-touchpad"), status: "attention", pads: "");
+        Assert.Single(ReportSelfCheck.Verify(worse), p => p.Code == "status");
     }
 
     [Fact]

@@ -91,6 +91,31 @@ public static class DiagnosticAnalyzer
     /// every finding, so this is the single place that decides what the "one line" is; keeping it out of the window
     /// makes the relationship testable ("the shown line is always one of the reported ones").
     /// </summary>
+    /// <summary>
+    /// The single word a reader (or a script) should look at first. The report always carries per-item verdicts, but
+    /// once informational items exist, "no serious findings" is no longer visible without counting them by hand.
+    /// </summary>
+    public static string OverallStatus(IReadOnlyList<DiagnosticFinding> findings)
+    {
+        var worst = findings
+            .Select(f => f.Severity)
+            .DefaultIfEmpty(Info)
+            .OrderByDescending(severity => severity switch
+            {
+                High => 2,
+                Medium => 1,
+                _ => 0
+            })
+            .First();
+
+        return worst switch
+        {
+            High => "problem",
+            Medium => "attention",
+            _ => "healthy"
+        };
+    }
+
     public static DiagnosticFinding? TopForHint(IReadOnlyList<DiagnosticFinding> findings) =>
         findings.FirstOrDefault(f => f.Severity is High or Medium);
 
