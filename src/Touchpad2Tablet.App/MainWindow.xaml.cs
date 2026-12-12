@@ -3028,22 +3028,9 @@ public partial class MainWindow : Window
         UpdateLiveHint();
     }
 
-    private static string FormatVerdict(IReadOnlyList<DiagnosticFinding> findings)
-    {
-        var lines = new List<string> { "结论：" };
-        foreach (var finding in findings)
-        {
-            var mark = finding.Severity switch
-            {
-                DiagnosticAnalyzer.High => "[需处理]",
-                DiagnosticAnalyzer.Medium => "[注意]",
-                _ => "[信息]"
-            };
-            lines.Add($"  {mark} {finding.Message}");
-        }
-
-        return string.Join(Environment.NewLine, lines);
-    }
+    private static string FormatVerdict(IReadOnlyList<DiagnosticFinding> findings) =>
+        // The marks and the order are checked in VerdictTextTests, not by looking at the dialog.
+        VerdictText.Format(findings);
 
     /// <summary>
     /// Renders the one-time note: a corrupt profile, a fresh install, or an install never proven to work.

@@ -369,7 +369,7 @@ internal static class DiagnosticReportService
         var json = JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true });
         var reportDirectory = ReportDirectory;
         Directory.CreateDirectory(reportDirectory);
-        var fileName = $"Touchpad2Tablet-diagnostic-{DateTime.UtcNow:yyyyMMdd-HHmmss}.json";
+        var fileName = ReportFileName.For(DateTimeOffset.UtcNow);
         var filePath = Path.Combine(reportDirectory, fileName);
         File.WriteAllText(filePath, json, new UTF8Encoding(false));
         return (json, filePath);
