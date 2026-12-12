@@ -53,6 +53,8 @@
 | A33 | 卸载会删掉自启项、删掉程序、保留用户数据 | 用修好的安装包装上后写一条自启项再静默卸载：注册表值**消失**、程序文件移除、`settings.json` 保留 | `tools\uninstall-autostart-check.ps1` |
 | A34 | 跨日日志修剪：最多 5 个文件，先删最旧的 | 造 8 个更早日期的 `app-*.log` 后启动一次程序（当日首次写入触发修剪）：13 个文件 → **5 个**，最旧的假文件被删、当日日志完好、轮转文件按时间参与排序 | `tools\cross-day-trim-test.ps1` |
 | A35 | "拦下但没理由"这条哨兵本身不会腐烂 | 策略里**每个会抑制的理由**都必须有专属计数器，由 `GateAccountingTests` 从源码解析并断言；反向验证：临时新增一个无计数理由，测试立即失败（已实跑） | `dotnet test`（`GateAccountingTests`）、`tools\gate-accounting-negative.ps1` |
+| A36 | "上报了但解不出"确实会分开计数 | `decode-failure` 探针拿本机真实描述符喂一条不可解码的报告：`decode = null`、`NoContactCountValue 0 -> 1`、`FramesDecoded 0 -> 0`——拒绝、计数、不计为已解码三件事同时成立 | `Touchpad2Tablet.Diagnostics.exe decode-failure` |
+| A37 | 探针编译的是**产品里那份**解码器 | 此前探针通过 `<Compile Include>` 引的是 `third_party/…/upstream` 的 OTD 源码（266 行、无计数器），而产品用的是打过补丁的 `src/Touchpad2Tablet.TouchpadInput`（468 行、带计数器）——两者不是同一份代码。改指向后者后 `frame-pipeline` 仍 4/4 PASS（≤1.0px），说明补丁没有改变落点行为 | `Touchpad2Tablet.Diagnostics.exe frame-pipeline` |
 
 ## B. 仅代码级（**没有**在本机跑过）
 
@@ -65,7 +67,6 @@
 | B5 | 干净机器（无 VMulti、无驱动）可直接运行 | 本机两者都已安装 | CI 只验证"能构建" |
 | B6 | 其它厂商的 Precision Touchpad 能用 | 只有一颗内建触摸板 | 解码规则有单测（已计入 A13），`2808:0222` 那类设备未实机验证 |
 
-| B8 | `decode-failed`（收到报告但解不出触点）在真实设备上触发 | 需要一块"能上报、但我们解不出"的触摸板；本机没有。已确认它现在**可以由数据触发**：`runtime` 的原始报告计数与解码帧数来自两个不同计数器（v1.8.68 起），分析器分支有单测覆盖 | `dotnet test`（`DiagnosticAnalyzerTests`） |
 | B9 | `gate-unexplained`（过滤拦下但理由不成对）在真实机器上触发 | 需要新增一条没有专属计数的抑制路径才可能出现；当前策略只有 `AwayFromPen` / `PromotedButton` 两种抑制理由，且都有计数，所以它**正常时不会误报** | `dotnet test`（`DiagnosticAnalyzerTests`） |
 
 ## B 栏是怎么关掉的（给拿到另一台机器的人）
@@ -81,7 +82,6 @@
 | B4 多显示器/混合 DPI | **第二块屏**（含不同缩放） | 跑 `tools\multi-monitor-check.ps1` 打印布局与当前落点，再按它第 5 节的 5 步在双屏机上做 | 落点仍落在预期屏幕的对应位置；「整桌面」时笔横跨全部屏幕；`settings.monitorCount` 与选择一致 |
 | B5 干净机 | **未装过驱动与 VMulti 的机器** | 一台全新 Windows（无 .NET 也不需要装） | 双击即可运行；首屏提示"还差一步：装驱动"；装完即用 |
 | B6 其它厂商触摸板 | 第二块不同厂商的 PTP | 任何非 Goodix 的 Precision Touchpad | `touchpad discovery` 能枚举、触点能解出、落点误差与 A1 同量级 |
-| B8 `decode-failed` 真触发 | 一块"能上报但解不出触点"的设备 | 老固件/特殊报告布局的触摸板 | 报告 `frames > 0` 且 `framesWithNoContacts == frames`，`verdict` 出现 `decode-failed` 并附 `firstRawReport` |
 | B9 `gate-unexplained` 真触发 | 需要真实运行中出现"抑制数 > 已知理由之和"；其前提（每条抑制路径都有计数）已由 A35 静态守住，所以**它只会在真的漏计时才会亮** | 真机触发需一块会产生新抑制路径的设备/场景 | 报告里该结论出现且数目与漏计的那条路径一致 |
 
 ### 已在本机做掉的（当时也是 B 栏）
