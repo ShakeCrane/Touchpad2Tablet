@@ -78,6 +78,9 @@ public static class Actions
     public const string SwitchToTablet = "switch-to-tablet";
     public const string SwitchToVirtualPen = "switch-to-virtual-pen";
     public const string OpenReport = "open-report";
+
+    /// <summary>The user just ran the observation window; the useful next step is to share its result.</summary>
+    public const string CopyDiagnoseSummary = "copy-diagnose-summary";
 }
 
 public static class DiagnosticAnalyzer
