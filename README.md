@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| 版本 | **v1.8.92**（安装程序 + 虚拟数位板后端；详见发布页） |
+| 版本 | **v1.8.93**（安装程序 + 虚拟数位板后端；详见发布页） |
 | 平台 | Windows 10 / 11 x64（Windows 11 26200 实测） |
 | 运行方式 | 单文件自包含 exe，无需安装 .NET；日常使用不需要管理员权限 |
 | 许可 | **MIT**，免费开源；第三方组件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
@@ -323,6 +323,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 
 ## 发布说明（按版本）
 
+- [docs/RELEASE-NOTES-v1.8.93.md](docs/RELEASE-NOTES-v1.8.93.md) — 发现探针一直在编译 **upstream** 的解码器而非产品那份；已改正并验证落点不变
 - [docs/RELEASE-NOTES-v1.8.92.md](docs/RELEASE-NOTES-v1.8.92.md) — 给 `gate-unexplained` 加静态哨兵：每条抑制路径都必须有专属计数，附反向验证
 - [docs/RELEASE-NOTES-v1.8.91.md](docs/RELEASE-NOTES-v1.8.91.md) — `B4`（多显示器）现在有一条可跑的脚本，单屏机器上会明确说"无法验证"
 - [docs/RELEASE-NOTES-v1.8.90.md](docs/RELEASE-NOTES-v1.8.90.md) — 修掉工具表 15 行错位/空描述、补 `tools/README.md`、清掉 `VERIFY.md` 里过期的单测数
