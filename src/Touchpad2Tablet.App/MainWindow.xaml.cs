@@ -2526,7 +2526,7 @@ public partial class MainWindow : Window
             return;
 
         var findings = DiagnosticAnalyzer.Analyze(BuildLiveFacts());
-        var top = findings.FirstOrDefault(f => f.Severity is DiagnosticAnalyzer.High or DiagnosticAnalyzer.Medium);
+        var top = DiagnosticAnalyzer.TopForHint(findings);
 
         if (top is null)
         {

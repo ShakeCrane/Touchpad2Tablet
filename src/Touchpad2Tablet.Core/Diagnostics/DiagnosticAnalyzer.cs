@@ -74,6 +74,14 @@ public static class DiagnosticAnalyzer
     public const string Medium = "medium";
     public const string Info = "info";
 
+    /// <summary>
+    /// Which finding the first page shows: the first one that is worth interrupting the user for. The report keeps
+    /// every finding, so this is the single place that decides what the "one line" is; keeping it out of the window
+    /// makes the relationship testable ("the shown line is always one of the reported ones").
+    /// </summary>
+    public static DiagnosticFinding? TopForHint(IReadOnlyList<DiagnosticFinding> findings) =>
+        findings.FirstOrDefault(f => f.Severity is High or Medium);
+
     public static IReadOnlyList<DiagnosticFinding> Analyze(DiagnosticFacts facts)
     {
         var findings = new List<DiagnosticFinding>();

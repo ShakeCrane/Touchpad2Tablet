@@ -241,6 +241,48 @@ public class DiagnosticAnalyzerTests
     }
 
     [Fact]
+    public void TheFirstPageLineIsAlwaysOneOfTheReportedFindings()
+    {
+        // The window shows TopForHint(...) and the report keeps the whole list, so the invariant a reader relies
+        // on is: whatever the first page says, the same finding is in the report under the same code.
+        var findings = DiagnosticAnalyzer.Analyze(Healthy() with
+        {
+            DevicesAccepted = 0,
+            DevicesRejected = 3,
+            FirstRejectionReason = "usage page 0x0001/0x0002",
+            Capturing = false
+        });
+
+        var top = DiagnosticAnalyzer.TopForHint(findings);
+        Assert.NotNull(top);
+        Assert.Contains(findings, f => f.Code == top!.Code && f.Message == top!.Message);
+    }
+
+    [Fact]
+    public void InformationalFindingsNeverTakeOverTheFirstPage()
+    {
+        // A healthy setup still reports informational items (backend, counts); the first page must stay quiet.
+        var findings = DiagnosticAnalyzer.Analyze(Healthy());
+        Assert.Contains(findings, f => f.Severity == DiagnosticAnalyzer.Info);
+        Assert.Null(DiagnosticAnalyzer.TopForHint(findings));
+    }
+
+    [Fact]
+    public void TheFirstPagePrefersTheFirstSeriousFindingInReportOrder()
+    {
+        var findings = new List<DiagnosticFinding>
+        {
+            new(DiagnosticAnalyzer.Info, "info-one", "info"),
+            new(DiagnosticAnalyzer.Medium, "medium-one", "medium"),
+            new(DiagnosticAnalyzer.High, "high-one", "high")
+        };
+
+        var top = DiagnosticAnalyzer.TopForHint(findings);
+        Assert.NotNull(top);
+        Assert.Equal("medium-one", top!.Code);
+    }
+
+    [Fact]
     public void CountMismatchesAreInformationalRatherThanAFault()
     {
         var findings = DiagnosticAnalyzer.Analyze(Healthy() with { DeclaredCountMismatches = 900 });
