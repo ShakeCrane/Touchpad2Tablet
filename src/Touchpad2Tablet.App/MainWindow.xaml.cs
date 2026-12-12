@@ -93,6 +93,10 @@ public partial class MainWindow : Window
     /// <summary>Throttles the "did the missing touchpad come back" probe.</summary>
     private DateTime _deviceRecoveryAfterUtc;
 
+    /// <summary>How many times the recovery loop has looked for the missing touchpad this episode.</summary>
+    private int _deviceRecoveryAttempts;
+    private DateTime _deviceRecoveryLastLogUtc;
+
     /// <summary>Timing of the last activation/deactivation, in milliseconds; negative means "not measured".</summary>
     private double _activationLatencyMs = -1;
     private double _deactivationLatencyMs = -1;
@@ -461,21 +465,30 @@ public partial class MainWindow : Window
     /// </summary>
     private void RecoverRemovedDeviceIfAny()
     {
-        if (!_deviceRemoved || DateTime.UtcNow < _deviceRecoveryAfterUtc)
+        if (!DeviceRecovery.Due(_deviceRemoved, DateTime.UtcNow, _deviceRecoveryAfterUtc))
             return;
 
-        _deviceRecoveryAfterUtc = DateTime.UtcNow.AddSeconds(2);
+        _deviceRecoveryAfterUtc = DateTime.UtcNow.Add(DeviceRecovery.RetryInterval);
+        _deviceRecoveryAttempts++;
+
+        // Say it out loud, rate-limited: a user whose touchpad vanished needs to see the loop is still trying,
+        // and the log is the only place that survives without a debugger.
+        if (_deviceRecoveryAttempts == 1 || DateTime.UtcNow - _deviceRecoveryLastLogUtc > TimeSpan.FromSeconds(30))
+        {
+            _deviceRecoveryLastLogUtc = DateTime.UtcNow;
+            AppLog.Write($"device recovery attempt {_deviceRecoveryAttempts}: looking for the selected touchpad again");
+        }
 
         try
         {
             using var probe = TouchpadNative.Enumerate()
-                .FirstOrDefault(device => string.Equals(device.Path, _settings.SelectedDevicePath,
-                    StringComparison.OrdinalIgnoreCase));
+                .FirstOrDefault(device => DeviceRecovery.Matches(device.Path, _settings.SelectedDevicePath));
 
             if (probe is null)
                 return;
 
-            AppLog.Write("touchpad reappeared: refreshing devices and restarting capture");
+            AppLog.Write($"touchpad reappeared after {_deviceRecoveryAttempts} attempt(s): refreshing devices and restarting capture");
+            _deviceRecoveryAttempts = 0;
             RefreshDevices();
         }
         catch (Exception ex)
