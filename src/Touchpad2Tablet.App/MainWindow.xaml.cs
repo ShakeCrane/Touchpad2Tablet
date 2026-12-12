@@ -113,6 +113,14 @@ public partial class MainWindow : Window
     private string? _diagnoseSummary;
 
     /// <summary>
+    /// Conclusion of the last observation window. Kept for the session so the first page and the report can both
+    /// say "the user asked about this and here is what we measured" instead of quietly forgetting it.
+    /// </summary>
+    private DiagnosticFinding? _lastDiagnoseFinding;
+    private DateTimeOffset? _lastDiagnoseAtUtc;
+    private (long Frames, long WithContact, long Empty, long Single, long Multi, int? ReportLength) _lastDiagnoseStats;
+
+    /// <summary>
     /// Set when the configured backend cannot be used right now (e.g. the tablet driver is busy). It is a session
     /// override only: the profile keeps the user's choice, and clearing it restores the configured backend.
     /// </summary>
@@ -2576,7 +2584,7 @@ public partial class MainWindow : Window
         if (LiveHintText is null)
             return;
 
-        var findings = DiagnosticAnalyzer.Analyze(BuildLiveFacts());
+        var findings = WithDiagnoseFinding(DiagnosticAnalyzer.Analyze(BuildLiveFacts()));
         UpdateHeaderStatus(DiagnosticAnalyzer.OverallStatus(findings));
         var top = DiagnosticAnalyzer.TopForHint(findings);
 
@@ -2823,6 +2831,16 @@ public partial class MainWindow : Window
         AppLog.Write($"diagnose window started (30s), listening={_receiver is not null}");
     }
 
+    /// <summary>Appends the last observation-window conclusion, if the user ran one this session.</summary>
+    private List<DiagnosticFinding> WithDiagnoseFinding(IReadOnlyList<DiagnosticFinding> findings)
+    {
+        var combined = findings.ToList();
+        if (_lastDiagnoseFinding is { } diagnose)
+            combined.Add(diagnose);
+
+        return combined;
+    }
+
     /// <summary>
     /// The header used to show only what was wrong, so "everything is fine" had to be inferred from silence. This
     /// puts the same verdict the report carries into one word.
@@ -2873,6 +2891,15 @@ public partial class MainWindow : Window
         DiagnoseResultText.Text = prefix + verdict;
         DiagnoseResultText.Visibility = Visibility.Visible;
         _diagnoseSummary = BuildDiagnoseSummary(verdict, frames, withContact, shape, reportLength);
+
+        _lastDiagnoseAtUtc = DateTimeOffset.UtcNow;
+        _lastDiagnoseStats = (frames, withContact, Interlocked.Read(ref _diagEmptyFrames),
+            Interlocked.Read(ref _diagSingleFrames), Interlocked.Read(ref _diagMultiFrames), reportLength);
+        _lastDiagnoseFinding = frames == 0
+            ? new DiagnosticFinding(DiagnosticAnalyzer.High, "diagnose-no-frames", verdict)
+            : withContact == 0
+                ? new DiagnosticFinding(DiagnosticAnalyzer.High, "diagnose-no-contact", verdict)
+                : new DiagnosticFinding(DiagnosticAnalyzer.Info, "diagnose-link-ok", verdict);
         DiagnoseCopyButton.Visibility = Visibility.Visible;
         DiagnoseCopyButton.Content = "复制这段结论";
         AppLog.Write($"diagnose window result: frames={frames} framesWithContact={withContact} {shape} "
@@ -3258,11 +3285,18 @@ public partial class MainWindow : Window
                 WorkingSetMb: Math.Round(process.WorkingSet64 / 1048576d, 1),
                 PrivateMb: Math.Round(process.PrivateMemorySize64 / 1048576d, 1));
 
-            var verdict = DiagnosticAnalyzer.Analyze(BuildLiveFacts(
-                sampleStale: runtime.Published is { } sample && sample.SessionGeneration != runtime.SessionGeneration));
+            var verdict = WithDiagnoseFinding(DiagnosticAnalyzer.Analyze(BuildLiveFacts(
+                sampleStale: runtime.Published is { } sample && sample.SessionGeneration != runtime.SessionGeneration)));
+
+            var diagnose = _lastDiagnoseAtUtc is { } diagnoseAt && _lastDiagnoseFinding is { } diagnoseFinding
+                ? new DiagnosticDiagnoseSample(diagnoseAt, diagnoseFinding.Severity, diagnoseFinding.Code,
+                    diagnoseFinding.Message, _lastDiagnoseStats.Frames, _lastDiagnoseStats.WithContact,
+                    _lastDiagnoseStats.Empty, _lastDiagnoseStats.Single, _lastDiagnoseStats.Multi,
+                    _lastDiagnoseStats.ReportLength)
+                : null;
 
             var generated = DiagnosticReportService.Generate(_settings, _devices, runtime,
-                _receiver?.FirstRawReport, _receiver?.FirstContactReport, verdict);
+                _receiver?.FirstRawReport, _receiver?.FirstContactReport, verdict, diagnose);
             _reportJson = generated.Json;
             _reportPath = generated.FilePath;
             ReportPreview.Text = FormatVerdict(verdict) + "\n\n" + _reportJson;
@@ -4125,6 +4159,19 @@ internal sealed record PublishedSample(
     double Published01X, double Published01Y,
     string Backend, bool Tip, int SessionGeneration, string? DevicePath, DateTimeOffset AtUtc);
 
+/// <summary>Result of the user-invoked observation window, carried into the report.</summary>
+internal sealed record DiagnosticDiagnoseSample(
+    DateTimeOffset AtUtc,
+    string Severity,
+    string Code,
+    string Message,
+    long Frames,
+    long WithContact,
+    long EmptyFrames,
+    long SingleFrames,
+    long MultiFrames,
+    int? ReportLength);
+
 /// <summary>Live state at the moment the report was produced, so it can explain "it does nothing".</summary>
 internal sealed record DiagnosticRuntime(
     bool Capturing,
@@ -4172,12 +4219,13 @@ internal static class DiagnosticReportService
         DiagnosticRuntime? runtime = null,
         byte[]? firstRawReport = null,
         ContactReport? contactReport = null,
-        IReadOnlyList<DiagnosticFinding>? verdict = null)
+        IReadOnlyList<DiagnosticFinding>? verdict = null,
+        DiagnosticDiagnoseSample? diagnose = null)
     {
         var version = Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "0.1.0";
         var report = new
         {
-            schemaVersion = 8,
+            schemaVersion = 9,
             generatedAtUtc = DateTimeOffset.UtcNow,
             application = new { name = "Touchpad2Tablet", version },
             system = new
@@ -4319,6 +4367,23 @@ internal static class DiagnosticReportService
                 medium = verdict?.Count(f => f.Severity == DiagnosticAnalyzer.Medium) ?? 0,
                 info = verdict?.Count(f => f.Severity == DiagnosticAnalyzer.Info) ?? 0
             },
+            // The observation window's numbers, structured, so a reader can check the conclusion instead of
+            // trusting the sentence it produced.
+            diagnose = diagnose is { } sample
+                ? new
+                {
+                    atUtc = sample.AtUtc,
+                    severity = sample.Severity,
+                    code = sample.Code,
+                    message = sample.Message,
+                    frames = sample.Frames,
+                    framesWithContact = sample.WithContact,
+                    emptyFrames = sample.EmptyFrames,
+                    singleFrames = sample.SingleFrames,
+                    multiFrames = sample.MultiFrames,
+                    reportLength = sample.ReportLength
+                }
+                : null,
             verdict = verdict?.Select(finding => new
             {
                 severity = finding.Severity,

@@ -14,6 +14,7 @@ public class ReportSelfCheckTests
         {
           "schemaVersion": 8,
           "status": "STATUS",
+          "diagnose": DIAGNOSE,
           "verdict": [ VERDICTS ],
           "settings": { "outputBackend": "BACKEND" },
           "runtime": {
@@ -42,6 +43,7 @@ public class ReportSelfCheckTests
     private static string Build(
         string verdicts,
         string? status = null,
+        string diagnoseBlock = "null",
         string backend = "vmulti",
         string effective = "vmulti",
         bool capturing = false,
@@ -69,6 +71,7 @@ public class ReportSelfCheckTests
         return Template
             .Replace("VERDICTS", verdicts)
             .Replace("STATUS", status)
+            .Replace("DIAGNOSE", diagnoseBlock)
             .Replace("BACKEND", backend)
             .Replace("EFFECTIVE", effective)
             .Replace("CAPTURING", capturing ? "true" : "false")
@@ -167,6 +170,31 @@ public class ReportSelfCheckTests
 
         var worse = Build(Verdict("high", "no-touchpad"), status: "attention", pads: "");
         Assert.Single(ReportSelfCheck.Verify(worse), p => p.Code == "status");
+    }
+
+    [Theory]
+    [InlineData("diagnose-no-frames", 0, 0, true)]
+    [InlineData("diagnose-no-frames", 5, 0, false)]
+    [InlineData("diagnose-no-contact", 300, 0, true)]
+    [InlineData("diagnose-no-contact", 300, 120, false)]
+    [InlineData("diagnose-link-ok", 300, 120, true)]
+    [InlineData("diagnose-link-ok", 300, 0, false)]
+    public void DiagnoseVerdictsNeedTheNumbersThatBackThem(
+        string code, long frames, long withContact, bool truthful)
+    {
+        var block = $$"""{ "frames": {{frames}}, "framesWithContact": {{withContact}} }""";
+        var severity = code == "diagnose-link-ok" ? "info" : "high";
+        var json = Build(Verdict(severity, code), diagnoseBlock: block);
+
+        var problems = ReportSelfCheck.Verify(json);
+        Assert.Equal(truthful, !problems.Any(p => p.Code == code));
+    }
+
+    [Fact]
+    public void ADiagnoseVerdictWithoutItsBlockIsReported()
+    {
+        var json = Build(Verdict("high", "diagnose-no-frames"));
+        Assert.Single(ReportSelfCheck.Verify(json), p => p.Code == "diagnose-no-frames");
     }
 
     [Fact]

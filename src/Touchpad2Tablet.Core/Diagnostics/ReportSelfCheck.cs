@@ -55,7 +55,11 @@ public static class ReportSelfCheck
         foreach (var finding in verdict.EnumerateArray())
         {
             var code = finding.GetProperty("code").GetString() ?? "";
-            var claimed = Check(code, runtime, settings, touchpads, verdict);
+            JsonElement? diagnose = root.TryGetProperty("diagnose", out var block) && block.ValueKind == JsonValueKind.Object
+                ? block
+                : null;
+
+            var claimed = Check(code, runtime, settings, touchpads, verdict, diagnose);
             if (claimed is null)
             {
                 problems.Add(new(code, "this checker has no rule for this verdict"));
@@ -70,7 +74,8 @@ public static class ReportSelfCheck
     }
 
     private static (bool Holds, string Detail)? Check(
-        string code, JsonElement runtime, JsonElement settings, int touchpads, JsonElement verdict)
+        string code, JsonElement runtime, JsonElement settings, int touchpads, JsonElement verdict,
+        JsonElement? diagnoseBlock)
     {
         switch (code)
         {
@@ -131,6 +136,25 @@ public static class ReportSelfCheck
                 return (!string.IsNullOrEmpty(effective)
                         && !string.Equals(effective, configured, StringComparison.OrdinalIgnoreCase),
                     $"configured={configured} effective={effective}");
+            }
+
+            case "diagnose-no-frames":
+            case "diagnose-no-contact":
+            case "diagnose-link-ok":
+            {
+                if (diagnoseBlock is not { } diagnose)
+                    return (false, "no diagnose block backs this verdict");
+
+                var frames = ReadLong(diagnose, "frames");
+                var withContact = ReadLong(diagnose, "framesWithContact");
+                var holds = code switch
+                {
+                    "diagnose-no-frames" => frames == 0,
+                    "diagnose-no-contact" => frames > 0 && withContact == 0,
+                    _ => withContact > 0
+                };
+
+                return (holds, $"frames={frames} framesWithContact={withContact}");
             }
 
             case "vmulti-backend":
