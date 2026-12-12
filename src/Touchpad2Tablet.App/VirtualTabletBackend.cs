@@ -207,7 +207,10 @@ internal sealed class VirtualTabletBackend : IDisposable
         }
         catch (Exception ex)
         {
-            Detail = "启动虚拟数位板失败：" + ex.Message;
+            // The message alone is not enough to fix anything: keep the type, and put the whole trace in the log
+            // where a maintainer can actually see which call went wrong.
+            Detail = $"启动虚拟数位板失败：{ex.GetType().Name}: {ex.Message}";
+            AppLog.Write("virtual tablet start failed: " + ex);
             Stop();
             return false;
         }
