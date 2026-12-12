@@ -412,6 +412,52 @@ public class DiagnosticAnalyzerTests
         Assert.Equal(seconds >= 15 && frames > 0 && withContact == 0, never is not null);
     }
 
+    /// <summary>
+    /// The emergency pause (Ctrl+Alt+F12) can be flipped in any state. It deserves a loud finding only when the
+    /// user would otherwise believe input is being produced; in a listen-only session the pen is not being written
+    /// anyway, and while nothing runs there is nothing to pause.
+    /// </summary>
+    [Theory]
+    // paused, capturing, test session
+    [InlineData(true, true, false)]
+    [InlineData(true, true, true)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(false, true, true)]
+    [InlineData(false, false, false)]
+    public void TheEmergencyPauseOnlySpeaksUpWhenItChangesSomething(
+        bool paused, bool capturing, bool testListening)
+    {
+        var facts = Healthy() with
+        {
+            ActivationMode = "AlwaysOn",
+            EmergencyPaused = paused,
+            Capturing = capturing,
+            ServiceActive = capturing && !testListening,
+            TestListening = testListening,
+            // A listen-only session has no gate and no mounted device.
+            GateAvailable = capturing && !testListening,
+            GateSuppressed = capturing && !testListening ? 0 : -1,
+            GateAwayFromPen = capturing && !testListening ? 0 : -1,
+            GatePromotedButtons = capturing && !testListening ? 0 : -1,
+            GateAtPen = capturing && !testListening ? 0 : -1,
+            VirtualTabletRunning = capturing && !testListening
+        };
+
+        var findings = DiagnosticAnalyzer.Analyze(facts);
+        var pause = findings.FirstOrDefault(f => f.Code == "emergency-paused");
+
+        // Written as the rule *should* behave: a listen-only session writes no pen, nothing is being inhibited.
+        var shouldSpeak = paused && capturing && !testListening;
+        Assert.Equal(shouldSpeak, pause is not null);
+
+        if (pause is not null)
+        {
+            Assert.Equal(DiagnosticAnalyzer.High, pause.Severity);
+            Assert.Equal(Actions.ResumeInput, pause.Action);
+        }
+    }
+
     [Fact]
     public void TheFirstPageLineIsAlwaysOneOfTheReportedFindings()
     {
