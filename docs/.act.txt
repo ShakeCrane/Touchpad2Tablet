@@ -1,0 +1,50 @@
+2870:     private void UpdateLiveHint()
+2871:     {
+2872:         if (LiveHintText is null)
+2873:             return;
+2874: 
+2875:         var findings = WithDiagnoseFinding(DiagnosticAnalyzer.Analyze(BuildLiveFacts()));
+2876:         UpdateHeaderStatus(DiagnosticAnalyzer.OverallStatus(findings));
+2877:         var top = DiagnosticAnalyzer.TopForHint(findings);
+2878: 
+2879:         if (top is null)
+2880:         {
+2881:             if (LiveHintText.Visibility != Visibility.Collapsed)
+2882:             {
+2883:                 LiveHintText.Visibility = Visibility.Collapsed;
+2884:                 LiveHintText.Text = "";
+2885:                 LiveHintAction.Visibility = Visibility.Collapsed;
+2886:                 _liveHintAction = null;
+2887:             }
+2888:             return;
+2889:         }
+2890: 
+2891:         var text = top.Severity == DiagnosticAnalyzer.High ? "需要处理：" + top.Message : "注意：" + top.Message;
+2892:         if (LiveHintText.Text != text)
+2893:         {
+2894:             LiveHintText.Text = text;
+2895:             AppLog.Write($"verdict changed: {top.Severity}/{top.Code}");
+2896:         }
+2897:         if (LiveHintText.Visibility != Visibility.Visible)
+2898:             LiveHintText.Visibility = Visibility.Visible;
+2899: 
+2900:         // Offer the fix itself, not just advice about it.
+2901:         _liveHintAction = top.Action;
+2902:         var label = _liveHintAction switch
+2903:         {
+2904:             Actions.ResumeInput => "恢复输入",
+2905:             Actions.RescanDevices => "重新扫描设备",
+2906:             Actions.StartTouchTest => "开启触点测试",
+2907:             Actions.SwitchToTablet => VirtualTabletBackend.ClientPath is null ? "安装驱动并切换" : "切到虚拟数位板",
+2908:             Actions.SwitchToVirtualPen => "切回虚拟笔",
+2909:             Actions.OpenReport => "查看详细报告",
+2910:             Actions.CopyDiagnoseSummary => "复制这段结论",
+2911:             _ => null
+2912:         };
+2913: 
+2914:         if (label is null)
+2915:         {
+2916:             if (LiveHintAction.Visibility != Visibility.Collapsed)
+2917:                 LiveHintAction.Visibility = Visibility.Collapsed;
+2918:             return;
+2919:         }
