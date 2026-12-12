@@ -293,6 +293,72 @@ public class DiagnosticAnalyzerTests
         Assert.DoesNotContain(unknown, f => f.Code == "backend-fallback");
     }
 
+    /// <summary>
+    /// The state space a user can actually put the app in: four activation modes, two backends, filter on or off.
+    /// Only "always on" (or a matching foreground) starts a session, so that is what the facts model; the point of
+    /// this test is that no combination produces a verdict about a fault that the user's own choice created.
+    /// </summary>
+    [Theory]
+    // activation mode, backend, filter enabled
+    [InlineData("AlwaysOff", "tablet", true)]
+    [InlineData("AlwaysOff", "vmulti", true)]
+    [InlineData("Whitelist", "tablet", true)]
+    [InlineData("Whitelist", "vmulti", false)]
+    [InlineData("Blacklist", "tablet", false)]
+    [InlineData("Blacklist", "vmulti", true)]
+    [InlineData("AlwaysOn", "tablet", true)]
+    [InlineData("AlwaysOn", "tablet", false)]
+    [InlineData("AlwaysOn", "vmulti", true)]
+    [InlineData("AlwaysOn", "vmulti", false)]
+    public void NoCombinationAccusesTheUserOfTheirOwnSettings(string mode, string backend, bool filterEnabled)
+    {
+        var active = mode == "AlwaysOn";
+        var tablet = backend == "tablet";
+
+        var facts = Healthy() with
+        {
+            ActivationMode = mode,
+            ServiceActive = active,
+            Capturing = active,
+            OutputBackend = backend,
+            EffectiveBackend = backend,
+            VirtualTabletRunning = tablet && active,
+            // The gate is installed whenever a session runs, regardless of the filter checkbox.
+            GateAvailable = tablet && active,
+            GateSuppressed = tablet && active ? 10 : -1,
+            GateAwayFromPen = tablet && active ? 10 : -1,
+            GatePromotedButtons = tablet && active ? 0 : -1,
+            GateAtPen = tablet && active ? 3 : -1
+        };
+
+        var findings = DiagnosticAnalyzer.Analyze(facts);
+
+        // "Always off" is an explicit choice: the first page must stay quiet about it.
+        if (mode == "AlwaysOff")
+        {
+            Assert.DoesNotContain(findings, f => f.Severity != DiagnosticAnalyzer.Info);
+            Assert.DoesNotContain(findings, f => f.Code == "not-activated" && f.Severity == DiagnosticAnalyzer.Medium);
+        }
+
+        // Whitelist/blacklist with no match may say "not activated", but must not broaden that into other faults.
+        if (!active)
+            Assert.DoesNotContain(findings, f => f.Code is "no-mouse-filter" or "tablet-not-mounted");
+
+        // A running session must never be described as "not activated", and a live filter must never be
+        // reported as missing.
+        if (active)
+        {
+            Assert.DoesNotContain(findings, f => f.Code == "not-activated");
+            Assert.DoesNotContain(findings, f => f.Code == "no-mouse-filter");
+            Assert.DoesNotContain(findings, f => f.Code == "backend-fallback");
+        }
+
+        // Whatever the combination, the first page must be backed by a reported finding.
+        var top = DiagnosticAnalyzer.TopForHint(findings);
+        if (top is not null)
+            Assert.Contains(findings, f => f.Code == top.Code);
+    }
+
     [Fact]
     public void TheFirstPageLineIsAlwaysOneOfTheReportedFindings()
     {
