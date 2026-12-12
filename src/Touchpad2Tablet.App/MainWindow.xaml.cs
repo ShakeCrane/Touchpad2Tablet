@@ -517,8 +517,18 @@ public partial class MainWindow : Window
 
         try
         {
-            using var probe = TouchpadNative.Enumerate()
-                .FirstOrDefault(device => DeviceRecovery.Matches(device.Path, _settings.SelectedDevicePath));
+            // Every enumerated device owns an unmanaged descriptor, so the ones that do not match must be
+            // disposed too - otherwise a touchpad that stays unplugged leaks one block per device per retry.
+            var found = TouchpadNative.Enumerate().ToList();
+            var matched = found.FirstOrDefault(device => DeviceRecovery.Matches(device.Path, _settings.SelectedDevicePath));
+            foreach (var other in found.Where(device => !ReferenceEquals(device, matched)))
+            {
+                try { other.Dispose(); }
+                // Disposing a descriptor we did not pick must not turn into a recovery failure.
+                catch { }
+            }
+
+            using var probe = matched;
 
             if (probe is null)
                 return;
@@ -1844,10 +1854,43 @@ public partial class MainWindow : Window
 
         _liftDeferredAtTick = Environment.TickCount64;
 
+        // This runs on the Raw Input thread, whose dispatcher only pumps Win32 messages - a DispatcherTimer
+        // created here would never tick and the pen would stay down until the 30 s watchdog. Start it on the UI
+        // dispatcher instead; the deferred state above is already set, so the frame path can return right away.
+        if (Dispatcher.CheckAccess())
+        {
+            StartLiftTimer();
+        }
+        else
+        {
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                // A contact may have come back while the message was in flight.
+                if (_liftDeferredAtTick == long.MinValue)
+                    return;
+
+                StartLiftTimer();
+            }));
+        }
+
+        return true;
+    }
+
+    private void StartLiftTimer()
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            // Belt and braces: a timer created off the UI thread can never fire, and a pen that never lifts is
+            // worse than one that lifts a frame early.
+            AppLog.Write("lift timer would be created off the UI thread: lifting immediately instead");
+            _liftDeferredAtTick = long.MinValue;
+            ApplyLift();
+            return;
+        }
+
         _liftTimer ??= CreateLiftTimer();
         _liftTimer.Stop();
         _liftTimer.Start();
-        return true;
     }
 
     private DispatcherTimer CreateLiftTimer()
@@ -4105,6 +4148,14 @@ public partial class MainWindow : Window
 
         // The detach runs on the thread pool; the process is about to disappear, so give it a moment or the
         // virtual device stays mounted as a ghost until the next reboot.
+        // StopCapture is what queues the USB/IP detach, so it has to run before the wait - waiting first watched a
+        // queue that was still empty and the virtual device stayed mounted as a ghost after exit.
+        if (_allowExit)
+        {
+            try { StopCapture(); }
+            catch (Exception ex) { AppLog.Write("exit: stopping capture failed: " + ex.Message); }
+        }
+
         if (_allowExit && !VirtualTabletBackend.WaitForShutdown(TimeSpan.FromSeconds(3)))
             AppLog.Write("exit: the queued USB/IP detach did not finish in time");
 
