@@ -60,6 +60,7 @@
 | A40 | 拔插自愈的判定规则被单独测了 | 重试节流、路径匹配两条规则抽到 `DeviceRecovery`：**节流不会提前触发**（间隔前一个 tick 必须为 false）、**只有同一设备路径才算重现**（同 VID/PID 的不同集合不算）；另加日志 `device recovery attempt N` 让用户能看见循环在跑 | `dotnet test`（`DeviceRecoveryTests`） |
 | A41 | 四类厂商差异都按"一只手指"处理 | 用 `ContactFrames` 直接构造四种真实见过的布局：①单指但声明计数为 0；②计数在每个集合里重复（首读常为 0）；③一次扫描拆成两份报告；④slot id 不从 0 开始。四种都必须产出预期数量的触点、不产生幽灵点 | `dotnet test`（`VendorQuirkTests`） |
 | A43 | 文档里的四个硬数字与代码常量一致，且改一个就会被发现 | 漂移检查比较：日志文件上限、日志大小上限、重连间隔、观察窗结论寿命——各自由代码常量与文档数字**互相核对**；反向验证：把 `MaxFiles` 改成 9，检查立即报 `log file cap: code says 9, docs say 5`（已实跑） | `tools\check-evidence-drift.ps1`、`tools\number-drift-negative.ps1` |
+| A44 | "自检 10 项"与"USB/IP 29 项"两个数字与实现一致 | 前者数 `self-check.ps1` 的检查条目，后者**实际运行** `usbip-selftest` 并读它报的通过数；两者都与当前文档比对。反向验证：把文档改成 31 项，检查立即报出；只读"当前文档"（发布说明里的历史数字不参与） | `tools\check-evidence-drift.ps1`、`tools\count-drift-negative.ps1` |
 
 ## B. 仅代码级（**没有**在本机跑过）
 

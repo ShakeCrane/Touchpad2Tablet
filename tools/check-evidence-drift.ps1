@@ -133,6 +133,84 @@ else
     Write-Host ("DIFF {0,-28} {1}" -f 'numbers in the docs', ($numberProblems -join '; '))
 }
 
+$docsAll = ''
+foreach ($doc in (@('README.md') + (Get-ChildItem (Join-Path $root 'docs') -Filter '*.md' -File | ForEach-Object { 'docs\' + $_.Name })))
+{
+    $path = Join-Path $root $doc
+    if (Test-Path $path) { $docsAll += [System.IO.File]::ReadAllText($path, $utf8) }
+}
+
+# current docs only: release notes are history and may quote the numbers of their day
+$docsCurrent = ''
+foreach ($doc in (@('README.md', 'docs\QUICK-VERIFY.md', 'docs\PROJECT-STATUS.md', 'docs\EVIDENCE.md',
+                    'docs\ACCEPTANCE.md', 'docs\VERIFY.md', 'docs\TIMINGS.md')))
+{
+    $path = Join-Path $root $doc
+    if (Test-Path $path) { $docsCurrent += [System.IO.File]::ReadAllText($path, $utf8) }
+}
+
+# ---- 2d. the two "how many checks" claims, compared with what the code actually runs
+$selfCheckSource = [System.IO.File]::ReadAllText((Join-Path $root 'tools\self-check.ps1'), $utf8)
+$selfCheckCount = ([regex]::Matches($selfCheckSource, '(?m)^\s+@\{')).Count
+
+$probeExe = Join-Path $root 'tools\Touchpad2Tablet.Diagnostics\bin\Release\net10.0-windows\Touchpad2Tablet.Diagnostics.exe'
+$usbipChecks = ''
+if (Test-Path $probeExe)
+{
+    $probeOutput = & $probeExe usbip-selftest 2>&1 | Out-String
+    $usbipChecks = [regex]::Match($probeOutput, 'PASS:\s*(\d+) checks').Groups[1].Value
+}
+
+$countClaims = @()
+
+$selfCheckStated = [regex]::Matches($docsCurrent, '(\d+)\s*项自检') |
+    ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique
+if ($selfCheckStated.Count -eq 0)
+{
+    $countClaims += 'the docs never state the self-check count'
+}
+else
+{
+    foreach ($stated in $selfCheckStated)
+    {
+        if ($stated -ne "$selfCheckCount")
+        {
+            $countClaims += "self-check: script has $selfCheckCount entries, docs say $stated"
+        }
+    }
+}
+
+if ($usbipChecks)
+{
+    $usbipStated = [regex]::Matches($docsCurrent, '(\d+)\s*项请求/响应自检') |
+        ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique
+    if ($usbipStated.Count -eq 0)
+    {
+        $countClaims += 'the docs never state the usbip check count'
+    }
+    else
+    {
+        foreach ($stated in $usbipStated)
+        {
+            if ($stated -ne $usbipChecks)
+            {
+                $countClaims += "usbip probe: runs $usbipChecks checks, docs say $stated"
+            }
+        }
+    }
+}
+
+$checks++
+if ($countClaims.Count -eq 0)
+{
+    Write-Host ("OK   {0,-28} self-check {1}, usbip {2}" -f 'check counts in the docs', $selfCheckCount, $usbipChecks)
+}
+else
+{
+    $problems++
+    Write-Host ("DIFF {0,-28} {1}" -f 'check counts in the docs', ($countClaims -join '; '))
+}
+
 # ---- 3. every verdict code the analyser can emit should be mentioned somewhere in the docs
 $analyzer = [System.IO.File]::ReadAllText((Join-Path $root 'src\Touchpad2Tablet.Core\Diagnostics\DiagnosticAnalyzer.cs'), $utf8)
 $codes = [regex]::Matches($analyzer, 'new\((?:High|Medium|Info),\s*"([a-z0-9\-]+)"') |
