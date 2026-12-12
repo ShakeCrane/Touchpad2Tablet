@@ -12,11 +12,10 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="HidSharp" Version="2.6.4" />
+    <ProjectReference Include="..\..\src\Touchpad2Tablet.TouchpadInput\Touchpad2Tablet.TouchpadInput.csproj" />
     <ProjectReference Include="..\..\src\Touchpad2Tablet.Core\Touchpad2Tablet.Core.csproj" />
     <ProjectReference Include="..\..\src\Touchpad2Tablet.VirtualTablet\Touchpad2Tablet.VirtualTablet.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="..\..\src\Touchpad2Tablet.TouchpadInput\TouchpadNative.cs" Link="Shared\TouchpadNative.cs" />
-    <Compile Include="..\..\src\Touchpad2Tablet.TouchpadInput\GenericTouchpad.cs" Link="Shared\GenericTouchpad.cs" />
   </ItemGroup>
 </Project>
