@@ -26,7 +26,7 @@
 | A10 | usbip 挂载/卸载可重复 | 10 轮**独立探针进程**的 attach/detach 全过，结束后无 `usbip` 进程、3240 无监听。**不含**应用进程内的反复挂载 | `tools\soak-attach.ps1 10` |
 | A11 | 反复刷新设备列表未检出泄漏 | 20 次刷新：净 **−7** 句柄（脚本判据：增量 ≤ 100 即 PASS，仅前后各一次快照，无趋势拟合）。更强的证据见 `docs/ACCEPTANCE.md` 的 60 分钟空转采样（句柄 780/36/50 不变） | `tools\leak-check.ps1` |
 | A12 | 反复开始/停止只读会话未检出明显泄漏 | 8 次循环：**+7 … +17**（≈1–2/次；脚本判据是合计 ≤ 64）。**只覆盖 output=False 的只读会话**，不覆盖数位板挂载/卸载会话 | `tools\session-cycle.ps1` |
-| A13 | 单元测试 **290** 例全通过 | `已通过! - 失败: 0，通过: 290`（2026-12-12，v1.8.52 树） | `tools\build-all.ps1` |
+| A13 | 单元测试 **293** 例全通过 | `已通过! - 失败: 0，通过: 293`（2026-12-12，v1.8.52 树） | `tools\build-all.ps1` |
 | A14 | 日志轮转真的生效，且文件数不超出上限 | 把当日日志填到 2,119,402 字节后触发一次写入：生成 1 个归档、当日文件重新从 998 字节开始，目录内 **5 个** `app-*.log` | `tools\log-rotation-test.ps1 [-Exe <path>]` |
 | A15 | 应用**自身**能反复挂载/卸载虚拟数位板 | **12 轮**"游戏获得焦点→挂载 / 切回→卸载"全部成功（12 attach / 12 detach），结束后无挂载设备、3240 无监听。句柄序列：挂载后 891→967（第 8 轮）后回落到 913，再 913→946；卸载后 835–969 之间往复。**有周期性回收、无单调增长**，但 N=12 只能说明"没有快速泄漏" | `tools\app-cycle-test.ps1 -Cycles 12` |
 | A16 | 一条命令跑完 10 项自检 | 8 个探针 + 2 项文档检查逐条 PASS，退出码 0 | `tools\self-check.ps1` |
@@ -83,6 +83,7 @@
 | A64 | 「打开报告目录」指向的正是报告落盘的地方 | 目录字符串原本在写入方与按钮里各写一份（`Path.Combine(…, "Reports")`），改一处就会让按钮打开一个空目录。现在只有 `DiagnosticReportService.ReportDirectory` 一个来源；按钮打开失败时会**把路径写进状态栏**（不再静默）。脚本实跑比对：`Reports\…json` 与程序所述目录一致 | `tools\report-folder-check.ps1` |
 | A65 | 首屏的"下一步"不会指向已经不需要的东西 | 子代理以"没读过 README 的玩家"视角审首屏，指出两处严重误导：①"改用 VMulti（**无需驱动**）"——VMulti 同样要下载驱动包并过一次 UAC；②点「应用推荐设置」会把后端**静默**降为 VMulti，而"还差一步：安装虚拟数位板驱动"的提示框留在屏幕上继续骗人。已改文案，并让 `QuickSetup_Click` 与后端下拉都刷新 `UpdateDriverPrompt` + `UpdateFirstRunNote`。3 个测试守住 | `dotnet test`（`FirstRunPromptRefreshTests`）、`tools\first-run-dump.ps1` |
 | A66 | "下一步做什么"只有一个答案 | 首屏原本有三块提示各读一份状态（驱动框看 `ClientPath`、橙色提示看结论排序、首次运行说明只在启动/枚举时刷新），彼此矛盾。新增 `FirstStep.Choose(...)` 作为**唯一判定**：没驱动 > 没触摸板 > 正在采集 > 前台不在白名单 > 打开 osu!；驱动缺失是阻塞项且优先于一切。驱动框改为由它渲染。7 个单测覆盖每种状态 | `dotnet test`（`FirstStepTests`） |
+| A67 | 橙色提示与驱动框说的是同一件事 | `UpdateLiveHint` 改为：**阻塞的 FirstStep 直接取代结论提示**（"没驱动"时不再同时出现"打开游戏就会生效"），并在每次刷新时同步 `UpdateDriverPrompt()`（此前只在启动/装驱动/切后端刷新）。提示渲染只剩一条路径 `ShowLiveHint`，两份拷贝正是上次跑偏的原因。3 个测试守住 | `dotnet test`（`LiveHintUsesFirstStepTests`） |
 
 ## B. 仅代码级（**没有**在本机跑过）
 
