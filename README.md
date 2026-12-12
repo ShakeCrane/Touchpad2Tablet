@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| 版本 | **v1.8.87**（安装程序 + 虚拟数位板后端；详见发布页） |
+| 版本 | **v1.8.88**（安装程序 + 虚拟数位板后端；详见发布页） |
 | 平台 | Windows 10 / 11 x64（Windows 11 26200 实测） |
 | 运行方式 | 单文件自包含 exe，无需安装 .NET；日常使用不需要管理员权限 |
 | 许可 | **MIT**，免费开源；第三方组件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
@@ -283,6 +283,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — 虚拟笔报告协议与实测结论
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — 虚拟数位板身份选择、驱动路线与参数映射
 - [docs/research/](docs/research/) — osu!lazer / osu!stable 输入链与 Windows 绝对笔注入调研
+- [docs/RELEASE-NOTES-v1.8.88.md](docs/RELEASE-NOTES-v1.8.88.md) — 清单开头新增"能确认什么 / 不能确认什么"，并加测试防止文档里混入西里尔字母
 - [docs/RELEASE-NOTES-v1.8.87.md](docs/RELEASE-NOTES-v1.8.87.md) — 清单第 1 步改成"两种装法 + 版本号该怎么读"的表，并加测试盯住示例版本
 - [docs/RELEASE-NOTES-v1.8.86.md](docs/RELEASE-NOTES-v1.8.86.md) — 把 8 条"未验证"逐条写清：缺什么条件、换机器怎么补、关掉后应看到什么
 - [docs/RELEASE-NOTES-v1.8.85.md](docs/RELEASE-NOTES-v1.8.85.md) — 实测跨日日志修剪：13 个文件一次修剪到 5 个，先删最旧（B7 转实测）

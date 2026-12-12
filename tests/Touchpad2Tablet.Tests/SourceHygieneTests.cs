@@ -54,4 +54,27 @@ public class SourceHygieneTests
                 $"{name} is async void without a try/catch guard");
         }
     }
+
+    /// <summary>
+    /// The documents are written in Chinese and English. A Cyrillic word means a typo slipped in and nobody read
+    /// the sentence aloud - exactly what happened once with "它不работа".
+    /// </summary>
+    [Fact]
+    public void NoDocumentContainsStrayCyrillic()
+    {
+        var root = RepositoryRoot();
+        var documents = Directory.GetFiles(root, "*.md", SearchOption.TopDirectoryOnly)
+            .Concat(Directory.GetFiles(Path.Combine(root, "docs"), "*.md", SearchOption.TopDirectoryOnly));
+
+        var offenders = new List<string>();
+        foreach (var path in documents)
+        {
+            var text = File.ReadAllText(path);
+            if (text.Any(ch => ch >= '\u0400' && ch <= '\u04FF'))
+                offenders.Add(Path.GetFileName(path));
+        }
+
+        Assert.True(offenders.Count == 0,
+            "these documents contain Cyrillic characters: " + string.Join(", ", offenders));
+    }
 }
