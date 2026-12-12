@@ -74,6 +74,11 @@ Type: files; Name: "{userprograms}\Touchpad2Tablet.lnk"
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Uninstall\Touchpad2Tablet"; \
   ValueType: none; ValueName: ""; Flags: deletekey
 
+; The app writes this value when the user ticks "start with Windows". Left behind, it points at an executable
+; that no longer exists and fails silently at every login.
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; \
+  ValueType: none; ValueName: "Touchpad2Tablet"; Flags: uninsdeletevalue
+
 [Icons]
 Name: "{group}\Touchpad2Tablet"; Filename: "{app}\Touchpad2Tablet.exe"
 Name: "{group}\{cm:UninstallProgram,Touchpad2Tablet}"; Filename: "{uninstallexe}"
