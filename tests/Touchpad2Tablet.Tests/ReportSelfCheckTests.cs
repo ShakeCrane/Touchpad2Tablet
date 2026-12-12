@@ -28,15 +28,14 @@ public class ReportSelfCheckTests
             "gateSuppressed": SUPPRESSED,
             "gateAwayFromPen": AWAY,
             "gatePromotedButtons": BUTTONS,
-            "rawReports": RAW,
-            "framesDecoded": FRAMES,
+            "frames": FRAMES,
             "framesWithNoContacts": EMPTY,
-            "noMatchingSlots": NOSLOTS,
-            "noContactCountValue": NOVALUE,
-            "slotValueMissing": SLOTMISSING,
-            "captureSeconds": SECONDS
+            "captureSeconds": SECONDS,
+            "virtualTablet": "TABLETSTATE"
           },
-          "touchpads": [ PADS ]
+          "touchpads": [ { "observed": { "noMatchingSlots": NOSLOTS,
+                                        "noContactCountValue": NOVALUE,
+                                        "slotValueMissing": SLOTMISSING } } ]
         }
         """;
 
@@ -90,7 +89,7 @@ public class ReportSelfCheckTests
             .Replace("NOVALUE", noValue.ToString())
             .Replace("SLOTMISSING", slotMissing.ToString())
             .Replace("SECONDS", seconds.ToString("F1"))
-            .Replace("PADS", pads);
+            .Replace("TABLETSTATE", tablet ? "mounted" : "not mounted");
     }
 
     private static string Verdict(string severity, string code) =>

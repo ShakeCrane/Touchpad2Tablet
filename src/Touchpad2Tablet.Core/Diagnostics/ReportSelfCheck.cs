@@ -48,9 +48,10 @@ public static class ReportSelfCheck
                 problems.Add(new("status", $"status={actual} but the worst verdict is {worst}"));
         }
 
-        var touchpads = root.TryGetProperty("touchpads", out var pads) && pads.ValueKind == JsonValueKind.Array
-            ? pads.GetArrayLength()
-            : 0;
+        var padsElement = root.TryGetProperty("touchpads", out var pads) && pads.ValueKind == JsonValueKind.Array
+            ? pads
+            : default;
+        var touchpads = padsElement.ValueKind == JsonValueKind.Array ? padsElement.GetArrayLength() : 0;
 
         foreach (var finding in verdict.EnumerateArray())
         {
@@ -59,7 +60,7 @@ public static class ReportSelfCheck
                 ? block
                 : null;
 
-            var claimed = Check(code, runtime, settings, touchpads, verdict, diagnose);
+            var claimed = Check(code, runtime, settings, touchpads, verdict, diagnose, padsElement);
             if (claimed is null)
             {
                 problems.Add(new(code, "this checker has no rule for this verdict"));
@@ -75,7 +76,7 @@ public static class ReportSelfCheck
 
     private static (bool Holds, string Detail)? Check(
         string code, JsonElement runtime, JsonElement settings, int touchpads, JsonElement verdict,
-        JsonElement? diagnoseBlock)
+        JsonElement? diagnoseBlock, JsonElement padsArray)
     {
         switch (code)
         {
@@ -86,21 +87,30 @@ public static class ReportSelfCheck
                 return (!ReadBool(runtime, "capturing"), $"capturing={ReadBool(runtime, "capturing")}");
 
             case "no-raw-reports":
-                return (ReadLong(runtime, "rawReports") == 0 && ReadDouble(runtime, "captureSeconds") >= 15,
-                    $"rawReports={ReadLong(runtime, "rawReports")} captureSeconds={ReadDouble(runtime, "captureSeconds"):F0}");
+                return (ReadLong(runtime, "frames") == 0 && ReadDouble(runtime, "captureSeconds") >= 15,
+                    $"frames={ReadLong(runtime, "frames")} captureSeconds={ReadDouble(runtime, "captureSeconds"):F0}");
 
             case "never-in-contact":
             {
-                var frames = ReadLong(runtime, "framesDecoded");
+                var frames = ReadLong(runtime, "frames");
                 var empty = ReadLong(runtime, "framesWithNoContacts");
-                return (frames > 0 && empty == frames, $"framesDecoded={frames} framesWithNoContacts={empty}");
+                return (frames > 0 && empty == frames, $"frames={frames} framesWithNoContacts={empty}");
             }
 
             case "decode-failed":
             {
-                var failed = ReadLong(runtime, "noMatchingSlots")
-                    + ReadLong(runtime, "noContactCountValue")
-                    + ReadLong(runtime, "slotValueMissing");
+                // These counters live per touchpad, not in the runtime block.
+                long failed = 0;
+                foreach (var pad in padsArray.EnumerateArray())
+                {
+                    if (!pad.TryGetProperty("observed", out var observed))
+                        continue;
+
+                    failed += ReadLong(observed, "noMatchingSlots")
+                        + ReadLong(observed, "noContactCountValue")
+                        + ReadLong(observed, "slotValueMissing");
+                }
+
                 return (failed > 0, $"decode failures={failed}");
             }
 
@@ -119,11 +129,18 @@ public static class ReportSelfCheck
                     $"gateAvailable={ReadBool(runtime, "gateAvailable")} backend={ReadString(settings, "outputBackend")}");
 
             case "tablet-not-mounted":
+            {
+                // The generator writes a human-readable state here, not a bool: "not mounted" is the failure.
+                var tablet = ReadString(runtime, "virtualTablet");
+                var mounted = tablet.Length > 0
+                    && !tablet.Contains("not mounted", StringComparison.OrdinalIgnoreCase);
+
                 return (ReadBool(runtime, "capturing")
                         && ReadBool(runtime, "serviceActive")
                         && !ReadBool(runtime, "testListening")
-                        && !ReadBool(runtime, "virtualTabletRunning"),
-                    $"capturing={ReadBool(runtime, "capturing")} virtualTabletRunning={ReadBool(runtime, "virtualTabletRunning")}");
+                        && !mounted,
+                    $"capturing={ReadBool(runtime, "capturing")} virtualTablet={tablet}");
+            }
 
             case "emergency-paused":
                 return (ReadBool(runtime, "emergencyPaused") && ReadBool(runtime, "capturing"),
