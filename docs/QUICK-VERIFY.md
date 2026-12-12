@@ -52,6 +52,23 @@ powershell -ExecutionPolicy Bypass -File tools\self-check.ps1 -IncludeAppCycle
 
 `-SkipDevices` 可跳过需要虚拟设备的项，`-SkipDocs` 可跳过两项文档检查。全部通过时退出码为 0，否则为 1 并提示日志目录。
 
+### 某一项失败时去哪查
+
+| 失败的检查 | 先看什么 | 常见原因 |
+|---|---|---|
+| system information | 直接跑 `... sysinfo` 看报错 | 探针本身没跑起来（缺文件/权限），不是触摸板问题 |
+| touchpad discovery | 设备管理器里是否有 "HID-compliant touch pad"；`docs/EVIDENCE.md` 的 B6 | 触摸板被禁用、或不是 Precision Touchpad |
+| USB/IP self test | `... usbip-selftest` 的失败项编号；驱动的安装日志 | 客户端驱动版本不符或未装 |
+| VMulti pen latency | 关掉杀毒实时扫描/调试器再测 | 有东西在拦截每一次写入 |
+| absolute pipeline 8 points | 「手感」页的区域/旋转/反转是否被改过 | 设置与预期不符，不是链路坏了 |
+| tablet press drag and lift | 同 USB/IP self test + `... tablet-visible` | 设备没挂上，或宿主没消费报告 |
+| virtual tablet visible | 首屏是否有「安装驱动」提示；`install-virtual-tablet.ps1` | 驱动未安装/未生效（可能需要一次重启） |
+| OpenTabletDriver sees tablet | 同上 + lazer 的 `*.input.log` | 驱动在但 OTD 的过滤规则不接受该描述符 |
+| docs numbers match the build | 它会直接打印"docs say X, actual Y" | 改了版本号/测试数但没同步文档 |
+| docs links resolve | 它会直接打印 `BROKEN <文档> -> <目标>` | 文档引用了一个已改名/删除的文件 |
+
+> 前八项失败属于**这台机器或这次安装**的问题；后两项失败只影响文档，不影响运行。
+
 ## 3. 打开软件，读首屏（2 分钟）
 
 打开软件 → 看「开始」页：
