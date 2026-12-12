@@ -4065,13 +4065,13 @@ public partial class MainWindow : Window
     {
         var changes = new List<string>();
 
-        if (!ActivationPolicy.Normalize(_settings.ActivationMode).Equals(ActivationPolicy.Whitelist))
+        if (!ActivationPolicy.Normalize(_settings.ActivationMode).Equals(RecommendedSettings.ActivationMode))
         {
-            _settings.ActivationMode = ActivationPolicy.Whitelist;
+            _settings.ActivationMode = RecommendedSettings.ActivationMode;
             changes.Add("只在白名单程序里生效");
         }
 
-        foreach (var entry in new[] { "osu!.exe", "osu!lazer.exe", "osu-lazer.exe" })
+        foreach (var entry in RecommendedSettings.Whitelist)
         {
             if (!_settings.WhitelistApplications.Any(existing =>
                     string.Equals(existing, entry, StringComparison.OrdinalIgnoreCase)))
@@ -4088,26 +4088,31 @@ public partial class MainWindow : Window
             changes.Add($"输出后端切到{(backend == "tablet" ? "虚拟数位板" : "VMulti")}");
         }
 
-        if (_settings.AreaLeft != 0 || _settings.AreaTop != 0 || _settings.AreaWidth < 100 || _settings.AreaHeight < 100)
+        if (_settings.AreaLeft != RecommendedSettings.AreaLeft
+            || _settings.AreaTop != RecommendedSettings.AreaTop
+            || _settings.AreaWidth < RecommendedSettings.AreaWidth
+            || _settings.AreaHeight < RecommendedSettings.AreaHeight)
         {
-            _settings.AreaLeft = 0;
-            _settings.AreaTop = 0;
-            _settings.AreaWidth = 100;
-            _settings.AreaHeight = 100;
+            _settings.AreaLeft = RecommendedSettings.AreaLeft;
+            _settings.AreaTop = RecommendedSettings.AreaTop;
+            _settings.AreaWidth = RecommendedSettings.AreaWidth;
+            _settings.AreaHeight = RecommendedSettings.AreaHeight;
             changes.Add("映射区域恢复为整块触摸板");
         }
 
-        if (_settings.RotationDegrees != 0 || _settings.InvertX || _settings.InvertY)
+        if (_settings.RotationDegrees != RecommendedSettings.RotationDegrees
+            || _settings.InvertX != RecommendedSettings.InvertX
+            || _settings.InvertY != RecommendedSettings.InvertY)
         {
-            _settings.RotationDegrees = 0;
-            _settings.InvertX = false;
-            _settings.InvertY = false;
+            _settings.RotationDegrees = RecommendedSettings.RotationDegrees;
+            _settings.InvertX = RecommendedSettings.InvertX;
+            _settings.InvertY = RecommendedSettings.InvertY;
             changes.Add("清除旋转与反转");
         }
 
-        if (!_settings.SuppressNativeMouseMove)
+        if (_settings.SuppressNativeMouseMove != RecommendedSettings.SuppressNativeMouseMove)
         {
-            _settings.SuppressNativeMouseMove = true;
+            _settings.SuppressNativeMouseMove = RecommendedSettings.SuppressNativeMouseMove;
             changes.Add("过滤触摸板自身的相对移动");
         }
 
