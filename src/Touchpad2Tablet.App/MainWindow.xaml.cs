@@ -2826,7 +2826,7 @@ public partial class MainWindow : Window
 
         return string.Join(Environment.NewLine, new[]
         {
-            $"Touchpad2Tablet {typeof(App).Assembly.GetName().Version?.ToString(3)}",
+            $"Touchpad2Tablet {typeof(App).Assembly.GetName().Version?.ToString() ?? "0.1.0"}",
             $"backend={_settings.OutputBackend} mode={_settings.ActivationMode} suspended={_sessionSuspended}",
             $"device={device}",
             $"30s window: frames={frames} framesWithContact={withContact} {shape} reportLength={reportLength?.ToString() ?? "n/a"}",
@@ -4072,7 +4072,7 @@ internal static class DiagnosticReportService
         var version = Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "0.1.0";
         var report = new
         {
-            schemaVersion = 4,
+            schemaVersion = 5,
             generatedAtUtc = DateTimeOffset.UtcNow,
             application = new { name = "Touchpad2Tablet", version },
             system = new
@@ -4187,23 +4187,23 @@ internal static class DiagnosticReportService
             }).ToArray(),
             settings = new
             {
-                settings.AreaLeft,
-                settings.AreaTop,
-                settings.AreaWidth,
-                settings.AreaHeight,
-                settings.InvertX,
-                settings.InvertY,
-                settings.StartWithWindows,
-                settings.StartMinimized,
-                settings.CloseToTray,
-                settings.ActivationMode,
-                settings.SelectedDevicePath,
-                settings.TipDownOnContact,
-                settings.SuppressNativeMouseMove,
-                settings.OutputBackend,
-                settings.OutputMonitorMode,
-                settings.RotationDegrees,
-                settings.PenPressure,
+                areaLeft = settings.AreaLeft,
+                areaTop = settings.AreaTop,
+                areaWidth = settings.AreaWidth,
+                areaHeight = settings.AreaHeight,
+                invertX = settings.InvertX,
+                invertY = settings.InvertY,
+                startWithWindows = settings.StartWithWindows,
+                startMinimized = settings.StartMinimized,
+                closeToTray = settings.CloseToTray,
+                activationMode = settings.ActivationMode,
+                selectedDevicePath = settings.SelectedDevicePath,
+                tipDownOnContact = settings.TipDownOnContact,
+                suppressNativeMouseMove = settings.SuppressNativeMouseMove,
+                outputBackend = settings.OutputBackend,
+                outputMonitorMode = settings.OutputMonitorMode,
+                rotationDegrees = settings.RotationDegrees,
+                penPressure = settings.PenPressure,
                 usbipClientFound = VirtualTabletBackend.ClientPath is not null
             },
             verdict = verdict?.Select(finding => new
