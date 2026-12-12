@@ -173,7 +173,7 @@ internal static class DiagnosticReportService
         var version = Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "0.1.0";
         var report = new
         {
-            schemaVersion = 15,
+            schemaVersion = 16,
             generatedAtUtc = DateTimeOffset.UtcNow,
             application = new { name = "Touchpad2Tablet", version },
             system = new
@@ -463,6 +463,9 @@ internal static class DiagnosticReportService
                     hex = System.Convert.ToHexString(firstRawReport.AsSpan(0, Math.Min(firstRawReport.Length, 64)))
                 }
                 : null,
+            // Names only help the person who wrote them. The explanations travel with the file.
+            notes = ReportFieldNotes.Notes,
+
             privacy = new
             {
                 // The settings block carries the selected device path and lastSample carries coordinates;

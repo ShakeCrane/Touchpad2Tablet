@@ -103,6 +103,7 @@ public partial class MainWindow : Window
     /// <summary>Tick of the last slow-write line, so a stuck device cannot fill the log.</summary>
     private long _lastSlowWriteLogTick;
 
+
     /// <summary>
     /// Tick when the current lift was deferred, or <see cref="long.MinValue"/>. Touch-clicks mode waits a moment
     /// before lifting so that one stray empty frame in the middle of a stroke does not become a click.

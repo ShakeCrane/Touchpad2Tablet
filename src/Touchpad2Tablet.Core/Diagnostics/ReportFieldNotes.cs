@@ -1,0 +1,27 @@
+using System.Collections.Generic;
+
+namespace Touchpad2Tablet.Core.Diagnostics;
+
+/// <summary>
+/// Explanations for the fields whose names are not obvious to whoever receives the report.
+///
+/// The report is read by people who did not write it - most often by whoever the player sent it to. "gateSuppressed"
+/// means nothing on its own; the window calls the same thing "过滤", so a report full of unexplained names costs a
+/// round trip every time.
+/// </summary>
+public static class ReportFieldNotes
+{
+    public static IReadOnlyDictionary<string, string> Notes { get; } = new Dictionary<string, string>
+    {
+        ["runtime.gateSuppressed"] = "被鼠标过滤拦下的触摸板自身相对移动条数（避免与绝对笔抢光标）",
+        ["runtime.gatePassed"] = "过滤放行的条数：远离笔尖、或来自实体鼠标的移动",
+        ["runtime.gateAwayFromPen"] = "其中因为离笔尖太远而放行的条数",
+        ["runtime.gatePromotedButtons"] = "其中因为是真实按键（左/右）而放行的条数",
+        ["runtime.gateAtPen"] = "其中发生在笔尖位置的条数（这些才是需要被拦的）",
+        ["runtime.gateAvailable"] = "鼠标过滤是否装上了；false 时触摸板的相对移动会与笔抢光标",
+        ["runtime.effectiveBackend"] = "实际在用的输出后端；与 settings.outputBackend 不同说明发生了临时降级",
+        ["settings.tipDownOnContact"] = "true=单指接触就按下笔尖（触摸即点击）；false=只移动不点击（osu! 常用）",
+        ["settings.activationMode"] = "always-on / whitelist / blacklist / always-off",
+        ["counts"] = "按严重度统计的结论条数；high>0 表示有需要处理的问题"
+    };
+}
