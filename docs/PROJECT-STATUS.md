@@ -102,6 +102,8 @@ osu!lazer，也可用于任何接受 Windows HID 笔的程序。托盘常驻，�
 | `runtime.outputBackend` | 配置的后端（结论依据） |
 | `runtime.virtualTablet` | 数位板状态文本，未挂载时是 "not mounted" |
 | `runtime.outputConnected` | 后端是否真的连上输出（结论依据） |
+| `runtime.longestPenGapMs` | 本次会话相邻两次写笔的最长间隔；正常应等于设备报告间隔（125 Hz → 8 ms） | 明显更大说明有帧没被处理 |
+| `runtime.slowPenWrites` | 写笔超过 4 ms 的次数；> 0 说明笔曾短暂落后于手指 | 正常为 0 |
 | `runtime.hotkeyAvailable` | 紧急暂停热键是否注册成功（结论依据） | 正常为 `true` |
 | `runtime.deviceRemoved` | 触摸板是否报告自己被拔掉/禁用（结论依据） | 正常为 `false` |
 | `runtime.foregroundApplication` | 前台程序名，本程序为 null |
