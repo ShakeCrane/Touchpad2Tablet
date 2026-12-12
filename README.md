@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| 版本 | **v1.8.35**（安装程序 + 虚拟数位板后端；详见发布页） |
+| 版本 | **v1.8.36**（安装程序 + 虚拟数位板后端；详见发布页） |
 | 平台 | Windows 10 / 11 x64（Windows 11 26200 实测） |
 | 运行方式 | 单文件自包含 exe，无需安装 .NET；日常使用不需要管理员权限 |
 | 许可 | **MIT**，免费开源；第三方组件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
@@ -26,13 +26,12 @@
 
 逐项验收结果（含 NOT TESTED 项与证据）见 [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md)。
 
-**先说边界**（省得读到后面才发现）：
-
 ## 已知边界
 
 - **没有真实压感**：触摸板只提供坐标与接触状态，压力是数字常量（在 lazer 里可当"按下阈值"用，但不是笔压）。
 - **倾斜恒为 0**，无笔侧键、无橡皮擦。
 - **虚拟数位板使用"兼容性身份"**：stock lazer 只接受其内置 OTD 列表里的设备，因此借用已停产厂商 Waltop 的机型标识；产品字符串明确写为虚拟设备。详见 [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md)。
+  **这不是绕过反作弊**：软件只读触摸板的 HID 报文并合成标准笔输入，不读取游戏内存、不注入进程、不修改游戏文件。
 - **独占全屏**：尚未逐态实测（见验收表）；窗口/无边框路径已有证据。
 - **多指接触**：为避免把两个接触 ID 混成一支笔，立即释放笔尖。
 - **单显示器实测**：多显示器与混合 DPI 组合未验证。
@@ -52,9 +51,10 @@ Precision Touchpad（Raw Input 触点）
         ├─→ VMulti 虚拟笔   → Windows HID 笔（WM_POINTER + 提升鼠标）
         └─→ 虚拟数位板后端  → 真实 USB HID 数位板（USB/IP），供 OTD/lazer 识别
 
-> 名词：**OTD** = OpenTabletDriver，osu!lazer 内置的数位板驱动层；
-> **USB/IP** = 把 USB 设备通过网络协议"搬"进本机的机制，这里用来让系统以为插了一块真数位板。
 ```
+
+名词：**OTD** = OpenTabletDriver，osu!lazer 内置的数位板驱动层； **USB/IP** = 把 USB 设备通过网络协议"搬"进本机的机制，这里用来让系统以为插了一块真数位板。**Raw Input** = Windows 把触摸板原始报文交给程序的方式。
+
 
 ## 两个输出后端
 
@@ -64,6 +64,10 @@ Precision Touchpad（Raw Input 触点）
 | **虚拟数位板**（USB/IP，默认） | 想在 lazer 里用区域 / 旋转 / 笔压阈值 | lazer 会把它识别为 `Waltop Slim Tablet 5.8"`（`GeniusReportParserV2`），Tablet 设置真正生效 | 需要已签名 USB/IP 驱动（一次管理员授权） |
 
 同一时刻只启用一个后端。两个后端都只在"工作状态"下存在：失活立刻释放笔尖、卸载虚拟设备。
+
+**需要装驱动吗？** 默认后端（虚拟数位板）**需要**一次驱动安装；如果还没装，第一次打开时首屏会有橙色提示和
+一个「安装驱动」按钮，点它、通过一次 UAC 即可，装完不用重启。切到虚拟笔同样要一次驱动安装（见上表）。
+两个都没装时软件仍能识别触摸板并显示触点，只是输出不了笔。
 
 **该选哪个？**
 
@@ -230,6 +234,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — 虚拟笔报告协议与实测结论
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — 虚拟数位板身份选择、驱动路线与参数映射
 - [docs/research/](docs/research/) — osu!lazer / osu!stable 输入链与 Windows 绝对笔注入调研
+- [docs/RELEASE-NOTES-v1.8.36.md](docs/RELEASE-NOTES-v1.8.36.md) — 修"术语解释落进代码块"；直接回答"要不要装驱动"；补"借用型号标识不等于绕过反作弊"
 - [docs/RELEASE-NOTES-v1.8.35.md](docs/RELEASE-NOTES-v1.8.35.md) — 「从源码构建」移到文末；绝对坐标 / OTD / USB-IP 在首次出现处加了白话解释
 - [docs/RELEASE-NOTES-v1.8.34.md](docs/RELEASE-NOTES-v1.8.34.md) — 修 README 事实错误（VMulti 也要装驱动）、补许可与设备范围、把已知边界提到前面
 - [docs/RELEASE-NOTES-v1.8.33.md](docs/RELEASE-NOTES-v1.8.33.md) — 修"临时失败永久改掉后端选择"；README 版本行不再漂移（新增单测）
