@@ -2401,6 +2401,7 @@ public partial class MainWindow : Window
             else
                 _tablet?.Release();
         }
+        // Teardown: a throw here would mask whatever failed above it, and the pen is going away anyway.
         catch { }
         try { _vmultiOutput?.Release(); } catch { }
         _mouseGate?.ReleasePen();
@@ -3120,6 +3121,7 @@ public partial class MainWindow : Window
         if (receiver is not null)
         {
             try { receiver.Dispose(); }
+            // Disposing the reader can race its own thread; the thread is already being torn down.
             catch { }
         }
 

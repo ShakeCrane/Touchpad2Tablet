@@ -193,7 +193,10 @@ internal static class SettingsStore
             settings.SchemaVersion = migration.SchemaVersion;
             AppLog.Write($"settings migrated to schema {migration.SchemaVersion}: "
                 + $"tipDown {wasPressingTip} -> {migration.TipDownOnContact} (move-only)");
-            try { Save(settings); } catch { }
+            // If this write fails the migration simply runs again next launch. Worth a line in the log:
+            // otherwise the profile silently stays on the old schema and nobody can tell why.
+            try { Save(settings); }
+            catch (Exception ex) { AppLog.Write("could not save migrated settings: " + ex.Message); }
         }
 
         return settings;
