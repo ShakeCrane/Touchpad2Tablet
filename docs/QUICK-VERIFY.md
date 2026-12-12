@@ -88,6 +88,7 @@ powershell -ExecutionPolicy Bypass -File tools\self-check.ps1 -IncludeAppCycle
 | `tools\session-cycle.ps1` | 反复开始/停止只读会话并比较句柄/内存 |
 | `tools\app-cycle-test.ps1 -Cycles N` | 走应用自身的挂载/卸载路径（需要游戏），中断时也会还原设置并关闭游戏 |
 | `tools\log-rotation-test.ps1` | 把日志填到 2MB，验证轮转与文件数上限 |
+| `... frame-pipeline rate` | 计时扫描 2000 帧（真实描述符 + 生产解码/映射/写入），给出每帧成本与余量 |
 | `tools\verify-verdict.ps1 -FromClipboard` | **交叉核对**：报告里每条结论是否与它自己声称的数据相符 |
 | `tools\verify-verdict-negative.ps1` | 上面那个检查器的"反向测试"：故意改坏一个事实，确认它会报错 |
 
