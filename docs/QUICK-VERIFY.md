@@ -252,7 +252,8 @@ powershell -ExecutionPolicy Bypass -File tools\verify-verdict.ps1 -FromClipboard
 | `tools\soak-attach.ps1 [N]` | 连续挂载/卸载 N 次，检查残留进程与端口 |
 | `tools\leak-check.ps1` | 反复刷新设备列表，比较句柄/内存 |
 | `tools\session-cycle.ps1` | 反复开始/停止只读会话，比较句柄/内存 |
-| `tools\log-rotation-test.ps1` | 把日志填到 2MB，验证轮转与文件数上限 |
+| `tools\log-rotation-test.ps1` |
+| `tools\cross-day-trim-test.ps1` | 造多个历史日志文件，验证跨日修剪只留 5 个且先删最旧 | 把日志填到 2MB，验证轮转与文件数上限 |
 
 ### C. 故障演练 —— 会改设置或启动游戏，结束时自会还原
 
