@@ -29,15 +29,20 @@ Get-Process -Name Touchpad2Tablet -ErrorAction SilentlyContinue | ForEach-Object
 Start-Sleep -Seconds 3
 
 Copy-Item $settings "$env:TEMP\settings-cycle.json" -Force
+
+try
+{
 $json = Get-Content $settings -Raw | ConvertFrom-Json
 $json.ActivationMode = 'Whitelist'
 $json.OutputBackend = 'tablet'
 $json | ConvertTo-Json -Depth 5 | Set-Content $settings -Encoding utf8
 Write-Host 'settings: Whitelist + tablet'
 
+$startedGame = $false
 $game = Get-Process -Name $GameProcess -ErrorAction SilentlyContinue | Select-Object -First 1
 if (-not $game)
 {
+    $startedGame = $true
     Write-Host ("starting {0}..." -f $GameProcess)
     Start-Process 'C:\Users\Administrator\AppData\Local\osulazer\current\osu!.exe'
     for ($i = 0; $i -lt 90; $i++)
@@ -101,3 +106,26 @@ Write-Host 'settings restored'
 
 if ($attaches -eq $Cycles -and $detaches -eq $Cycles -and $deviceLeft -eq 0 -and $listening -eq 0) { exit 0 }
 exit 1
+}
+finally
+{
+    # Always put the machine back, even when this script is interrupted part way through.
+    Get-Process -Name Touchpad2Tablet -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.Id -Force }
+    Start-Sleep -Seconds 2
+    if (Test-Path "$env:TEMP\settings-cycle.json")
+    {
+        Copy-Item "$env:TEMP\settings-cycle.json" $settings -Force
+        Write-Host 'finally: settings restored'
+    }
+    Get-Process -Name usbip -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.Id -Force }
+
+    # Leaving the game running after a test is how a "closed after every test" promise gets broken.
+    if ($startedGame)
+    {
+        # PowerShell needs the script block on the same line as the cmdlet.
+        Get-Process -Name $GameProcess -ErrorAction SilentlyContinue | ForEach-Object {
+            Stop-Process -Id $_.Id -Force
+            Write-Host ("finally: closed the game it started (pid {0})" -f $_.Id)
+        }
+    }
+}
