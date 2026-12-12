@@ -406,6 +406,9 @@ public partial class MainWindow : Window
     private void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
         EnableDarkTitleBar();
+        // Core cannot see the app's log, so hand it the sink: otherwise the gate's only warning is compiled out.
+        NativeMouseGate.Log = message => AppLog.Write(message);
+
         AppLog.Write($"started version={Assembly.GetExecutingAssembly().GetName().Version} "
             + $"pid={Environment.ProcessId} session={Process.GetCurrentProcess().SessionId}");
         var (screenX, screenY, screenWidth, screenHeight) = PointerInterop.VirtualScreen();

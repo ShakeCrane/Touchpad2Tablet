@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| 版本 | **v1.10.5**（安装程序 + 虚拟数位板后端；详见发布页） |
+| 版本 | **v1.10.6**（安装程序 + 虚拟数位板后端；详见发布页） |
 | 平台 | Windows 10 / 11 x64（Windows 11 26200 实测） |
 | 运行方式 | 单文件自包含 exe，无需安装 .NET；日常使用不需要管理员权限 |
 | 许可 | **MIT**，免费开源；第三方组件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
@@ -324,6 +324,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 
 ## 发布说明（按版本）
 
+- [docs/RELEASE-NOTES-v1.10.6.md](docs/RELEASE-NOTES-v1.10.6.md) — 只在 debug 流里的两条关键警告改为写入应用日志；失败的监听器实例会被释放
 - [docs/RELEASE-NOTES-v1.10.5.md](docs/RELEASE-NOTES-v1.10.5.md) — **重要**：修掉 v1.10.0 引入的"抬笔定时器建错线程"（会让笔一直按住），并修三处资源问题
 - [docs/RELEASE-NOTES-v1.10.4.md](docs/RELEASE-NOTES-v1.10.4.md) — 修掉 5 处"指错控件"的提示（页面名、按钮名、模式名）与一处 16:9/3:2 笔误
 - [docs/RELEASE-NOTES-v1.10.3.md](docs/RELEASE-NOTES-v1.10.3.md) — 写笔超过 4 ms 会留日志，队列上限有测试
