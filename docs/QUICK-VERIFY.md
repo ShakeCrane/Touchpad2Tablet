@@ -265,7 +265,8 @@ powershell -ExecutionPolicy Bypass -File tools\verify-verdict.ps1 -FromClipboard
 | `tools\pause-hotkey-test.ps1` |
 | `tools\double-launch-test.ps1` |
 | `tools\tray-behaviour-test.ps1` |
-| `tools\autostart-test.ps1` | 勾选/取消自启后注册表值是否正确、是否清干净 | 关闭窗口后进程是否仍在、再次启动能否恢复窗口 | 同时启动两个实例：第二个应退出，已开窗口应跳到前台 | 发 Ctrl+Alt+F12，验证紧急暂停与首屏 |
+| `tools\autostart-test.ps1` |
+| `tools\uninstall-autostart-check.ps1` | 卸载后：自启项是否清掉、程序是否移除、用户数据是否保留 | 勾选/取消自启后注册表值是否正确、是否清干净 | 关闭窗口后进程是否仍在、再次启动能否恢复窗口 | 同时启动两个实例：第二个应退出，已开窗口应跳到前台 | 发 Ctrl+Alt+F12，验证紧急暂停与首屏 |
 | `tools\rate-under-load.ps1` |
 | `tools\size-and-startup.ps1 [-Exe path]` | 启动到窗口可见的耗时与内存（3 次取中位） | 空闲 vs 游戏运行中的每帧成本 |
 | `tools\diagnose-action-test.ps1` | 观察窗后首屏按钮是否变成"复制这段结论" |
