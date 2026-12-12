@@ -32,9 +32,15 @@ public class LiveHintUsesFirstStepTests
 
         Assert.Contains("CurrentFirstStep()", body, StringComparison.Ordinal);
         Assert.Contains("step.Blocking", body, StringComparison.Ordinal);
-        // the verdict is only consulted after the blocking check
-        Assert.True(body.IndexOf("step.Blocking", StringComparison.Ordinal)
-                    < body.IndexOf("TopForHint", StringComparison.Ordinal));
+
+        // the blocking branch has to come first, and it has to leave before the verdict branch is reached
+        var blockingAt = body.IndexOf("if (step.Blocking)", StringComparison.Ordinal);
+        var verdictAt = body.IndexOf("top is not null && top.Severity", StringComparison.Ordinal);
+        Assert.True(blockingAt > 0, "the blocking branch is missing");
+        Assert.True(verdictAt > blockingAt, "the verdict branch runs before the blocking branch");
+
+        var blockingBlock = body[blockingAt..verdictAt];
+        Assert.Contains("return;", blockingBlock, StringComparison.Ordinal);
     }
 
     [Fact]
