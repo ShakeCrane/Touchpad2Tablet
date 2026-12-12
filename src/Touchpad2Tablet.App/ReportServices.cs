@@ -100,6 +100,9 @@ internal sealed record DiagnosticRuntime(
 
     /// <summary>The touchpad reported its own removal and is being re-acquired.</summary>
     bool DeviceRemoved,
+
+    /// <summary>False when another program owns the emergency hotkey.</summary>
+    bool HotkeyAvailable,
     long SingleFrames,
     long MultiFrames,
     long PenWrites,
@@ -147,7 +150,7 @@ internal static class DiagnosticReportService
         var version = Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "0.1.0";
         var report = new
         {
-            schemaVersion = 12,
+            schemaVersion = 13,
             generatedAtUtc = DateTimeOffset.UtcNow,
             application = new { name = "Touchpad2Tablet", version },
             system = new
@@ -343,6 +346,7 @@ internal static class DiagnosticReportService
                 outputConnected = runtime.OutputConnected,
                 foregroundApplication = runtime.ForegroundApplication,
                 deviceRemoved = runtime.DeviceRemoved,
+                hotkeyAvailable = runtime.HotkeyAvailable,
                 selectedDevice = runtime.SelectedDeviceName,
                 deviceCount = runtime.DeviceCount,
                 mouseFilter = runtime.GateState,

@@ -138,6 +138,9 @@ public static class ReportSelfCheck
                         && string.Equals(ReadString(settings, "outputBackend"), "tablet", StringComparison.OrdinalIgnoreCase),
                     $"gateAvailable={ReadBool(runtime, "gateAvailable")} backend={ReadString(settings, "outputBackend")}");
 
+            case "hotkey-unavailable":
+                return (!ReadBool(runtime, "hotkeyAvailable"), $"hotkeyAvailable={ReadBool(runtime, "hotkeyAvailable")}");
+
             case "driver-missing":
                 // The report has to show the client as missing, and the backend as the virtual tablet.
                 return (!ReadBool(settings, "usbipClientFound")
