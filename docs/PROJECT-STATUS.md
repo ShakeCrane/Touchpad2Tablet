@@ -207,6 +207,27 @@ osu!lazer，也可用于任何接受 Windows HID 笔的程序。托盘常驻，�
 **"真实游戏中的最长间隔"明确标注为未测**——因为静止的手指不发帧，代理无法合成真实触点。
 凡是这种"需要真人操作"的数字，都不会出现在第 3 节。
 
+## 5.2 改代码前先看这里：同一个模式已经出现四次
+
+这个项目里最难缠的 bug 不是崩溃，而是**同一个决定被写了两遍**。四次实例：
+
+| 版本 | 症状 | 现在共用什么 |
+|---|---|---|
+| v1.12.4 | 报告说"输出=虚拟数位板"，界面说"VMulti 虚拟笔" | `runtime.effectiveBackend` |
+| v1.13.6 | 首屏把已在白名单的 osu! 说成"不在白名单里" | `ActivationPolicy.ShouldActivate` + `foregroundMatchesRules` |
+| v1.13.7 | 诊断页犯同一个错 | 同上（`DiagnosticFacts.ForegroundMatchesRules`） |
+| v1.13.9 | "首次默认"与"应用推荐设置"各写一份推荐值 | `RecommendedSettings` |
+
+**改代码时的检查表**：
+
+1. 这句话/这个数字，程序里别处是不是也说过？
+2. 如果是"状态描述"，它读的是**唯一的那个事实**，还是自己推出来的？
+3. 写字面量的地方，能不能改成读同一个常量/函数？
+4. 改完加一条测试，**覆盖那个"别处"**——只测自己改的那一半，等于没测。
+
+守卫工具：`CrossSurfaceConsistencyTests`（首屏 vs 诊断页，7 种状态）、`ReportWindowAgreementTests`、
+`RecommendedSettingsTests`、`VerdictActionCoverageTests`。
+
 ## 6. 安全与恢复
 
 | 需求 | 做法 |
@@ -230,7 +251,7 @@ osu!lazer，也可用于任何接受 Windows HID 笔的程序。托盘常驻，�
 - **用户级安装器**（`tools/install-app.ps1`）：装到 `%LOCALAPPDATA%\Programs`、建开始菜单快捷方式、
   登记卸载条目；全程不需要管理员权限；
 - **可选驱动**（`tools/install-virtual-tablet.ps1`）：锁定版本 + SHA-256 + Authenticode 校验后安装；
-- **CI**：GitHub Actions `windows-latest` 上跑 344 个单测 → 自包含发布 → 打包，并由 tag 触发 Release；
+- **CI**：GitHub Actions `windows-latest` 上跑 347 个单测 → 自包含发布 → 打包，并由 tag 触发 Release；
 - 每个发布的 zip 都有 SHA-256（写在发布页正文末尾）。
 
 ## 8. 我们**不**声称
