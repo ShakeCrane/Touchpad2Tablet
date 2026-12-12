@@ -1,0 +1,89 @@
+# 拿到一台新机器：15 分钟清单
+
+这份清单是给**维护者/协作者**的。玩家不需要它：安装完打开就能用，出问题看首屏结论即可。
+
+---
+
+## 0. 前置（2 分钟）
+
+- Windows 10/11 x64；
+- 如果要用「虚拟数位板」（lazer 的 Tablet 设置），需要一个已签名的 USB/IP 客户端驱动——安装程序里的可选任务会处理，需要一次管理员授权；
+- 不需要管理员权限即可安装软件本体（装到 `%LOCALAPPDATA%\Programs\Touchpad2Tablet`）。
+
+## 1. 安装并确认版本（2 分钟）
+
+```powershell
+# 推荐：从 Releases 下载 setup.exe 安装
+# 免安装：解压 zip 后直接运行 Touchpad2Tablet.exe
+
+# 确认装的是哪一版
+(Get-Item "$env:LOCALAPPDATA\Programs\Touchpad2Tablet\Touchpad2Tablet.exe").VersionInfo.FileVersion
+```
+
+## 2. 跑一条命令自检（3 分钟）
+
+在**源码树**里（需要它来构建探针）：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\self-check.ps1
+```
+
+它会依次运行仓库里全部证据探针，并给出 PASS/FAIL 表：
+
+| 检查 | 说明 |
+|---|---|
+| system information | 会话、DPI、虚拟桌面、已有的笔设备 |
+| touchpad discovery | 枚举到的 HID 集合与其中的 Precision Touchpad |
+| USB/IP self test | 虚拟数位板的 29 项请求/响应自检 |
+| VMulti pen latency | 虚拟笔写入路径的延迟（p95） |
+| absolute pipeline 8 points | 6 个坐标样本 + 2 项光标检查 |
+| tablet press drag and lift | 按下→拖动→抬起后笔是否仍在范围内 |
+| virtual tablet visible | 是否被 Windows 枚举为 HID 数字化仪、并出现在 Raw Input 列表里 |
+| OpenTabletDriver sees tablet | 用 OTD 真正使用的 HidSharpCore 枚举，确认 lazer 那条链路能认到设备 |
+
+可选阶段（会改变机器状态，默认不跑）：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\self-check.ps1 -IncludeLogRotation
+powershell -ExecutionPolicy Bypass -File tools\self-check.ps1 -IncludeAppCycle
+```
+
+`-SkipDevices` 可跳过需要虚拟设备的项。全部通过时退出码为 0，否则为 1 并提示日志目录。
+
+## 3. 打开软件，读首屏（2 分钟）
+
+打开软件 → 看「开始」页：
+
+- 正常：状态显示就绪，没有橙色提示；
+- 有问题：会有一句具体结论 + 一个按钮（开启触点测试 / 重新扫描设备 / 安装驱动并切换 / 查看详细报告）。
+
+## 4. 进游戏验证一次（5 分钟）
+
+1. 打开 osu!（默认白名单已含 `osu!.exe` / `osu!lazer.exe` / `osu-lazer.exe`）；
+2. 游戏获得焦点后，日志里应在 **1 秒内**出现 `capture start`；
+3. 用触摸板在游戏里画一条线：应当连续、不抖、不中断；
+4. 切回桌面：笔应立即释放（`capture stop`）。
+
+日志位置：`%LOCALAPPDATA%\Touchpad2Tablet\logs\app-YYYYMMDD.log`
+关键行：`environment:`（环境摘要）、`capture start` / `capture stop`、`activation latency: N ms`、`verdict …`。
+
+## 5. 出问题时生成报告（2 分钟）
+
+「诊断」页 →「生成诊断报告」。报告开头就是**自动结论**（`verdict[]`），后面是完整原始数据。
+把它和日志一起发出来，绝大多数问题不必再问第二轮。
+
+---
+
+## 附：其它工具
+
+| 工具 | 用途 |
+|---|---|
+| `tools\OtdEnumProbe` | 用 OTD 真正使用的 HidSharpCore 枚举 HID 设备，并与 SetupAPI 对比——回答"设备在系统里，为什么 osu! 找不到" |
+| `tools\soak-attach.ps1 [N]` | 连续挂载-卸载 N 次，检查是否留下进程或占用端口 |
+| `tools\leak-check.ps1` | 反复刷新设备列表并比较句柄/内存 |
+| `tools\session-cycle.ps1` | 反复开始/停止只读会话并比较句柄/内存 |
+| `tools\app-cycle-test.ps1 -Cycles N` | 走应用自身的挂载/卸载路径（需要游戏），中断时也会还原设置并关闭游戏 |
+| `tools\log-rotation-test.ps1` | 把日志填到 2MB，验证轮转与文件数上限 |
+
+结论的证据等级（实测 / 仅代码级 / 已撤回）见 [EVIDENCE.md](EVIDENCE.md)；
+锁屏、拔插、多屏等**未人工确认**的条目见 [PROJECT-STATUS.md](PROJECT-STATUS.md)。

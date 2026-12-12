@@ -168,25 +168,14 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 
 Settings are written atomically (temp file + replace) with schema migration, so upgrades keep your choices.
 
-## One-command self check (do this on a new machine)
+## Moving to a new machine / troubleshooting
 
-On a new machine, or when the environment is suspect, run:
+Maintainers and collaborators: see the **15 minute checklist** in
+[docs/QUICK-VERIFY.md](docs/QUICK-VERIFY.md) - install, run `tools\self-check.ps1`,
+open the app and read the first page, play once, and export a report if something is wrong.
 
-```powershell
-powershell -ExecutionPolicy Bypass -File tools\self-check.ps1
-```
-
-It runs every evidence probe in the repository and prints a PASS/FAIL table: system information, touchpad
-discovery, the USB/IP self test (29 checks), VMulti write latency, the 8-point absolute pipeline check and the
-the tablet press/drag/lift check, whether Windows exposes the virtual tablet as a HID digitizer, and whether OpenTabletDriver's own HID library can see it. `-SkipDevices` skips the probes that need a virtual device. Exit code 0 means all
-passed; otherwise it prints the log directory and returns 1.
-
-> This is a maintainer tool (it builds the probes from the source tree). Users do not need it: the first page
-> states what is wrong, and the diagnostics page has the checklist and the report.
-
-Two helper scripts cover the long-running side: `tools\soak-attach.ps1` (attaches and detaches the
-virtual tablet N times and checks for leftover processes or a held port) and `tools\leak-check.ps1`
-(refreshes the device list repeatedly and compares handle/memory counters).
+Users do not need any of that: the first page states what is wrong, and the diagnostics page has the
+checklist and the report.
 
 ## Evidence
 
@@ -238,6 +227,7 @@ listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md): touchpad parsing reu
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — pen report protocol and measurements
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — identity choice, driver route, parameter mapping
 - [docs/research/](docs/research/) — osu!/Windows input-chain research
+- [docs/RELEASE-NOTES-v1.8.19.md](docs/RELEASE-NOTES-v1.8.19.md) - added the 15 minute checklist for a new machine, and moved maintainer content out of the README
 - [docs/RELEASE-NOTES-v1.8.18.md](docs/RELEASE-NOTES-v1.8.18.md) - self check gained two opt-in stages, A15 now has 12 cycles, and the test scripts restore state and close the game even when interrupted
 - [docs/RELEASE-NOTES-v1.8.17.md](docs/RELEASE-NOTES-v1.8.17.md) - fixes the log rotation leaving six files, and adds measured evidence for in-app attach cycles and rotation
 - [docs/RELEASE-NOTES-v1.8.16.md](docs/RELEASE-NOTES-v1.8.16.md) - the evidence register rewritten after review: nine criteria tightened, log limit moved to code-level, test count corrected to 138
