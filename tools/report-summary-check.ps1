@@ -60,5 +60,12 @@ Write-Host ("status        : " + $json.status)
 Write-Host ("summary       : " + $json.summary)
 
 if (-not $json.summary) { Write-Host 'FAIL the report has no summary'; exit 1 }
-Write-Host 'PASS the report opens with a summary sentence'
+
+# The report is meant to be attached to a GitHub issue; that form takes files up to 64 KB. Growing past half of
+# that leaves no room for the screenshot players usually attach as well.
+$sizeKb = [math]::Round($latest.Length / 1KB, 1)
+Write-Host ("report size   : {0} KB (limit 32)" -f $sizeKb)
+if ($sizeKb -gt 32) { Write-Host 'FAIL the report grew past the size a support conversation can carry'; exit 1 }
+
+Write-Host 'PASS the report opens with a summary sentence and stays small enough to attach'
 exit 0
