@@ -63,6 +63,10 @@ public partial class MainWindow : Window
     private bool _lastTouchpadEnabled = true;
     private Forms.NotifyIcon? _tray;
 
+    /// <summary>Last footer text seen, so its age can be measured without touching every call site.</summary>
+    private string? _footerStatusText;
+    private long _footerStatusChangedAt;
+
     /// <summary>Tray counterpart of the emergency hotkey; null until the tray is built.</summary>
     private Forms.ToolStripMenuItem? _trayPauseItem;
     private readonly Dictionary<string, Forms.ToolStripMenuItem> _trayModeItems = new(StringComparer.OrdinalIgnoreCase);
@@ -351,6 +355,30 @@ public partial class MainWindow : Window
         }
 
         return System.Drawing.SystemIcons.Application;
+    }
+
+    /// <summary>
+    /// The status line reports an event, not a fact. Without this it followed the player from tab to tab and read
+    /// as current state long after it stopped being true.
+    /// </summary>
+    private void ExpireFooterStatus()
+    {
+        var now = Environment.TickCount64;
+        var text = FooterStatus.Text;
+
+        if (!string.Equals(text, _footerStatusText, StringComparison.Ordinal))
+        {
+            _footerStatusText = text;
+            _footerStatusChangedAt = now;
+            return;
+        }
+
+        if (FooterStatusLifetime.ShouldClear(text, _footerStatusChangedAt, now))
+        {
+            FooterStatus.Text = "";
+            _footerStatusText = "";
+            _footerStatusChangedAt = now;
+        }
     }
 
     private void UpdateTrayTooltip()
@@ -685,6 +713,7 @@ public partial class MainWindow : Window
         HeaderReasonText.Text = DescribeActivationReason();
         UpdateTrayPauseItem();
         UpdateTrayTooltip();
+        ExpireFooterStatus();
 
         ActivationModeSummary.Text = $"当前模式：{mode}";
         ActivationStateText.Text = !_serviceActive
