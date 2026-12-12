@@ -3001,20 +3001,15 @@ public partial class MainWindow : Window
             LiveHintAction.Visibility = Visibility.Visible;
     }
 
-    private static string? ActionLabelFor(string? action) => action switch
-    {
-        Actions.ResumeInput => "恢复输入",
-        Actions.RescanDevices => "重新扫描设备",
-        Actions.StartTouchTest => "开启触点测试",
-        Actions.SwitchToTablet => VirtualTabletBackend.ClientPath is null ? "安装驱动并切换" : "切到虚拟数位板",
-        Actions.SwitchToVirtualPen => "切回虚拟笔",
-        Actions.OpenReport => "查看详细报告",
-        Actions.CopyDiagnoseSummary => "复制这段结论",
-        FirstStep.InstallDriver => "安装驱动",
-        FirstStep.PickDevice => "重新扫描",
-        FirstStep.AddYourGame => "添加上一个前台程序",
-        _ => null
-    };
+    private static string? ActionLabelFor(string? action) =>
+        Actions.Label(action, VirtualTabletBackend.ClientPath is not null)
+        ?? action switch
+        {
+            FirstStep.InstallDriver => "安装驱动",
+            FirstStep.PickDevice => "重新扫描",
+            FirstStep.AddYourGame => "添加上一个前台程序",
+            _ => null
+        };
 
     private void LiveHintAction_Click(object sender, RoutedEventArgs e)
     {

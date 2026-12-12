@@ -35,7 +35,12 @@ public class ChecklistButtonTests
         var xaml = File.ReadAllText(Path.Combine(RepositoryRoot(),
             "src", "Touchpad2Tablet.App", "MainWindow.xaml"));
 
-        var labels = Regex.Matches(window, "\"([^\"]{2,12})\"")
+        // the action labels now live in Core next to the action ids
+        var coreFactory = File.ReadAllText(Path.Combine(RepositoryRoot(),
+            "src", "Touchpad2Tablet.Core", "Diagnostics", "DiagnosticAnalyzer.cs"));
+        var combined = window + coreFactory;
+
+        var labels = Regex.Matches(combined, "\"([^\"]{2,12})\"")
             .Select(match => match.Groups[1].Value)
             .Concat(Regex.Matches(xaml, "Content=\"([^\"]{2,12})\"")
                 .Select(match => match.Groups[1].Value))
