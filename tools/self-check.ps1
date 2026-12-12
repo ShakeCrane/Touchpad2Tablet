@@ -15,6 +15,9 @@
 param(
     # Skip the probes that need a virtual device to be attached (useful on a locked-down machine).
     [switch]$SkipDevices,
+    # The documentation stage is fast and changes nothing, so it runs by default; this switch is for the
+    # case where the caller is checking a tree that is not a git checkout.
+    [switch]$SkipDocs,
     # Opt-in stages: they change machine state (a log file, the app settings), so they are not in the default run.
     [switch]$IncludeLogRotation,
     [switch]$IncludeAppCycle,
@@ -89,6 +92,32 @@ foreach ($check in $checks)
         Detail = ($line -replace '\s+', ' ').Trim()
     }
 }
+
+# Documentation consistency: numbers that drift and links that rot are the two failures nobody notices.
+if (-not $SkipDocs)
+{
+    Write-Host 'running: documentation...'
+
+    $driftOutput = & (Join-Path $PSScriptRoot 'check-evidence-drift.ps1') *>&1 | Out-String
+    $driftOk = $LASTEXITCODE -eq 0
+    $driftLine = ($driftOutput -split "`r?`n" | Where-Object { $_ -match 'differences=' } | Select-Object -Last 1)
+    $results += [pscustomobject]@{
+        Check  = 'docs numbers match the build'
+        Result = if ($driftOk) { 'PASS' } else { 'FAIL' }
+        Detail = ("$driftLine").Trim()
+    }
+
+    $linkOutput = & (Join-Path $PSScriptRoot 'check-doc-links.ps1') *>&1 | Out-String
+    $linkOk = $LASTEXITCODE -eq 0
+    $linkLine = ($linkOutput -split "`r?`n" | Where-Object { $_ -match 'links checked' } | Select-Object -Last 1)
+    $results += [pscustomobject]@{
+        Check  = 'docs links resolve'
+        Result = if ($linkOk) { 'PASS' } else { 'FAIL' }
+        Detail = ("$linkLine").Trim()
+    }
+}
+
+
 
 $results | Format-Table -AutoSize -Wrap
 
