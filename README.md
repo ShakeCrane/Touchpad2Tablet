@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| 版本 | **v1.8.53**（安装程序 + 虚拟数位板后端；详见发布页） |
+| 版本 | **v1.8.54**（安装程序 + 虚拟数位板后端；详见发布页） |
 | 平台 | Windows 10 / 11 x64（Windows 11 26200 实测） |
 | 运行方式 | 单文件自包含 exe，无需安装 .NET；日常使用不需要管理员权限 |
 | 许可 | **MIT**，免费开源；第三方组件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
@@ -225,6 +225,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 
 ## 开发文档
 
+- [docs/UI-DELEGATION-BRIEF.md](docs/UI-DELEGATION-BRIEF.md) — （历史）界面设计委托说明：状态可见优先、深色 slate 配色、每页一眼看清
 - [docs/TIMINGS.md](docs/TIMINGS.md) — 时序基线：激活 / 挂载 / 切换 / 每帧成本，含条件与异常判读
 - [docs/QUICK-VERIFY.md](docs/QUICK-VERIFY.md) — 拿到新机器 15 分钟清单
 - [docs/VERIFY.md](docs/VERIFY.md) — 自己复核每一条验收（命令 + 期望输出）
@@ -234,6 +235,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — 虚拟笔报告协议与实测结论
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — 虚拟数位板身份选择、驱动路线与参数映射
 - [docs/research/](docs/research/) — osu!lazer / osu!stable 输入链与 Windows 绝对笔注入调研
+- [docs/RELEASE-NOTES-v1.8.54.md](docs/RELEASE-NOTES-v1.8.54.md) — 新增文档链接检查（221 条全有效、0 孤儿）并修掉一个没人引用的文档
 - [docs/RELEASE-NOTES-v1.8.53.md](docs/RELEASE-NOTES-v1.8.53.md) — 新增"文档数字漂移"检查（schema / 单测数），附反向测试
 - [docs/RELEASE-NOTES-v1.8.52.md](docs/RELEASE-NOTES-v1.8.52.md) — 证据清单 A 栏 24 条逐条复核，更正测试数与每帧成本两处
 - [docs/RELEASE-NOTES-v1.8.51.md](docs/RELEASE-NOTES-v1.8.51.md) — `QUICK-VERIFY` 的工具清单按用途分成六类，并核对了"文档提到的脚本都存在、磁盘上的脚本都有说明"
