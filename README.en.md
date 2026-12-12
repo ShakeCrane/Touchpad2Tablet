@@ -227,6 +227,7 @@ listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md): touchpad parsing reu
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — pen report protocol and measurements
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — identity choice, driver route, parameter mapping
 - [docs/research/](docs/research/) — osu!/Windows input-chain research
+- [docs/RELEASE-NOTES-v1.8.30.md](docs/RELEASE-NOTES-v1.8.30.md) - per frame cost measured while the game runs: p95 22.2us, still 360x headroom
 - [docs/RELEASE-NOTES-v1.8.29.md](docs/RELEASE-NOTES-v1.8.29.md) - a timed sweep shows one frame costs p95 16.6us, 482x inside a 125 Hz report interval
 - [docs/RELEASE-NOTES-v1.8.28.md](docs/RELEASE-NOTES-v1.8.28.md) - the report self-check rules moved into the product and into `dotnet test`; the script is now a wrapper
 - [docs/RELEASE-NOTES-v1.8.27.md](docs/RELEASE-NOTES-v1.8.27.md) - a self-consistency check that every verdict matches the data it claims, with a negative test proving it objects
