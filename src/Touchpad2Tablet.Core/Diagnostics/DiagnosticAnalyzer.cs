@@ -240,8 +240,9 @@ public static class DiagnosticAnalyzer
         if (facts.EnumerationRan && facts.DevicesAccepted == 0)
         {
             var reason = string.IsNullOrEmpty(facts.FirstRejectionReason)
-                ? "没有找到任何 Precision Touchpad（0x0D/0x05）设备。"
-                : "没有可用的 Precision Touchpad：最近一次枚举里被拒的第一个原因是「" + facts.FirstRejectionReason + "」。";
+                ? "没有找到任何 Precision Touchpad。" + TouchpadAdvice.Check
+                : "没有可用的 Precision Touchpad：最近一次枚举里被拒的第一个原因是「" + facts.FirstRejectionReason
+                  + "」。" + TouchpadAdvice.Check;
             findings.Add(new(High, "no-touchpad", reason + (facts.DevicesRejected > 0
                 ? $"（共 {facts.DevicesRejected} 个 设备项被系统拒绝，明细见 discovery.rejected）"
                 : ""), Actions.RescanDevices));

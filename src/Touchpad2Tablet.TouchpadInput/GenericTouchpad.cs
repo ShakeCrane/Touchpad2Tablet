@@ -203,7 +203,7 @@ public static partial class TouchpadNative
                     // Not a Digitizer/TouchPad collection. This is the most common reason a device that
                     // works in Windows is missing from the list entirely.
                     TouchpadDiscovery.Reject((uint)Marshal.ReadInt32(info, 8), (uint)Marshal.ReadInt32(info, 12),
-                        page, usage, "usage page/usage is not 0x0D/0x05");
+                        page, usage, "这不是 Precision Touchpad：用途页/用途不符合");
                     continue;
                 }
                 dev = new TouchpadDevice
