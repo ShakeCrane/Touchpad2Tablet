@@ -4152,7 +4152,7 @@ internal static class DiagnosticReportService
         var version = Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "0.1.0";
         var report = new
         {
-            schemaVersion = 7,
+            schemaVersion = 8,
             generatedAtUtc = DateTimeOffset.UtcNow,
             application = new { name = "Touchpad2Tablet", version },
             system = new
@@ -4285,6 +4285,14 @@ internal static class DiagnosticReportService
                 rotationDegrees = settings.RotationDegrees,
                 penPressure = settings.PenPressure,
                 usbipClientFound = VirtualTabletBackend.ClientPath is not null
+            },
+            // One word first: per-item verdicts alone make "nothing is wrong" look like "many notes".
+            status = DiagnosticAnalyzer.OverallStatus(verdict ?? Array.Empty<DiagnosticFinding>()),
+            counts = new
+            {
+                high = verdict?.Count(f => f.Severity == DiagnosticAnalyzer.High) ?? 0,
+                medium = verdict?.Count(f => f.Severity == DiagnosticAnalyzer.Medium) ?? 0,
+                info = verdict?.Count(f => f.Severity == DiagnosticAnalyzer.Info) ?? 0
             },
             verdict = verdict?.Select(finding => new
             {

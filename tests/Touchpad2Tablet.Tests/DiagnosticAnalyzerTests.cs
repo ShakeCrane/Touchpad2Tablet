@@ -458,6 +458,28 @@ public class DiagnosticAnalyzerTests
         }
     }
 
+    [Theory]
+    [InlineData("info", "healthy")]
+    [InlineData("medium", "attention")]
+    [InlineData("high", "problem")]
+    public void TheOverallStatusIsTheWorstThingInTheList(string severity, string expected)
+    {
+        var findings = new List<DiagnosticFinding>
+        {
+            new(DiagnosticAnalyzer.Info, "note-one", "m"),
+            new(severity, "something", "m"),
+            new(DiagnosticAnalyzer.Info, "note-two", "m")
+        };
+
+        Assert.Equal(expected, DiagnosticAnalyzer.OverallStatus(findings));
+    }
+
+    [Fact]
+    public void AnEmptyListIsHealthyRatherThanUnknown()
+    {
+        Assert.Equal("healthy", DiagnosticAnalyzer.OverallStatus(Array.Empty<DiagnosticFinding>()));
+    }
+
     [Fact]
     public void TheFirstPageLineIsAlwaysOneOfTheReportedFindings()
     {
