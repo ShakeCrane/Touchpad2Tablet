@@ -129,7 +129,7 @@ $failed = @($results | Where-Object { $_.Result -eq 'FAIL' })
 if ($failed.Count -eq 0)
 {
     Write-Host ''
-    Write-Host 'self-check: everything passed'
+    Write-Host ("self-check: everything passed ({0} checks)" -f $results.Count)
     exit 0
 }
 

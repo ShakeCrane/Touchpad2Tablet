@@ -93,6 +93,7 @@ powershell -ExecutionPolicy Bypass -File tools\self-check.ps1 -IncludeAppCycle
 | `tools\verify-verdict.ps1 -FromClipboard` | 报告自洽检查（每条结论 vs 它声称的数据） |
 | `tools\verify-gate-report.ps1` | 报告是否带齐鼠标过滤明细 |
 | `tools\artefact-consistency.ps1` | 复制的摘要与诊断报告在共享字段上是否一致 |
+| `tools\check-evidence-drift.ps1` | 文档里写的数字（报告 schema、单测数）与代码/实测是否一致 |
 
 ### B. 长时与资源 —— 会跑很多轮，但不改安装
 
@@ -130,7 +131,8 @@ powershell -ExecutionPolicy Bypass -File tools\self-check.ps1 -IncludeAppCycle
 | 工具 | 作用 |
 |---|---|
 | `tools\verify-verdict-negative.ps1` | 故意改坏一个事实，确认自洽检查会报错 |
-| `tools\hygiene-negative-test.ps1` | 故意写回被禁止的代码模式，确认源码卫生测试会失败 |
+| `tools\hygiene-negative-test.ps1` |
+| `tools\drift-negative-test.ps1` | 故意把文档里的数字改错，确认漂移检查会报出来 | 故意写回被禁止的代码模式，确认源码卫生测试会失败 |
 
 ### F. 构建与其它（不参与验证流程）
 
