@@ -110,13 +110,54 @@ powershell -ExecutionPolicy Bypass -File tools\self-check.ps1 -IncludeAppCycle
 
 ## 4. 进游戏验证一次（5 分钟）
 
-1. 打开 osu!（默认白名单已含 `osu!.exe` / `osu!lazer.exe` / `osu-lazer.exe`）；
-2. 游戏获得焦点后，日志里应在 **1 秒（虚拟笔）/ 2 秒（数位板，含挂载）内**出现 `capture start`；
-3. 用触摸板在游戏里画一条线：应当连续、不抖、不中断；
-4. 切回桌面：笔应立即释放（`capture stop`）。
+启动 osu!（stable 或 lazer 都行），**让游戏窗口获得焦点**，然后看两件事。
 
-日志位置：`%LOCALAPPDATA%\Touchpad2Tablet\logs\app-YYYYMMDD.log`
-关键行：`environment:`（环境摘要）、`capture start` / `capture stop`、`activation latency: N ms`、`verdict …`。
+### 4a. 软件侧：日志里应出现这三行
+
+日志在 `%LOCALAPPDATA%\Touchpad2Tablet\logs\app-YYYYMMDD.log`（同目录最多保留 5 个，**日期最大的就是当前**）。
+
+```
+… tablet backend: ready (已连接虚拟数位板（端口 1，172F:0032）。)
+… capture start: device=… output=True detail=… mode=Whitelist tipDown=True
+… activation latency: 438 ms (focus to pen available)
+```
+
+| 应出现 | 含义 | 出现不了的常见原因 |
+|---|---|---|
+| `tablet backend: ready` | 虚拟数位板挂上了 | 驱动没装 / 端口 3240 被占（→ 看 `tablet-not-mounted`） |
+| `capture start: … output=True` | 开始采集且正在输出 | 白名单不含该 exe / 模式是"始终关闭" |
+| `activation latency: N ms` | 从获得焦点到笔可用用了多久 | —（只有这三行都在，才说明"能用"） |
+
+时限：**虚拟笔 ≤ 1 秒、数位板 ≤ 2 秒**（本机实测 0.44–1.1 s，取决于 lazer 是否已在跑）。
+
+### 4b. 游戏侧：lazer 应认到设备
+
+用虚拟数位板后端时，lazer 的输入日志（`%APPDATA%\osu\logs\*.input.log`）应出现：
+
+```
+[OpenTabletDriverHandler] Device: Initializing device 'Touchpad2Tablet Virtual Tablet'
+[OpenTabletDriverHandler] Detect: Found tablet 'Waltop Slim Tablet 5.8"'
+```
+
+| 情况 | 说明 |
+|---|---|
+| 两行都有 | 游戏侧已认到，Tab 设置里能选到它 |
+| 只有第一行 | 设备存在但识别名不符——把 `*.input.log` 附进报告 |
+| 一行都没有 | 设备没挂上，或游戏不是从本程序启动后的那次会话 |
+
+### 4c. 切回桌面应看到
+
+```
+capture stop: …
+deactivation latency: N ms (focus lost to pen released)
+```
+
+0–40 ms 属正常（本机实测 0–37 ms）。**没有 `capture stop` 才是问题**——说明离开游戏后仍在输出。
+
+### 4d. 以上都过了，但还是不准
+
+不是"没反应"而是"落点偏/手感怪"时，去「手感」页核对区域、反转、旋转（第 6 步的 `frame-pipeline regions` 可对着验）。
+
 
 ## 5. 出问题时（2 分钟）
 
