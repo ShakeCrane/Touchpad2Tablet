@@ -92,6 +92,47 @@ internal static class FramePipelineProbe
             (0.15, 0.85, "bottom-left")
         };
 
+        if (args.Any(a => a.Equals("regions", StringComparison.OrdinalIgnoreCase)))
+        {
+            // Four configurations a player can actually set up. For each one the expectation is computed here,
+            // independently of AreaMapper, from the meaning of the settings: the active area is the given window of
+            // the touchpad, inversion mirrors inside it, and rotation turns it about its centre.
+            var configurations = new (string Label, AreaMapping Mapping, double Nx, double Ny, double Ex, double Ey)[]
+            {
+                // corner of the active area, no transform
+                ("identity   ", new AreaMapping(), 0.10, 0.10, 0.10, 0.10),
+                // a right-hand area: touching its left edge must map to the area's left edge, not the screen's
+                ("sub-area   ", new AreaMapping(Left: 0.5, Top: 0, Width: 0.5, Height: 1), 0.75, 0.25, 0.50, 0.25),
+                // inverted X: touch at 10% must land at 90%
+                ("invert X   ", new AreaMapping(InvertX: true), 0.10, 0.25, 0.90, 0.25),
+                // 180 degrees: the top-left corner becomes the bottom-right one
+                ("rotate 180 ", new AreaMapping(RotationDegrees: 180), 0.10, 0.10, 0.90, 0.90)
+            };
+
+            var regionFailures = 0;
+            foreach (var (label, regionMapping, nx, ny, ex, ey) in configurations)
+            {
+                var frame = BuildAndDecode(device, nx, ny, reportId, hasConfidence, countField?.Link ?? 0, out var note);
+                if (frame is null || frame.Points.Count != 1)
+                {
+                    Console.WriteLine($"  {label} DECODE FAILED ({note})");
+                    regionFailures++;
+                    continue;
+                }
+
+                var (mx, my) = AreaMapper.Map(frame.Points[0].X / 65535d, frame.Points[0].Y / 65535d, regionMapping);
+                var ok = Math.Abs(mx - ex) <= 0.01 && Math.Abs(my - ey) <= 0.01;
+                if (!ok)
+                    regionFailures++;
+
+                Console.WriteLine($"  {label} touch=({nx:F2},{ny:F2}) expected=({ex:F2},{ey:F2}) "
+                    + $"mapped=({mx:F2},{my:F2}) " + (ok ? "PASS" : "FAIL"));
+            }
+
+            if (regionFailures > 0)
+                failures++;
+        }
+
         if (args.Any(a => a.Equals("rate", StringComparison.OrdinalIgnoreCase)))
         {
             // Timed sweep: the production decoder, mapper and pen writer on every frame, so the number below is
