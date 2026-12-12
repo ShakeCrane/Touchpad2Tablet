@@ -3629,7 +3629,10 @@ public partial class MainWindow : Window
                 DeviceCount: _devices.Count,
                 OutputConnected: _vmultiOutput is not null || _tablet is { IsRunning: true },
                 HotkeyAvailable: _receiver?.HotkeyRegistered ?? true,
-                ForegroundApplication: _foregroundApplication?.ProcessName,
+                // When this window is in front the live value is null; the window already falls back to the
+                // last external program, so the report has to do the same or it says "前台未知" next to a
+                // visible name.
+                ForegroundApplication: (_foregroundApplication ?? _lastExternalForegroundApplication)?.ProcessName,
                 MonitorCount: MonitorTargets.Enumerate().Count,
                 DeviceRemoved: _deviceRemoved,
                 Frames: Interlocked.Read(ref _frameCount),
@@ -3868,7 +3871,7 @@ public partial class MainWindow : Window
         deviceSelected: SelectedDevice is not null,
         enumerationRan: _devicesEnumerated,
         capturing: _serviceActive && _receiver is not null,
-        foregroundApplication: _foregroundApplication?.ProcessName,
+        foregroundApplication: (_foregroundApplication ?? _lastExternalForegroundApplication)?.ProcessName,
         tipDownOnContact: _settings.TipDownOnContact);
 
     private void UpdateDriverPrompt()

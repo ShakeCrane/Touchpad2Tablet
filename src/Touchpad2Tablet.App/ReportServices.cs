@@ -321,7 +321,10 @@ internal static class DiagnosticReportService
             // And one sentence after it, for whoever receives this file: what was the program actually doing.
             summary = ReportSummary.Build(
                 runtime.Capturing,
-                runtime.OutputBackend,
+
+                // The effective backend, not the configured one: a maintainer reading "虚拟数位板" while the
+                // window says "VMulti 虚拟笔" is looking at two different truths.
+                runtime.EffectiveBackend,
                 runtime.ForegroundApplication,
                 runtime.Frames,
                 DiagnosticAnalyzer.OverallStatus(verdict ?? Array.Empty<DiagnosticFinding>())),
