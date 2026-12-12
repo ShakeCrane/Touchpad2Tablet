@@ -362,8 +362,7 @@ public static class DiagnosticAnalyzer
             && string.Equals(facts.OutputBackend, "tablet", StringComparison.OrdinalIgnoreCase))
         {
             findings.Add(new(Medium, "no-mouse-filter",
-                "鼠标过滤没有安装：虚拟数位板后端下触摸板自身的相对移动会与绝对笔抢光标。"
-                + "笔输入仍然可用。到「高级设置」里重试安装；若被安全软件拦截，请先放行本程序。"));
+                FilterAdvice.Name + "没有安装：" + FilterAdvice.Missing + FilterAdvice.Fix));
         }
 
         // A configured backend that is not the one in use must say so, or the report contradicts the profile and
