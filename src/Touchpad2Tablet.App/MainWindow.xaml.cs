@@ -1155,7 +1155,7 @@ public partial class MainWindow : Window
             AreaPreviewSurfaceSize.Text =
                 SelectedDevice is { Width: float w, Height: float h }
                     ? $"{w:F0} × {h:F0} mm"
-                    : "尺寸未知 · 按 3:2 显示";
+                    : "尺寸未知 · 按 16:9 显示";
     }
 
     /// <summary>Rotation is part of the mapping, so it travels with the area settings.</summary>
@@ -1659,7 +1659,7 @@ public partial class MainWindow : Window
 
         try
         {
-            var outputMessage = "上一轮虚拟笔输出连接失败，请刷新驱动状态后重试。";
+            var outputMessage = "上一轮虚拟笔输出连接失败，点「高级设置」里的「刷新并重连」重试。";
             var useTablet = _serviceActive
                 && string.Equals(EffectiveBackend, "tablet", StringComparison.OrdinalIgnoreCase);
             if (!_serviceActive)
@@ -2262,7 +2262,7 @@ public partial class MainWindow : Window
         if (tabletSelected)
         {
             if (VirtualTabletBackend.ClientPath is null)
-                rows.Add(new CheckRow(2, "已选虚拟数位板后端，但没找到 usbip.exe：先运行 tools\\install-virtual-tablet.ps1 安装驱动，或切回 VMulti。"));
+                rows.Add(new CheckRow(2, "已选虚拟数位板，但还没装驱动：回「开始」页点「安装驱动」（只需一次管理员授权），或改用 VMulti 虚拟笔。"));
             else if (_tablet is { IsRunning: true })
                 rows.Add(new CheckRow(0, "虚拟数位板已挂载，lazer 的 Tablet 设置可用。"));
             else
@@ -2274,7 +2274,7 @@ public partial class MainWindow : Window
         }
         else
         {
-            rows.Add(new CheckRow(2, "没有连上兼容的 VMulti 虚拟笔：点「输出 → 刷新并重连」，或改用虚拟数位板后端。"));
+            rows.Add(new CheckRow(2, "没有连上兼容的 VMulti 虚拟笔：点「高级设置」里的「刷新并重连」，或改用虚拟数位板后端。"));
         }
 
         // 3. Activation mode
@@ -2295,13 +2295,13 @@ public partial class MainWindow : Window
             if (monitors.Count > 1 && !tabletSelected)
                 rows.Add(new CheckRow(1,
                     $"接了 {monitors.Count} 块显示器，当前输出范围是「整个虚拟桌面」：笔会横跨全部屏幕，"
-                    + "瞄准范围被拉伸。如果只在其中一块上游戏，请在「输出 → 输出范围」里选定那一块。"));
+                    + "瞄准范围被拉伸。如果只在其中一块上游戏，请在「高级设置 → 输出范围」里选定那一块。"));
         }
 
         // 4. Click behaviour
         rows.Add(_settings.TipDownOnContact
             ? new CheckRow(0, "点击方式：单指接触即点击（按下笔尖）。")
-            : new CheckRow(1, "点击方式：仅移动，触摸不会点击。想用触摸板点按，请在「输出」页打开「单指接触即点击」。"));
+            : new CheckRow(1, "点击方式：仅移动，触摸不会点击。想用触摸板点按，请在「高级设置」勾选「单指接触时按下笔尖」。"));
 
         // 5. Native input filter
         var filterRunning = _mouseGate is not null;
@@ -2655,7 +2655,7 @@ public partial class MainWindow : Window
         StopCapture();
         AppLog.Write("output failure: " + exception);
         VMultiStatusText.Text = "虚拟笔输出发生错误";
-        VMultiDetailText.Text = exception.Message + " 已停止输入监听并释放笔状态；请检查驱动后手动刷新。";
+        VMultiDetailText.Text = exception.Message + " 已停止输入监听并释放笔状态；请点「高级设置」里的「刷新并重连」重试。";
         FooterStatus.Text = "虚拟笔输出失败，已停止监听并恢复原生触摸板行为。";
         UpdateActivationStatus();
     }
@@ -2940,7 +2940,7 @@ public partial class MainWindow : Window
         if (SettingsStore.ProfileCorrupt)
         {
             FirstRunText.Text = "配置无法读取，已使用默认值；原文件备份为 settings.json.bak。"
-                + "需要的话在「高级设置」里重新选一次设备。";
+                + "需要的话在「手感」页重新选一次触摸板。";
             FirstRunText.Visibility = Visibility.Visible;
             return;
         }
@@ -2974,7 +2974,7 @@ public partial class MainWindow : Window
 
         var modeNote = mode switch
         {
-            ActivationPolicy.AlwaysOn => "当前是「始终运行」",
+            ActivationPolicy.AlwaysOn => "当前是「总是开启」",
             ActivationPolicy.Whitelist when whitelistHasOsu => "白名单里已有 osu!",
             ActivationPolicy.Whitelist => "但白名单里还没有 osu!，在开始页添加后才会生效",
             ActivationPolicy.Blacklist => "当前是黑名单模式（除黑名单外都会生效）",
@@ -3223,7 +3223,7 @@ public partial class MainWindow : Window
             AppLog.Write("touchpad removed: capture stopped, waiting for the device to reappear");
             StopCapture();
             _receiverStartFailed = true;
-            InputPreviewText.Text = "触摸板已断开，请刷新设备列表。";
+            InputPreviewText.Text = "触摸板已断开，正在自动重连；插回后再等几秒，或点「手感」页的「刷新设备」立即重试。";
             FooterStatus.Text = "输入设备已断开，后台监听已暂停。";
             UpdateActivationStatus();
         }));
