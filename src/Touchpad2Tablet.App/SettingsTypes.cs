@@ -1,28 +1,13 @@
-using AsusTouchpad;
-using Microsoft.Win32;
-using System.Diagnostics;
+using System;
 using System.IO;
-using System.Reflection;
-using System.Runtime.InteropServices;
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Threading;
-using Touchpad2Tablet.Core.Hid;
-using Touchpad2Tablet.Core.Input;
-using Touchpad2Tablet.Core.Diagnostics;
-using Touchpad2Tablet.Core.Mapping;
-using Touchpad2Tablet.Core.Output;
+using Microsoft.Win32;
+using AsusTouchpad;
 using Touchpad2Tablet.Core.Settings;
-using Touchpad2Tablet.VirtualTablet;
-using WpfListBox = System.Windows.Controls.ListBox;
-using MediaBrush = System.Windows.Media.Brush;
-using MediaBrushes = System.Windows.Media.Brushes;
-using Ellipse = System.Windows.Shapes.Ellipse;
-using RadioButton = System.Windows.Controls.RadioButton;
-using Forms = System.Windows.Forms;
+using System.Diagnostics;
+using System.Text;
+using Touchpad2Tablet.Core.Input;
 
 namespace Touchpad2Tablet.App;
 
