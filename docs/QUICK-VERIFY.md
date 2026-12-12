@@ -12,13 +12,32 @@
 
 ## 1. 安装并确认版本（2 分钟）
 
-```powershell
-# 推荐：从 Releases 下载 setup.exe 安装
-# 免安装：解压 zip 后直接运行 Touchpad2Tablet.exe
+两种装法，选一种即可（**不要同时装两套**，否则会互相覆盖同一目录）：
 
-# 确认装的是哪一版
+| 方式 | 怎么做 | 适合 |
+|---|---|---|
+| **安装版**（推荐） | 从 Releases 下载 `Touchpad2Tablet-vX.Y.Z-setup.exe`，一路下一步 | 长期使用；有开始菜单与卸载项 |
+| **便携版** | 下载 `...-win-x64.zip`，解压到任意目录，双击 `Touchpad2Tablet.exe` | 不想写注册表；U 盘携带 |
+
+### 1a. 确认装的是哪一版
+
+```powershell
 (Get-Item "$env:LOCALAPPDATA\Programs\Touchpad2Tablet\Touchpad2Tablet.exe").VersionInfo.FileVersion
 ```
+
+**应看到一个 `1.8.x.0` 形式的四段版本号**，且与 Release 页面标题一致。
+
+| 看到的 | 说明 | 下一步 |
+|---|---|---|
+| `1.8.87.0` 这类四段号 | 正常 | 继续第 2 步 |
+| 报"找不到路径" | 用的是便携版，或装到了别处 | 用便携版：直接看 zip 里那个 exe 的属性；或搜 `Touchpad2Tablet.exe` |
+| 版本号比 Release 页旧 | 装的是旧包 | 重新下载最新 setup 覆盖安装（配置与日志会保留） |
+
+### 1b. 装完先别急着进游戏
+
+驱动一次没装也没关系：程序仍能枚举触摸板、显示触点，只是**输出不了笔**。
+第 3 步的首屏会明确告诉你差哪一步。
+
 
 ## 2. 跑一条命令自检（3 分钟）
 
