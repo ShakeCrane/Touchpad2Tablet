@@ -123,7 +123,7 @@
                                     <Button x:Name="InstallDriverButton" DockPanel.Dock="Left"
                                             Content="安装驱动" Style="{StaticResource PrimaryButton}"
                                             Click="InstallDriver_Click"/>
-                                    <Button DockPanel.Dock="Left" Content="改用 VMulti（无需驱动）"
+                                    <Button DockPanel.Dock="Left" Content="改用 VMulti（也要一次管理员安装）"
                                             Style="{StaticResource BaseButton}" Margin="10,0,0,0"
                                             Click="SwitchToVMulti_Click"/>
                                 </DockPanel>

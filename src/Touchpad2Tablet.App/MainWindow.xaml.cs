@@ -1436,7 +1436,10 @@ public partial class MainWindow : Window
             _receiverStartFailed = false;
             StartBackgroundCapture();
         }
-    }
+    
+        UpdateDriverPrompt();
+        UpdateFirstRunNote();
+}
 
     /// <summary>Pen output options take effect immediately, including while a game is active.</summary>
     private void OutputOption_Changed(object sender, RoutedEventArgs e)
@@ -3964,7 +3967,12 @@ public partial class MainWindow : Window
         AppLog.Write("quick setup: " + (changes.Count == 0 ? "already configured" : string.Join("; ", changes)));
         UpdateChecklist(force: true);
         UpdateAreaPreview();
-    }
+    
+        // The recommendation can change the backend; the "one step left" box and the first-run note have to
+        // follow it, or they keep telling the player to install something that is no longer needed.
+        UpdateDriverPrompt();
+        UpdateFirstRunNote();
+}
 
     /// <summary>Pushes the quick-setup result into the controls that show it.</summary>
     private void SyncQuickSetupControls()
