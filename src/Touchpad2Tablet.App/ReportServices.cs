@@ -88,6 +88,9 @@ internal sealed record DiagnosticRuntime(
 
     /// <summary>How long the session has run, which is the evidence behind any "nothing arrives" claim.</summary>
     double CaptureSeconds,
+
+    /// <summary>Whether the active backend has a live output; false while capturing means no pen can move.</summary>
+    bool OutputConnected,
     long SingleFrames,
     long MultiFrames,
     long PenWrites,
@@ -135,7 +138,7 @@ internal static class DiagnosticReportService
         var version = Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "0.1.0";
         var report = new
         {
-            schemaVersion = 10,
+            schemaVersion = 11,
             generatedAtUtc = DateTimeOffset.UtcNow,
             application = new { name = "Touchpad2Tablet", version },
             system = new
@@ -324,6 +327,7 @@ internal static class DiagnosticReportService
                 capturing = runtime.Capturing,
                 outputBackend = runtime.OutputBackend,
                 virtualTablet = runtime.VirtualTabletState,
+                outputConnected = runtime.OutputConnected,
                 selectedDevice = runtime.SelectedDeviceName,
                 deviceCount = runtime.DeviceCount,
                 mouseFilter = runtime.GateState,
