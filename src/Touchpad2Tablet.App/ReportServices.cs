@@ -32,6 +32,35 @@ internal sealed record PublishedSample(
     double Published01X, double Published01Y,
     string Backend, bool Tip, int SessionGeneration, string? DevicePath, DateTimeOffset AtUtc);
 
+/// <summary>Snapshot of the raw-input registration attempt, taken by the caller.</summary>
+internal readonly record struct RegistrationSnapshot(bool Attempted, bool Succeeded, int Win32Error)
+{
+    public static RegistrationSnapshot FromReceiver() =>
+        new(TouchpadReceiver.LastRegistration.Attempted,
+            TouchpadReceiver.LastRegistration.Succeeded,
+            TouchpadReceiver.LastRegistration.Win32Error);
+}
+
+/// <summary>Snapshot of the HID enumeration that produced the device list.</summary>
+internal sealed record DiscoverySnapshot(
+    long RawDevices,
+    long NonHidDevices,
+    long HidDevices,
+    long Accepted,
+    DateTimeOffset? DiscoveredAtUtc,
+    long RejectedNotListed,
+    IReadOnlyList<string> Rejected)
+{
+    public static DiscoverySnapshot Capture() => new(
+        TouchpadDiscovery.RawDevices,
+        TouchpadDiscovery.NonHidDevices,
+        TouchpadDiscovery.HidDevices,
+        TouchpadDiscovery.Accepted,
+        TouchpadDiscovery.DiscoveredAtUtc,
+        TouchpadDiscovery.RejectedNotListed,
+        TouchpadDiscovery.Rejected.Select(r => r.Reason).ToArray());
+}
+
 /// <summary>Result of the user-invoked observation window, carried into the report.</summary>
 internal sealed record DiagnosticDiagnoseSample(
     DateTimeOffset AtUtc,
@@ -99,7 +128,9 @@ internal static class DiagnosticReportService
         byte[]? firstRawReport = null,
         ContactReport? contactReport = null,
         IReadOnlyList<DiagnosticFinding>? verdict = null,
-        DiagnosticDiagnoseSample? diagnose = null)
+        DiagnosticDiagnoseSample? diagnose = null,
+        RegistrationSnapshot? registration = null,
+        DiscoverySnapshot? discovery = null)
     {
         var version = Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "0.1.0";
         var report = new
@@ -271,21 +302,23 @@ internal static class DiagnosticReportService
             }).ToArray(),
             inputRegistration = new
             {
-                attempted = TouchpadReceiver.LastRegistration.Attempted,
-                succeeded = TouchpadReceiver.LastRegistration.Succeeded,
-                win32Error = TouchpadReceiver.LastRegistration.Win32Error
+                attempted = (registration ?? RegistrationSnapshot.FromReceiver()).Attempted,
+                succeeded = (registration ?? RegistrationSnapshot.FromReceiver()).Succeeded,
+                win32Error = (registration ?? RegistrationSnapshot.FromReceiver()).Win32Error
             },
-            discovery = new
-            {
-                rawDevices = TouchpadDiscovery.RawDevices,
-                nonHidDevices = TouchpadDiscovery.NonHidDevices,
-                hidDevices = TouchpadDiscovery.HidDevices,
-                accepted = TouchpadDiscovery.Accepted,
-                discoveredAtUtc = TouchpadDiscovery.DiscoveredAtUtc,
-                rejectedCount = TouchpadDiscovery.Rejected.Count + TouchpadDiscovery.RejectedNotListed,
-                rejectedNotListed = TouchpadDiscovery.RejectedNotListed,
-                rejected = TouchpadDiscovery.Rejected.ToArray()
-            },
+            discovery = discovery is null
+                ? null
+                : new
+                {
+                    rawDevices = discovery.RawDevices,
+                    nonHidDevices = discovery.NonHidDevices,
+                    hidDevices = discovery.HidDevices,
+                    accepted = discovery.Accepted,
+                    discoveredAtUtc = discovery.DiscoveredAtUtc,
+                    rejectedCount = discovery.Rejected.Count + discovery.RejectedNotListed,
+                    rejectedNotListed = discovery.RejectedNotListed,
+                    rejected = discovery.Rejected.ToArray()
+                },
             runtime = runtime is null ? null : new
             {
                 capturing = runtime.Capturing,

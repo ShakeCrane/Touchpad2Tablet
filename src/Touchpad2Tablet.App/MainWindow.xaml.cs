@@ -3313,8 +3313,13 @@ public partial class MainWindow : Window
                     _lastDiagnoseStats.ReportLength)
                 : null;
 
+            // One snapshot, taken once: the report describes this moment, not whatever the statics say later.
+            var registration = RegistrationSnapshot.FromReceiver();
+            var discovery = DiscoverySnapshot.Capture();
+
             var generated = DiagnosticReportService.Generate(_settings, _devices, runtime,
-                _receiver?.FirstRawReport, _receiver?.FirstContactReport, verdict, diagnose);
+                _receiver?.FirstRawReport, _receiver?.FirstContactReport, verdict, diagnose,
+                registration, discovery);
             _reportJson = generated.Json;
             _reportPath = generated.FilePath;
             ReportPreview.Text = FormatVerdict(verdict) + "\n\n" + _reportJson;
