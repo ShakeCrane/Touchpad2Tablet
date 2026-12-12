@@ -47,7 +47,7 @@ public static class FirstStep
             return new FirstStepAdvice("正在查找触摸板…", null, null, Blocking: false);
 
         if (!deviceSelected)
-            return new FirstStepAdvice("没有找到可用的 Precision Touchpad：确认它是精密触摸板，或在「手感」页手动选一个。",
+            return new FirstStepAdvice("没有找到可用的 Precision Touchpad：" + TouchpadAdvice.Check + TouchpadAdvice.ManualPick,
                 PickDevice, "重新扫描", Blocking: true);
 
         if (capturing)

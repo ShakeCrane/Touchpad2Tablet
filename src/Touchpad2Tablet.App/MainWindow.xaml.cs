@@ -2399,7 +2399,8 @@ public partial class MainWindow : Window
         }
         else if (deviceCount == 0)
         {
-            rows.Add(new CheckRow(2, "没有发现可读取的 Precision Touchpad：检查触摸板在设备管理器里是否正常、是否被其他程序独占。"));
+            rows.Add(new CheckRow(2, "没有发现可读取的 Precision Touchpad："
+                + TouchpadAdvice.Check + TouchpadAdvice.Exclusive));
         }
         else
         {
