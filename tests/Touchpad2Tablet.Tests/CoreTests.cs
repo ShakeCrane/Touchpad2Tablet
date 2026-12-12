@@ -6,6 +6,26 @@ namespace Touchpad2Tablet.Tests;
 
 public class AreaMapperTests
 {
+    // The same four configurations the hardware probe checks, expressed as expectations a reader can verify by
+    // thinking about what the setting means rather than by re-reading the implementation.
+    [Theory]
+    [InlineData(0.10, 0.10, 0, 0, 1, 1, false, false, 0, 0.10, 0.10)]        // identity
+    [InlineData(0.75, 0.25, 0.5, 0, 0.5, 1, false, false, 0, 0.50, 0.25)]    // right-hand area: its left edge
+    [InlineData(0.10, 0.25, 0, 0, 1, 1, true, false, 0, 0.90, 0.25)]         // inverted X mirrors in place
+    [InlineData(0.10, 0.10, 0, 0, 1, 1, false, false, 180, 0.90, 0.90)]      // 180 degrees swaps the corners
+    public void RegionAndTransformCombinationsMapAsTheirNamesSay(
+        double nx, double ny,
+        double left, double top, double width, double height,
+        bool invertX, bool invertY, double rotation,
+        double expectedX, double expectedY)
+    {
+        var mapping = new AreaMapping(left, top, width, height, invertX, invertY, rotation);
+        var (x, y) = AreaMapper.Map(nx, ny, mapping);
+
+        Assert.Equal(expectedX, x, 2);
+        Assert.Equal(expectedY, y, 2);
+    }
+
     [Theory]
     [InlineData(0, 0, 0, 0)]
     [InlineData(1, 1, 1, 1)]
