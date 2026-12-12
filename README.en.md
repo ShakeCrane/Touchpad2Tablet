@@ -241,6 +241,7 @@ listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md): touchpad parsing reu
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — pen report protocol and measurements
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — identity choice, driver route, parameter mapping
 - [docs/research/](docs/research/) — osu!/Windows input-chain research
+- [docs/RELEASE-NOTES-v1.8.54.md](docs/RELEASE-NOTES-v1.8.54.md) - a doc link checker (221 links, none broken) that also found an orphan document
 - [docs/RELEASE-NOTES-v1.8.53.md](docs/RELEASE-NOTES-v1.8.53.md) - a checker for numbers that drift between the docs and the code, with a negative test
 - [docs/RELEASE-NOTES-v1.8.52.md](docs/RELEASE-NOTES-v1.8.52.md) - every measured claim re-checked against the current build; two numbers corrected
 - [docs/RELEASE-NOTES-v1.8.51.md](docs/RELEASE-NOTES-v1.8.51.md) - the tool list is grouped by purpose, with a check that every mentioned script exists and every script is described
