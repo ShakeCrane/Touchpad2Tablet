@@ -359,6 +359,59 @@ public class DiagnosticAnalyzerTests
             Assert.Contains(findings, f => f.Code == top.Code);
     }
 
+    /// <summary>
+    /// A listen-only test session is a different state again: no output backend, no mouse filter, no virtual
+    /// device. None of the "something is missing" rules may fire in it - that mistake has been fixed twice, so it
+    /// is pinned here.
+    /// </summary>
+    [Theory]
+    // backend, seconds the session ran, frames seen, frames carrying a contact
+    [InlineData("tablet", 5, 0, 0)]
+    [InlineData("tablet", 20, 300, 0)]
+    [InlineData("tablet", 20, 300, 120)]
+    [InlineData("vmulti", 5, 0, 0)]
+    [InlineData("vmulti", 20, 0, 0)]
+    [InlineData("vmulti", 20, 200, 80)]
+    public void AListenOnlySessionIsNeverBlamedForItsMissingOutput(
+        string backend, double seconds, long frames, long withContact)
+    {
+        var facts = Healthy() with
+        {
+            ActivationMode = "Whitelist",
+            ServiceActive = false,
+            Capturing = true,
+            TestListening = true,
+            OutputBackend = backend,
+            EffectiveBackend = backend,
+            VirtualTabletRunning = false,
+            GateAvailable = false,
+            GateSuppressed = -1,
+            GateAwayFromPen = -1,
+            GatePromotedButtons = -1,
+            GateAtPen = -1,
+            RawReports = frames,
+            FramesDecoded = frames,
+            FramesWithNoContacts = frames - withContact,
+            PenWrites = 0,
+            CaptureSeconds = seconds
+        };
+
+        var findings = DiagnosticAnalyzer.Analyze(facts);
+
+        // Nothing about output can be missing in a listen-only session.
+        Assert.DoesNotContain(findings, f => f.Code == "no-mouse-filter");
+        Assert.DoesNotContain(findings, f => f.Code == "tablet-not-mounted");
+        Assert.DoesNotContain(findings, f => f.Code == "not-activated");
+
+        // Silence only counts once the window is long enough.
+        var silence = findings.FirstOrDefault(f => f.Code == "no-raw-reports");
+        Assert.Equal(seconds >= 15 && frames == 0, silence is not null);
+
+        // "Frames but never a contact" needs both enough time and every frame empty.
+        var never = findings.FirstOrDefault(f => f.Code == "never-in-contact");
+        Assert.Equal(seconds >= 15 && frames > 0 && withContact == 0, never is not null);
+    }
+
     [Fact]
     public void TheFirstPageLineIsAlwaysOneOfTheReportedFindings()
     {

@@ -241,6 +241,7 @@ listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md): touchpad parsing reu
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — pen report protocol and measurements
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — identity choice, driver route, parameter mapping
 - [docs/research/](docs/research/) — osu!/Windows input-chain research
+- [docs/RELEASE-NOTES-v1.8.42.md](docs/RELEASE-NOTES-v1.8.42.md) - the combination matrix now covers listen-only test sessions
 - [docs/RELEASE-NOTES-v1.8.41.md](docs/RELEASE-NOTES-v1.8.41.md) - a combination matrix test caught a whitelist-only idle message; it now follows the configured mode
 - [docs/RELEASE-NOTES-v1.8.40.md](docs/RELEASE-NOTES-v1.8.40.md) - four region/rotation/invert combinations checked against independently computed expectations
 - [docs/RELEASE-NOTES-v1.8.39.md](docs/RELEASE-NOTES-v1.8.39.md) - both install handlers are guarded, plus source hygiene tests for nullable delegates and async void
