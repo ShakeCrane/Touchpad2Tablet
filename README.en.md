@@ -229,6 +229,7 @@ listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md): touchpad parsing reu
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — pen report protocol and measurements
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — identity choice, driver route, parameter mapping
 - [docs/research/](docs/research/) — osu!/Windows input-chain research
+- [docs/RELEASE-NOTES-v1.8.33.md](docs/RELEASE-NOTES-v1.8.33.md) - a temporary failure no longer rewrites the chosen backend, and the README version cannot drift again
 - [docs/RELEASE-NOTES-v1.8.32.md](docs/RELEASE-NOTES-v1.8.32.md) - added a timing baseline table with the conditions behind every number
 - [docs/RELEASE-NOTES-v1.8.31.md](docs/RELEASE-NOTES-v1.8.31.md) - switching backend measured: 0.37 s to the tablet (attach cost), 0.05 s back to the pen
 - [docs/RELEASE-NOTES-v1.8.30.md](docs/RELEASE-NOTES-v1.8.30.md) - per frame cost measured while the game runs: p95 22.2us, still 360x headroom

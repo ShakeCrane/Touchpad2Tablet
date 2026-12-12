@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| 版本 | **v1.8.8**（安装程序 + 虚拟数位板后端；详见发布页） |
+| 版本 | **v1.8.33**（安装程序 + 虚拟数位板后端；详见发布页） |
 | 平台 | Windows 10 / 11 x64（Windows 11 26200 实测） |
 | 运行方式 | 单文件自包含 exe，无需安装 .NET；日常使用不需要管理员权限 |
 | 可选驱动 | 虚拟数位板后端需要已签名的 USB/IP 客户端驱动（见下） |
@@ -215,6 +215,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — 虚拟笔报告协议与实测结论
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — 虚拟数位板身份选择、驱动路线与参数映射
 - [docs/research/](docs/research/) — osu!lazer / osu!stable 输入链与 Windows 绝对笔注入调研
+- [docs/RELEASE-NOTES-v1.8.33.md](docs/RELEASE-NOTES-v1.8.33.md) — 修"临时失败永久改掉后端选择"；README 版本行不再漂移（新增单测）
 - [docs/RELEASE-NOTES-v1.8.32.md](docs/RELEASE-NOTES-v1.8.32.md) — 新增 `docs/TIMINGS.md`：把激活/挂载/切换/每帧成本集中成基线表，附异常判读
 - [docs/RELEASE-NOTES-v1.8.31.md](docs/RELEASE-NOTES-v1.8.31.md) — 切换后端的中断实测：切到数位板 0.37s（挂载成本），切回虚拟笔 0.05s
 - [docs/RELEASE-NOTES-v1.8.30.md](docs/RELEASE-NOTES-v1.8.30.md) — 游戏运行中的每帧成本实测：p95 22.2µs，仍有 360 倍余量

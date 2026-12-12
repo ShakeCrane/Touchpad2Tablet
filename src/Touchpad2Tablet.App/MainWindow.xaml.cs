@@ -112,6 +112,15 @@ public partial class MainWindow : Window
     /// <summary>Last observation-window conclusion, ready to paste into an issue.</summary>
     private string? _diagnoseSummary;
 
+    /// <summary>
+    /// Set when the configured backend cannot be used right now (e.g. the tablet driver is busy). It is a session
+    /// override only: the profile keeps the user's choice, and clearing it restores the configured backend.
+    /// </summary>
+    private string? _effectiveBackendOverride;
+
+    /// <summary>The backend actually in use: the configured one unless a temporary override is in effect.</summary>
+    private string EffectiveBackend => _effectiveBackendOverride ?? _settings.OutputBackend;
+
     /// <summary>False until the first device enumeration finished; the first-run note waits for it.</summary>
     private bool _devicesEnumerated;
     private string? _liveHintAction;
@@ -1219,9 +1228,13 @@ public partial class MainWindow : Window
                 + "菜单里移动就会拖拽。日常使用请把运行模式改成“程序白名单”。";
         }
 
-        HeaderBackendText.Text = string.Equals(_settings.OutputBackend, "tablet", StringComparison.OrdinalIgnoreCase)
-            ? "虚拟数位板"
-            : "VMulti 虚拟笔";
+        // The header must describe what is actually in use, not what the profile asks for: after a temporary
+        // fallback those differ, and silently showing the configured backend reads as "it is working".
+        HeaderBackendText.Text = _effectiveBackendOverride is not null
+            ? "虚拟笔（数位板暂不可用）"
+            : string.Equals(_settings.OutputBackend, "tablet", StringComparison.OrdinalIgnoreCase)
+                ? "虚拟数位板"
+                : "VMulti 虚拟笔";
 
         if (!string.Equals(_settings.OutputBackend, "tablet", StringComparison.OrdinalIgnoreCase))
         {
@@ -1435,7 +1448,7 @@ public partial class MainWindow : Window
 
         // A listen-only test must never mount the virtual tablet: that is an output device.
         var useTablet = _serviceActive
-            && string.Equals(_settings.OutputBackend, "tablet", StringComparison.OrdinalIgnoreCase);
+            && string.Equals(EffectiveBackend, "tablet", StringComparison.OrdinalIgnoreCase);
         if (useTablet && _tablet is null)
         {
             if (_tabletStartInFlight)
@@ -1476,7 +1489,7 @@ public partial class MainWindow : Window
                 // Drop the result when the session moved on (stopped, restarted, or the user switched
                 // back to VMulti while we were attaching): installing it here would mount a device the
                 // user no longer asked for, and the frame path prefers the tablet over VMulti.
-                var stillWanted = string.Equals(_settings.OutputBackend, "tablet", StringComparison.OrdinalIgnoreCase);
+                var stillWanted = string.Equals(EffectiveBackend, "tablet", StringComparison.OrdinalIgnoreCase);
                 if (!_serviceActive || generation != Volatile.Read(ref _sessionGeneration) || !stillWanted)
                 {
                     try { backend.Dispose(); } catch { }
@@ -1538,7 +1551,7 @@ public partial class MainWindow : Window
         {
             var outputMessage = "上一轮虚拟笔输出连接失败，请刷新驱动状态后重试。";
             var useTablet = _serviceActive
-                && string.Equals(_settings.OutputBackend, "tablet", StringComparison.OrdinalIgnoreCase);
+                && string.Equals(EffectiveBackend, "tablet", StringComparison.OrdinalIgnoreCase);
             if (!_serviceActive)
                 outputMessage = "触点测试：只读取触摸板并显示触点，不输出笔输入。";
             // The tablet backend is started asynchronously (see StartBackgroundCapture), so by the
@@ -2287,6 +2300,12 @@ public partial class MainWindow : Window
         if (_tabletRetryAtUtc != DateTime.MinValue && DateTime.UtcNow >= _tabletRetryAtUtc)
         {
             _tabletRetryAtUtc = DateTime.MinValue;
+            if (_effectiveBackendOverride is not null)
+            {
+                _effectiveBackendOverride = null;
+                AppLog.Write("retry: restoring the configured backend");
+            }
+
             AppLog.Write("retrying the virtual tablet backend");
             StopCapture();
             EvaluateActivationState();
@@ -2366,9 +2385,10 @@ public partial class MainWindow : Window
             // endless attach/detach loop without some delay.
             if (!string.Equals(_settings.OutputBackend, "vmulti", StringComparison.OrdinalIgnoreCase))
             {
-                _settings.OutputBackend = "vmulti";
-                SaveSettings();
-                AppLog.Write("virtual tablet unavailable: using the virtual pen until the tablet re-attaches");
+                // Deliberately NOT saved: a driver that is temporarily busy must not rewrite the user's choice.
+                _effectiveBackendOverride = "vmulti";
+                AppLog.Write("virtual tablet unavailable: using the virtual pen for now "
+                    + "(the configured backend is unchanged and is retried in 60s)");
             }
 
             _receiverRetryAfterUtc = DateTime.UtcNow.AddSeconds(60);
