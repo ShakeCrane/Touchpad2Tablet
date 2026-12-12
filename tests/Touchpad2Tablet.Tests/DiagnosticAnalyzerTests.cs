@@ -241,6 +241,36 @@ public class DiagnosticAnalyzerTests
     }
 
     [Fact]
+    public void SuppressionsThatDoNotAddUpAreReported()
+    {
+        // away + promoted < suppressed means something was dropped without a documented reason.
+        var facts = Healthy() with
+        {
+            GateAvailable = true,
+            GateSuppressed = 100,
+            GateAwayFromPen = 90,
+            GatePromotedButtons = 2
+        };
+
+        var finding = Assert.Single(DiagnosticAnalyzer.Analyze(facts), f => f.Code == "gate-unexplained");
+        Assert.Contains("8", finding.Message);
+    }
+
+    [Fact]
+    public void SuppressionsThatAddUpAreQuiet()
+    {
+        var facts = Healthy() with
+        {
+            GateAvailable = true,
+            GateSuppressed = 100,
+            GateAwayFromPen = 98,
+            GatePromotedButtons = 2
+        };
+
+        Assert.DoesNotContain(DiagnosticAnalyzer.Analyze(facts), f => f.Code == "gate-unexplained");
+    }
+
+    [Fact]
     public void TheFirstPageLineIsAlwaysOneOfTheReportedFindings()
     {
         // The window shows TopForHint(...) and the report keeps the whole list, so the invariant a reader relies
