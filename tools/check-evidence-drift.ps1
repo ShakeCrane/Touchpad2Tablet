@@ -50,6 +50,30 @@ if (-not $actual) { $actual = [regex]::Match($output, '通过:\s*(\d+)').Groups[
 
 Compare-Number 'unit test count' $claimed $actual 'docs/EVIDENCE.md'
 
+# ---- 3. every verdict code the analyser can emit should be mentioned somewhere in the docs
+$analyzer = [System.IO.File]::ReadAllText((Join-Path $root 'src\Touchpad2Tablet.Core\Diagnostics\DiagnosticAnalyzer.cs'), $utf8)
+$codes = [regex]::Matches($analyzer, 'new\((?:High|Medium|Info),\s*"([a-z0-9\-]+)"') |
+    ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique
+
+$docsText = ''
+foreach ($doc in (@('README.md', 'README.en.md') + (Get-ChildItem (Join-Path $root 'docs') -Filter '*.md' -File | ForEach-Object { 'docs\' + $_.Name })))
+{
+    $path = Join-Path $root $doc
+    if (Test-Path $path) { $docsText += [System.IO.File]::ReadAllText($path, $utf8) }
+}
+
+$undocumented = @($codes | Where-Object { $docsText -notmatch [regex]::Escape($_) })
+$checks++
+if ($undocumented.Count -eq 0)
+{
+    Write-Host ("OK   {0,-28} {1} codes" -f 'verdict codes documented', $codes.Count)
+}
+else
+{
+    $problems++
+    Write-Host ("DIFF {0,-28} undocumented: {1}" -f 'verdict codes documented', ($undocumented -join ', '))
+}
+
 # ---- 3. self-check item count
 $selfCheck = [System.IO.File]::ReadAllText((Join-Path $root 'tools\self-check.ps1'), $utf8)
 # The "8 items" claim in EVIDENCE describes the default self-check run, which needs the virtual-device probes.

@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| 版本 | **v1.8.66**（安装程序 + 虚拟数位板后端；详见发布页） |
+| 版本 | **v1.8.67**（安装程序 + 虚拟数位板后端；详见发布页） |
 | 平台 | Windows 10 / 11 x64（Windows 11 26200 实测） |
 | 运行方式 | 单文件自包含 exe，无需安装 .NET；日常使用不需要管理员权限 |
 | 许可 | **MIT**，免费开源；第三方组件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
@@ -212,6 +212,16 @@ powershell -ExecutionPolicy Bypass -File tools\install-virtual-tablet.ps1
 | 收到报告但解不出触点： | 解码失败 |
 | 无法注册触摸板原始输入（Win32 错误 N）：本机其它程序可能已独占，或会话权限不足。 | 注册失败 |
 
+### 两件容易被误会的事
+
+1. **首屏从不显示"一切正常"这句话。** 只有 high/medium 级的结论会占那一行；一切正常时那一行整个收起，
+   正常只以顶栏的 `● 正常` 表示。所以"没看到任何一句话"本身就是好消息。
+2. **白名单模式下，你自己打开这个窗口时它会停采。** 前台从这个窗口切走（到游戏）才会开始输出；
+   盯着窗口看时，首屏常驻"当前没有在采集：前台程序不在白名单里"，这是设计而不是故障。
+
+另外：观察窗（30 秒）得出的结论**只保留 10 分钟**，之后不再影响首屏与报告——免得一次"收不到帧"
+让徽标永远停在"有问题"。
+
 > 文案会随运行模式变化（例如同在「没有在采集」，白名单与始终关闭给的是不同的话）。
 > 想知道某句话对应的代码，看 `DiagnosticAnalyzer.cs` 里同名的 `code`。
 
@@ -259,6 +269,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — 虚拟笔报告协议与实测结论
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — 虚拟数位板身份选择、驱动路线与参数映射
 - [docs/research/](docs/research/) — osu!lazer / osu!stable 输入链与 Windows 绝对笔注入调研
+- [docs/RELEASE-NOTES-v1.8.67.md](docs/RELEASE-NOTES-v1.8.67.md) — 修"观察窗结论永不过期"、给 5 个无规则代码补规则、未知代码降为提示
 - [docs/RELEASE-NOTES-v1.8.66.md](docs/RELEASE-NOTES-v1.8.66.md) — 修掉 10 处文档自相矛盾，并补上"报告字段速查"与真实首屏文案
 - [docs/RELEASE-NOTES-v1.8.65.md](docs/RELEASE-NOTES-v1.8.65.md) — 新增 `docs/HISTORY.md`：按主题归并 64 个版本的"问题 → 修法 → 证据"
 - [docs/RELEASE-NOTES-v1.8.64.md](docs/RELEASE-NOTES-v1.8.64.md) — 自动验收记录不再被当成孤儿文档（排除 `ACCEPTANCE-RC-*`）

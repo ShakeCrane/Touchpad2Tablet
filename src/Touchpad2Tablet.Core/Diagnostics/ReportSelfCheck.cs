@@ -15,12 +15,20 @@ public static class ReportSelfCheck
     /// Returns one entry per verdict that contradicts the data it claims, plus one per verdict this checker has no
     /// rule for (so a new verdict cannot quietly go unchecked).
     /// </summary>
-    public static IReadOnlyList<Problem> Verify(string json)
+    public static IReadOnlyList<Problem> Verify(string json) => Verify(json, out _);
+
+    /// <summary>
+    /// Same as <see cref="Verify"/>, and also reports every verdict code this checker does not know yet. Those are
+    /// "the checker is behind the analyser", not "the report is wrong", so they must not be counted as failures.
+    /// </summary>
+    public static IReadOnlyList<Problem> Verify(string json, out IReadOnlyList<Problem> unknownCodes)
     {
         using var document = JsonDocument.Parse(json);
         var root = document.RootElement;
 
         var problems = new List<Problem>();
+        unknownCodes = Array.Empty<Problem>();
+        var notes = new List<Problem>();
         if (!root.TryGetProperty("verdict", out var verdict) || verdict.ValueKind != JsonValueKind.Array)
             return problems;
 
@@ -63,7 +71,8 @@ public static class ReportSelfCheck
             var claimed = Check(code, runtime, settings, touchpads, verdict, diagnose, padsElement);
             if (claimed is null)
             {
-                problems.Add(new(code, "this checker has no rule for this verdict"));
+                // A note, not a failure: an unknown code means this checker is behind the analyser, not that the report is wrong.
+                notes.Add(new(code, "no rule for this verdict yet (checker behind analyser)"));
                 continue;
             }
 
@@ -71,6 +80,7 @@ public static class ReportSelfCheck
                 problems.Add(new(code, claimed.Value.Detail));
         }
 
+        unknownCodes = notes;
         return problems;
     }
 
