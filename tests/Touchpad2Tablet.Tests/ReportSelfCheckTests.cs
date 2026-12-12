@@ -199,9 +199,14 @@ public class ReportSelfCheckTests
     [Fact]
     public void AVerdictWithNoRuleIsCalledOutRatherThanIgnored()
     {
-        // This is the guard that keeps the checker honest when someone adds a verdict.
+        // An unknown code means this checker is behind the analyser - a note, not a failure. Treating it as a
+        // failure made honest reports look broken, which is worse than being a rule short.
         var json = Build(Verdict("high", "some-new-verdict"), capturing: true);
-        var problem = Assert.Single(ReportSelfCheck.Verify(json));
-        Assert.Equal("some-new-verdict", problem.Code);
+
+        Assert.Empty(ReportSelfCheck.Verify(json));
+
+        var problems = ReportSelfCheck.Verify(json, out var unknown);
+        Assert.Empty(problems);
+        Assert.Equal("some-new-verdict", Assert.Single(unknown).Code);
     }
 }

@@ -2837,15 +2837,32 @@ public partial class MainWindow : Window
         AppLog.Write($"diagnose window started (30s), listening={_receiver is not null}");
     }
 
-    /// <summary>Appends the last observation-window conclusion, if the user ran one this session.</summary>
+    /// <summary>
+    /// How long an observation-window conclusion keeps influencing the first page and the report. Long enough to
+    /// act on, short enough that a problem the user has since fixed stops colouring the badge.
+    /// </summary>
+    private static readonly TimeSpan DiagnoseFindingLifetime = TimeSpan.FromMinutes(10);
+
+    /// <summary>
+    /// Appends the last observation-window conclusion, if it is still recent. It used to be appended forever, so a
+    /// single "no frames" window pinned the badge to "problem" even after the cause was gone.
+    /// </summary>
     private List<DiagnosticFinding> WithDiagnoseFinding(IReadOnlyList<DiagnosticFinding> findings)
     {
         var combined = findings.ToList();
-        if (_lastDiagnoseFinding is { } diagnose)
+        if (RecentDiagnoseFinding() is { } diagnose)
             combined.Add(diagnose);
 
         return combined;
     }
+
+    /// <summary>The observation-window conclusion, but only while it still describes the recent past.</summary>
+    private DiagnosticFinding? RecentDiagnoseFinding() =>
+        _lastDiagnoseFinding is { } finding
+        && _lastDiagnoseAtUtc is { } at
+        && DateTimeOffset.UtcNow - at < DiagnoseFindingLifetime
+            ? finding
+            : null;
 
     /// <summary>
     /// The header used to show only what was wrong, so "everything is fine" had to be inferred from silence. This
@@ -3306,7 +3323,8 @@ public partial class MainWindow : Window
             var verdict = WithDiagnoseFinding(DiagnosticAnalyzer.Analyze(BuildLiveFacts(
                 sampleStale: runtime.Published is { } sample && sample.SessionGeneration != runtime.SessionGeneration)));
 
-            var diagnose = _lastDiagnoseAtUtc is { } diagnoseAt && _lastDiagnoseFinding is { } diagnoseFinding
+            // Only while it is still recent: an expired conclusion must not keep a report "problem".
+            var diagnose = RecentDiagnoseFinding() is { } diagnoseFinding && _lastDiagnoseAtUtc is { } diagnoseAt
                 ? new DiagnosticDiagnoseSample(diagnoseAt, diagnoseFinding.Severity, diagnoseFinding.Code,
                     diagnoseFinding.Message, _lastDiagnoseStats.Frames, _lastDiagnoseStats.WithContact,
                     _lastDiagnoseStats.Empty, _lastDiagnoseStats.Single, _lastDiagnoseStats.Multi,
