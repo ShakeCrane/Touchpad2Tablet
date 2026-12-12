@@ -4,41 +4,50 @@ using Xunit;
 namespace Touchpad2Tablet.Tests;
 
 /// <summary>
-/// A touchpad has no hover state, so a dropped frame stream mid-contact would leave the pen pressed forever. The
-/// rule is "one second without a frame lifts it" - and the boundary is what these tests hold the code to.
+/// A resting finger sends no frames, so "quiet for a second" must not lift the pen - that ends a click the player
+/// is still making. Only a silence long enough to be abandoned lifts it.
 /// </summary>
 public class StaleContactTests
 {
     [Fact]
     public void AFreshContactIsLeftAlone()
     {
-        Assert.False(StaleContact.Due(penWrites: 10, lastWriteTick: 1_000, nowTick: 1_500));
-    }
-
-    [Fact]
-    public void OneTickBeforeTheThresholdItIsStillFine()
-    {
-        Assert.False(StaleContact.Due(penWrites: 10, lastWriteTick: 1_000,
-            nowTick: 1_000 + StaleContact.StaleMilliseconds - 1));
-    }
-
-    [Fact]
-    public void AtTheThresholdThePenMustLift()
-    {
-        Assert.True(StaleContact.Due(penWrites: 10, lastWriteTick: 1_000,
-            nowTick: 1_000 + StaleContact.StaleMilliseconds));
+        Assert.Equal(StaleContactAction.None, StaleContact.Decide(penWrites: 10, idleMilliseconds: 500));
     }
 
     [Fact]
     public void ASessionThatNeverWroteHasNothingToLift()
     {
-        // e.g. listen-only or idle: no pen was ever pressed, so the watchdog must stay silent
-        Assert.False(StaleContact.Due(penWrites: 0, lastWriteTick: 0, nowTick: 60_000));
+        Assert.Equal(StaleContactAction.None, StaleContact.Decide(penWrites: 0, idleMilliseconds: 60_000));
     }
 
     [Fact]
-    public void TheThresholdIsOneSecond()
+    public void OneSecondOfSilenceIsOnlyWorthANote()
     {
-        Assert.Equal(1000, StaleContact.StaleMilliseconds);
+        // this used to lift the pen, which is exactly what made a held aim release itself
+        Assert.Equal(StaleContactAction.Note, StaleContact.Decide(10, StaleContact.NoteMilliseconds));
+        Assert.Equal(StaleContactAction.Note, StaleContact.Decide(10, 5_000));
+    }
+
+    [Fact]
+    public void AnAbandonedContactIsReleased()
+    {
+        Assert.Equal(StaleContactAction.Release, StaleContact.Decide(10, StaleContact.ReleaseMilliseconds));
+        Assert.Equal(StaleContactAction.Note, StaleContact.Decide(10, StaleContact.ReleaseMilliseconds - 1));
+    }
+
+    [Fact]
+    public void TheNoteTierIsASecondAndTheReleaseTierIsFarLonger()
+    {
+        Assert.Equal(1000, StaleContact.NoteMilliseconds);
+        Assert.True(StaleContact.ReleaseMilliseconds >= 10_000,
+            "the release tier has to be long enough that a resting finger never reaches it");
+    }
+
+    [Fact]
+    public void TheOlderSingleThresholdCallOnlyFiresOnRelease()
+    {
+        Assert.False(StaleContact.Due(penWrites: 10, lastWriteTick: 1_000, nowTick: 2_500));
+        Assert.True(StaleContact.Due(10, 1_000, 1_000 + StaleContact.ReleaseMilliseconds));
     }
 }
