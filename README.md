@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| 版本 | **v1.8.78**（安装程序 + 虚拟数位板后端；详见发布页） |
+| 版本 | **v1.8.79**（安装程序 + 虚拟数位板后端；详见发布页） |
 | 平台 | Windows 10 / 11 x64（Windows 11 26200 实测） |
 | 运行方式 | 单文件自包含 exe，无需安装 .NET；日常使用不需要管理员权限 |
 | 许可 | **MIT**，免费开源；第三方组件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
@@ -212,12 +212,15 @@ powershell -ExecutionPolicy Bypass -File tools\install-virtual-tablet.ps1
 | 收到报告但解不出触点： | 解码失败 |
 | 无法注册触摸板原始输入（Win32 错误 N）：本机其它程序可能已独占，或会话权限不足。 | 注册失败 |
 
-### 两件容易被误会的事
+### 三件容易被误会的事
 
 1. **首屏从不显示"一切正常"这句话。** 只有 high/medium 级的结论会占那一行；一切正常时那一行整个收起，
    正常只以顶栏的 `● 正常` 表示。所以"没看到任何一句话"本身就是好消息。
 2. **白名单模式下，你自己打开这个窗口时它会停采。** 前台从这个窗口切走（到游戏）才会开始输出；
    盯着窗口看时，首屏常驻"当前没有在采集：前台程序不在白名单里"，这是设计而不是故障。
+
+3. **连点两次图标只会开一个窗口。** 第二次启动会让**已经打开的窗口**跳到前台并退出，
+   不会出现两个实例抢端口、装两个鼠标钩子。想开第二个窗口是做不到的——这是有意的。
 
 另外：观察窗（30 秒）得出的结论**只保留 10 分钟**，之后不再影响首屏与报告——免得一次"收不到帧"
 让徽标永远停在"有问题"。
@@ -269,6 +272,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — 虚拟笔报告协议与实测结论
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — 虚拟数位板身份选择、驱动路线与参数映射
 - [docs/research/](docs/research/) — osu!lazer / osu!stable 输入链与 Windows 绝对笔注入调研
+- [docs/RELEASE-NOTES-v1.8.79.md](docs/RELEASE-NOTES-v1.8.79.md) — 实测"连点两次图标"：第二个实例退出、已开窗口跳到前台
 - [docs/RELEASE-NOTES-v1.8.78.md](docs/RELEASE-NOTES-v1.8.78.md) — 实测配置文件的五种中间态损坏：全部能启动，损坏内容保存在 `.bak`
 - [docs/RELEASE-NOTES-v1.8.77.md](docs/RELEASE-NOTES-v1.8.77.md) — 报告的 34 个运行时字段全部写成文档：哪些是结论依据、哪些只是测量值
 - [docs/RELEASE-NOTES-v1.8.76.md](docs/RELEASE-NOTES-v1.8.76.md) — 量清体积与内存构成；实测 R2R 更大且无收益，不采用
