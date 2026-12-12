@@ -105,6 +105,9 @@ public partial class MainWindow : Window
     private long _diagnoseFrameBase;
     private long _diagnoseEmptyBase;
     private bool _diagnoseStartedSession;
+    private long _diagEmptyFrames;
+    private long _diagSingleFrames;
+    private long _diagMultiFrames;
 
     /// <summary>False until the first device enumeration finished; the first-run note waits for it.</summary>
     private bool _devicesEnumerated;
@@ -1697,6 +1700,13 @@ public partial class MainWindow : Window
         var points = frame.Points.ToArray();
         if (points.Length == 0)
             Interlocked.Increment(ref _emptyFrames);
+
+        if (_diagnoseUntil is not null)
+        {
+            if (points.Length == 0) Interlocked.Increment(ref _diagEmptyFrames);
+            else if (points.Length == 1) Interlocked.Increment(ref _diagSingleFrames);
+            else Interlocked.Increment(ref _diagMultiFrames);
+        }
         var contactCount = frame.ContactCount;
         var output = _vmultiOutput;
 
@@ -2746,6 +2756,9 @@ public partial class MainWindow : Window
 
         _diagnoseFrameBase = Interlocked.Read(ref _frameCount);
         _diagnoseEmptyBase = Interlocked.Read(ref _emptyFrames);
+        Interlocked.Exchange(ref _diagEmptyFrames, 0);
+        Interlocked.Exchange(ref _diagSingleFrames, 0);
+        Interlocked.Exchange(ref _diagMultiFrames, 0);
         _diagnoseUntil = DateTimeOffset.UtcNow.AddSeconds(30);
 
         DiagnoseResultText.Text = _receiver is null
@@ -2769,12 +2782,19 @@ public partial class MainWindow : Window
             ? "30 秒内没有收到任何帧。如果你刚才确实摸了触摸板，说明它没有在上报触点（不是游戏侧的问题）；"
               + "如果没摸，请再点一次，并在 30 秒内一直用手指在板上画圈。"
             : withContact == 0
-                ? $"30 秒内收到 {frames} 帧，但没有任何一帧带着触点：设备在报，只是 Tip/Confidence 位与预期不符。"
+                ? $"30 秒内收到 {frames} 帧（报告 {SelectedDevice?.ObservedReportLength?.ToString() ?? "?"} 字节），"
+                  + "但没有任何一帧带着触点：设备在报，只是 Tip/Confidence 位与预期不符。"
                 : $"30 秒内收到 {frames} 帧，其中 {withContact} 帧带触点：输入链路正常，问题应在游戏侧（后端 / 映射 / 过滤）。";
+
+        var shape = $"empty={Interlocked.Read(ref _diagEmptyFrames)} "
+            + $"single={Interlocked.Read(ref _diagSingleFrames)} "
+            + $"multi={Interlocked.Read(ref _diagMultiFrames)}";
+        var reportLength = SelectedDevice?.ObservedReportLength;
 
         DiagnoseResultText.Text = prefix + verdict;
         DiagnoseResultText.Visibility = Visibility.Visible;
-        AppLog.Write($"diagnose window result: frames={frames} framesWithContact={withContact}");
+        AppLog.Write($"diagnose window result: frames={frames} framesWithContact={withContact} {shape} "
+            + $"reportLength={reportLength?.ToString() ?? "n/a"}");
 
         if (_diagnoseStartedSession)
         {
