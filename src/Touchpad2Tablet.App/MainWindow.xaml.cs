@@ -74,6 +74,12 @@ public partial class MainWindow : Window
     /// <summary>Environment.TickCount64 of the last frame that produced a pen write.</summary>
     private long _lastPenWriteTick;
     private bool _penHeldStale;
+
+    /// <summary>The contact the pen is currently pressing on; null means "no finger bound".</summary>
+    private uint? _penContactId;
+
+    /// <summary>Set by a multi-touch frame: the next press must come from a clean single finger.</summary>
+    private bool _penAwaitCleanContact;
     /// <summary>Set when the touchpad reported its own removal; cleared by a device refresh.</summary>
     private bool _deviceRemoved;
     private string? _lastInputError;
@@ -1809,8 +1815,16 @@ public partial class MainWindow : Window
         {
             try
             {
-                if (TouchpadControl.Enabled && contactCount == 1 && points.Length == 1)
+                // Which finger may the pen press on? A second finger lifts it (by design), and after that the
+                // next press must come from a clean single contact - otherwise brushing the pad would "click"
+                // on whichever finger happened to remain. See PenContactGate.
+                var contactIds = points.Select(point => point.Id).ToArray();
+                var contactAction = PenContactGate.Decide(_penContactId, contactIds, _penAwaitCleanContact);
+
+                if (TouchpadControl.Enabled && contactAction == PenContactAction.Press && contactCount == 1 && points.Length == 1)
                 {
+                    _penContactId = points[0].Id;
+                    _penAwaitCleanContact = false;
                     var mapped = CoordinateMapper.Map(points[0], _settings);
                     var tipDown = _penClicks.OnFrame(mapped.X, mapped.Y);
 
@@ -1875,6 +1889,15 @@ public partial class MainWindow : Window
                 }
                 else
                 {
+                    // A pen that is not pressing must not keep a finger bound: the next press has to be a clean one.
+                    if (points.Length > 1)
+                        _penAwaitCleanContact = true;
+                    else
+                    {
+                        _penContactId = null;
+                        _penAwaitCleanContact = false;
+                    }
+
                     _penClicks.TryEndContact(out _, out _);
                     if (_tablet is { IsRunning: true } tabletOnLift && _tabletHasPosition)
                         tabletOnLift.Hover(_tabletX, _tabletY);

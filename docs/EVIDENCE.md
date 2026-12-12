@@ -26,7 +26,7 @@
 | A10 | usbip 挂载/卸载可重复 | 10 轮**独立探针进程**的 attach/detach 全过，结束后无 `usbip` 进程、3240 无监听。**不含**应用进程内的反复挂载 | `tools\soak-attach.ps1 10` |
 | A11 | 反复刷新设备列表未检出泄漏 | 20 次刷新：净 **−7** 句柄（脚本判据：增量 ≤ 100 即 PASS，仅前后各一次快照，无趋势拟合）。更强的证据见 `docs/ACCEPTANCE.md` 的 60 分钟空转采样（句柄 780/36/50 不变） | `tools\leak-check.ps1` |
 | A12 | 反复开始/停止只读会话未检出明显泄漏 | 8 次循环：**+7 … +17**（≈1–2/次；脚本判据是合计 ≤ 64）。**只覆盖 output=False 的只读会话**，不覆盖数位板挂载/卸载会话 | `tools\session-cycle.ps1` |
-| A13 | 单元测试 **247** 例全通过 | `已通过! - 失败: 0，通过: 247`（2026-12-12，v1.8.52 树） | `tools\build-all.ps1` |
+| A13 | 单元测试 **253** 例全通过 | `已通过! - 失败: 0，通过: 253`（2026-12-12，v1.8.52 树） | `tools\build-all.ps1` |
 | A14 | 日志轮转真的生效，且文件数不超出上限 | 把当日日志填到 2,119,402 字节后触发一次写入：生成 1 个归档、当日文件重新从 998 字节开始，目录内 **5 个** `app-*.log` | `tools\log-rotation-test.ps1 [-Exe <path>]` |
 | A15 | 应用**自身**能反复挂载/卸载虚拟数位板 | **12 轮**"游戏获得焦点→挂载 / 切回→卸载"全部成功（12 attach / 12 detach），结束后无挂载设备、3240 无监听。句柄序列：挂载后 891→967（第 8 轮）后回落到 913，再 913→946；卸载后 835–969 之间往复。**有周期性回收、无单调增长**，但 N=12 只能说明"没有快速泄漏" | `tools\app-cycle-test.ps1 -Cycles 12` |
 | A16 | 一条命令跑完 10 项自检 | 8 个探针 + 2 项文档检查逐条 PASS，退出码 0 | `tools\self-check.ps1` |
@@ -69,6 +69,7 @@
 | A50 | `async void` 处理器都兜住异常、给出可见提示、并恢复按钮 | 全项目只有 2 个（装 VMulti 驱动、装 USB/IP 驱动）：都禁用按钮 → 设进度文案 → `catch(OperationCanceledException)` 与 `catch(Exception)` 分别给出人话 → `finally` 恢复按钮；`AsyncHandlerSafetyTests` 要求每个 `async void` 都带那处约定注释、有可见文案、有 `IsEnabled` 恢复。反向验证：去掉约定注释，测试立即失败（已实跑） | `dotnet test`（`AsyncHandlerSafetyTests`）、`tools\async-handler-negative.ps1` |
 | A51 | "丢帧一百毫秒还是一秒才抬笔"这条规则有测试 | 触摸板没有悬停状态，帧流中断（驱动抽风、切会话、拔设备）会让笔一直按着。规则抽到 `StaleContact.Due`：**刚好 1 秒才抬笔**、差一毫秒不动、从未写过笔的会话（只读/空闲）永不触发；窗口改用同一个常量 | `dotnet test`（`StaleContactTests`） |
 | A52 | 卸载不会删掉不属于本程序的文件 | 安装脚本原本用 `filesandordirs {app}` 递归删除整个安装目录——用户若把目录改成 `D:\Tools`，卸载会连带删掉别人的文件。已改为只删 `{app}\tools`，其余交给 Inno 自己的文件清单；脚本卸载器在检测到 `unins000.exe` 或卸载注册表项时**拒绝执行并指向"设置 → 应用"**（实测 exit 2 且安装完好） | `tools\install-app-guard-test.ps1` |
+| A53 | 第二根手指擦过之后，笔不会按到剩下那根手指上 | 规则抽到 `PenContactGate`：笔记住自己按在哪个 Contact ID 上；多指帧抬笔并**清除绑定**，之后只有"同一根手指"或"从零开始的单指帧"才允许重新按下，其余情况只悬停不点击。6 个单测覆盖首次绑定 / 同指继续 / 异指只悬停 / 多指后必须重新开始 / 无触点抬笔 / 两指抬笔 | `dotnet test`（`PenContactGateTests`） |
 
 ## B. 仅代码级（**没有**在本机跑过）
 
