@@ -78,6 +78,7 @@
 | A59 | 只在 debug 流里的警告已清零 | `NativeMouseGate` 的两条关键警告（"钩子线程没停下来"、"过滤器统计"）原本写进 `Debug.WriteLine`，**发行版直接编译掉**；现在通过 `NativeMouseGate.Log` 交给应用日志，应用启动时接线。全仓已无 `Debug.WriteLine`（有测试） | `dotnet test`（`NoDebugOnlyWarningsTests`） |
 | A60 | 反复启停不会叠出第二个鼠标钩子 | `Dispose()` 只等 2 秒；线程没退时**保留**这个 gate 并复用（它的全局钩子还在过滤），不再新建第二个；线程真的退了才丢弃重建。日志会写 `mouse filter thread did not stop: keeping the existing hook`。3 个测试守住：gate 能报告是否真的停机、Dispose 保留幸存者、启动只替换已死的 gate | `dotnet test`（`MouseGateLifetimeTests`） |
 | A61 | 报告开头有一句人话总结 | 顶层新增 `summary`（schema **14**）：`状态；是否在采集；前台程序；输出后端；本次帧数`，例如 `有需要注意的地方；未在采集；前台未知；输出=虚拟笔；本次 0 帧`。规则在 Core 的 `ReportSummary`，4 个单测覆盖健康/降级/前台未知/明确问题；另有脚本真实生成一份报告并断言 `summary` 存在（已实跑） | `dotnet test`（`ReportSummaryTests`）、`tools\report-summary-check.ps1` |
+| A62 | 报告里能看出"程序建议了点哪个按钮"以及"这个会话能不能装驱动" | `verdict[]` 每条新增 `action`（例如 `start-touch-test`）——否则结论里的"点下面的按钮"对读者毫无意义；`system` 新增 `sessionId` 与 `elevated`（装驱动失败的原因往往就是没提权，而且事后无法补）。（schema **15**）。实跑生成的报告已含这两项 | `tools\report-summary-check.ps1` |
 
 ## B. 仅代码级（**没有**在本机跑过）
 

@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| 版本 | **v1.10.8**（安装程序 + 虚拟数位板后端；详见发布页） |
+| 版本 | **v1.10.9**（安装程序 + 虚拟数位板后端；详见发布页） |
 | 平台 | Windows 10 / 11 x64（Windows 11 26200 实测） |
 | 运行方式 | 单文件自包含 exe，无需安装 .NET；日常使用不需要管理员权限 |
 | 许可 | **MIT**，免费开源；第三方组件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
@@ -324,7 +324,8 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 
 ## 发布说明（按版本）
 
-- [docs/RELEASE-NOTES-v1.10.8.md](docs/RELEASE-NOTES-v1.10.8.md) — 诊断报告开头新增一句中文总结（schema 14）
+- [docs/RELEASE-NOTES-v1.10.9.md](docs/RELEASE-NOTES-v1.10.9.md) — 报告里能看出结论建议了哪个按钮，以及会话是否已提权（schema 15）
+- [docs/RELEASE-NOTES-v1.10.8.md](docs/RELEASE-NOTES-v1.10.8.md) — 诊断报告开头新增一句中文总结（schema 15）
 - [docs/RELEASE-NOTES-v1.10.7.md](docs/RELEASE-NOTES-v1.10.7.md) — 反复开关映射不会叠出第二个鼠标钩子
 - [docs/RELEASE-NOTES-v1.10.6.md](docs/RELEASE-NOTES-v1.10.6.md) — 只在 debug 流里的两条关键警告改为写入应用日志；失败的监听器实例会被释放
 - [docs/RELEASE-NOTES-v1.10.5.md](docs/RELEASE-NOTES-v1.10.5.md) — **重要**：修掉 v1.10.0 引入的"抬笔定时器建错线程"（会让笔一直按住），并修三处资源问题
@@ -341,7 +342,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 - [docs/RELEASE-NOTES-v1.9.4.md](docs/RELEASE-NOTES-v1.9.4.md) — 迁移保存失败不再被吞掉；每个静默 catch 要么是清理、要么写明理由（有测试）
 - [docs/RELEASE-NOTES-v1.9.3.md](docs/RELEASE-NOTES-v1.9.3.md) — 把"哪些失败该致命"写进代码注释，并用测试与反向验证守住
 - [docs/RELEASE-NOTES-v1.9.2.md](docs/RELEASE-NOTES-v1.9.2.md) — 读线程里的可选钩子失败不再拖垮输入；"鼠标过滤没装"现在告诉用户笔仍可用、该怎么做
-- [docs/RELEASE-NOTES-v1.9.1.md](docs/RELEASE-NOTES-v1.9.1.md) — 热键被别的程序占用时不再让整个输入失效，改为如实说明（schema 14）
+- [docs/RELEASE-NOTES-v1.9.1.md](docs/RELEASE-NOTES-v1.9.1.md) — 热键被别的程序占用时不再让整个输入失效，改为如实说明（schema 15）
 - [docs/RELEASE-NOTES-v1.9.0.md](docs/RELEASE-NOTES-v1.9.0.md) — "10 项自检"与"29 项协议检查"也接进自动核对（后者靠实际跑探针）
 - [docs/RELEASE-NOTES-v1.8.99.md](docs/RELEASE-NOTES-v1.8.99.md) — 四个文档硬数字与代码常量互相核对，附反向验证
 - [docs/RELEASE-NOTES-v1.8.98.md](docs/RELEASE-NOTES-v1.8.98.md) — 没装驱动时报告会直说（`driver-missing`），干净机器不再"看起来没问题"
