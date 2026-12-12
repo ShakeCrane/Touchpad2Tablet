@@ -81,6 +81,9 @@ public partial class MainWindow : Window
     /// <summary>Set by a multi-touch frame: the next press must come from a clean single finger.</summary>
     private bool _penAwaitCleanContact;
 
+    /// <summary>True once the "resting finger" case has been logged, so it appears once per silence.</summary>
+    private bool _staleContactNoted;
+
     /// <summary>
     /// Tick when the current lift was deferred, or <see cref="long.MinValue"/>. Touch-clicks mode waits a moment
     /// before lifting so that one stray empty frame in the middle of a stroke does not become a click.
@@ -1955,6 +1958,7 @@ public partial class MainWindow : Window
                     UpdateGate(gateMapped);
                     _lastPenWriteTick = Environment.TickCount64;
                     _penHeldStale = false;
+                    _staleContactNoted = false;
                     Interlocked.Increment(ref _singleFrames);
                     Interlocked.Increment(ref _penWrites);
                 }
@@ -2497,9 +2501,6 @@ public partial class MainWindow : Window
             + $"gateSuppressed={GateCount(_mouseGate?.SuppressedCount)} gatePassed={GateCount(_mouseGate?.PassedCount)} gatePromoted={GateCount(_mouseGate?.PromotedCount)} gateAwayFromPen={GateCount(_mouseGate?.SuppressedAwayFromPen)} gatePromotedButtons={GateCount(_mouseGate?.SuppressedPromotedButton)} gateAtPen={GateCount(_mouseGate?.PassedAtPenCount)}");
     }
 
-    /// <summary>How long a held pen may go without a frame before it is lifted defensively.</summary>
-    private const int StaleContactMilliseconds = StaleContact.StaleMilliseconds;
-
     /// <summary>
     /// A precision touchpad has no hover state, so a dropped frame stream (driver hiccup, session
     /// switch, device removal) would otherwise leave the pen pressed forever. If no frame has written
@@ -2513,11 +2514,29 @@ public partial class MainWindow : Window
         var writes = Interlocked.Read(ref _penWrites);
         var lastWrite = Volatile.Read(ref _lastPenWriteTick);
         var now = Environment.TickCount64;
-
-        if (!StaleContact.Due(writes, lastWrite, now))
-            return;
-
         var idle = now - lastWrite;
+
+        switch (StaleContact.Decide(writes, idle))
+        {
+            case StaleContactAction.None:
+                return;
+
+            case StaleContactAction.Note:
+                // A resting finger produces no frames at all, so this is the normal state of holding an aim.
+                // Say it once, keep the pen exactly where it is, and wait for the abandoned threshold.
+                if (!_staleContactNoted)
+                {
+                    _staleContactNoted = true;
+                    AppLog.Write($"no frame for {idle} ms while a contact is down: keeping the pen (a resting finger reports nothing)");
+                }
+
+                return;
+
+            default:
+                break;
+        }
+
+        _staleContactNoted = false;
 
         _penHeldStale = true;
         try
