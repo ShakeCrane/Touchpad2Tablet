@@ -112,6 +112,7 @@
 | A93 | "装驱动"这句话在三处只剩一份 | 首屏卡片、诊断结论、诊断清单原本分别写着"点下面「安装驱动」"、"点下面的按钮装一次"、"回「开始」页点「安装驱动」"——**同一个按钮三种叫法**。现在共用 `DriverAdvice.Install`（含按钮名与管理员授权）与 `Alternative`（并纠正了"VMulti 无需驱动"的旧说法）。4 个测试，其中一条**统计全仓"需要一次管理员授权"出现次数必须 ≤ 1** | `dotnet test`（`DriverAdviceTests`） |
 | A94 | "没找到触摸板"这句话三处只剩一份，且不再对玩家说用途页 | 三处原本给出**三种不同的下一步**（"确认是精密触摸板" / "检查设备管理器" / 什么都没说）。现在共用 `TouchpadAdvice.Check/Exclusive/ManualPick`。顺带发现：拒绝原因里写着 `usage page/usage is not 0x0D/0x05`，而这段文字**会原样出现在结论里**——已改为"这不是 Precision Touchpad：用途页/用途不符合"。4 个测试，其中一条**禁止 `0x0D/0x05` 以字符串形式出现在源码里** | `dotnet test`（`TouchpadAdviceTests`） |
 | A95 | 鼠标过滤只有一个名字、一套说明 | 同一功能曾有四称呼（"鼠标来源过滤"/"鼠标过滤"/"过滤"/复选框原话），且"没装上"的说明写了两遍（诊断结论与诊断清单的下一步不同）。现在共用 `FilterAdvice`（`Name`/`Missing`/`Fix`/`WillStart`），7 处调用点全部改读它；`NativeMouseGate` 里那两个自造的称呼也删了——**而测试当场抓到注释里还留着旧称呼**。4 个测试 | `dotnet test`（`FilterAdviceTests`） |
+| A96 | 报告与界面的关键概念一一对应，且体积仍可附件提交 | 用一份真实报告核对：界面"输出后端/前台程序/鼠标过滤/区域/点击语义"分别对应 `runtime.effectiveBackend`、`runtime.foregroundApplication`、`runtime.gateAvailable`、`settings.areaWidth`、`settings.tipDownOnContact`，全部存在；`notes` 已覆盖 12 个不易看懂的字段。报告体积 **17.1 KB**，脚本现在断言 **≤ 32 KB**（GitHub 附件上限 64 KB 的一半，留出截图空间） | `tools\report-summary-check.ps1` |
 
 ## B. 仅代码级（**没有**在本机跑过）
 
