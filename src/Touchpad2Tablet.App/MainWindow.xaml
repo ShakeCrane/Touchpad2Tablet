@@ -274,7 +274,7 @@
                                     <TextBlock Text="程序白名单" Style="{StaticResource Title}"/>
                                     <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,10"
                                                Text="仅当前前台程序位于此列表时启用。"/>
-                                    <ListBox x:Name="WhitelistListBox" Height="160">
+                                    <ListBox x:Name="WhitelistListBox" SelectionChanged="ApplicationList_SelectionChanged" Height="160">
                                         <ListBox.ItemTemplate>
                                             <DataTemplate>
                                                 <TextBlock Text="{Binding}" ToolTip="{Binding}"
@@ -287,7 +287,7 @@
                                                 Style="{StaticResource BaseButton}" Margin="0,0,8,6"/>
                                         <Button Content="浏览 EXE" Click="BrowseWhitelist_Click"
                                                 Style="{StaticResource BaseButton}" Margin="0,0,8,6"/>
-                                        <Button Content="移除" Click="RemoveWhitelist_Click"
+                                        <Button x:Name="RemoveWhitelistButton" Content="移除" Click="RemoveWhitelist_Click" IsEnabled="False"
                                                 Style="{StaticResource BaseButton}" Margin="0,0,8,6"/>
                                     </WrapPanel>
                                 </StackPanel>
@@ -298,7 +298,7 @@
                                     <TextBlock Text="程序黑名单" Style="{StaticResource Title}"/>
                                     <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,10"
                                                Text="当前前台程序位于此列表时暂停。"/>
-                                    <ListBox x:Name="BlacklistListBox" Height="160">
+                                    <ListBox x:Name="BlacklistListBox" SelectionChanged="ApplicationList_SelectionChanged" Height="160">
                                         <ListBox.ItemTemplate>
                                             <DataTemplate>
                                                 <TextBlock Text="{Binding}" ToolTip="{Binding}"
@@ -311,7 +311,7 @@
                                                 Style="{StaticResource BaseButton}" Margin="0,0,8,6"/>
                                         <Button Content="浏览 EXE" Click="BrowseBlacklist_Click"
                                                 Style="{StaticResource BaseButton}" Margin="0,0,8,6"/>
-                                        <Button Content="移除" Click="RemoveBlacklist_Click"
+                                        <Button x:Name="RemoveBlacklistButton" Content="移除" Click="RemoveBlacklist_Click" IsEnabled="False"
                                                 Style="{StaticResource BaseButton}" Margin="0,0,8,6"/>
                                     </WrapPanel>
                                 </StackPanel>

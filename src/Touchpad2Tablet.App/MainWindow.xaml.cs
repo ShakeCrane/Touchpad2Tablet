@@ -694,6 +694,22 @@ public partial class MainWindow : Window
         WhitelistListBox.ItemsSource = _settings.WhitelistApplications;
         BlacklistListBox.ItemsSource = null;
         BlacklistListBox.ItemsSource = _settings.BlacklistApplications;
+        UpdateRemoveButtons();
+    }
+
+    /// <summary>
+    /// The remove buttons used to do nothing when nothing was selected - a click with no answer at all.
+    /// They are disabled instead, so "there is nothing to remove" is visible before the click.
+    /// </summary>
+    private void ApplicationList_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
+        UpdateRemoveButtons();
+
+    private void UpdateRemoveButtons()
+    {
+        if (RemoveWhitelistButton is not null)
+            RemoveWhitelistButton.IsEnabled = WhitelistListBox?.SelectedItem is string;
+        if (RemoveBlacklistButton is not null)
+            RemoveBlacklistButton.IsEnabled = BlacklistListBox?.SelectedItem is string;
     }
 
     private void AddForegroundToWhitelist_Click(object sender, RoutedEventArgs e) =>
