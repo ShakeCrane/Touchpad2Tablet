@@ -27,9 +27,12 @@ while ((Get-Date) -lt $deadline)
     }
 
     $process.Refresh()
-    $line = '{0:yyyy-MM-dd HH:mm:ss},{1},{2:N1},{3:N1},{4},{5},{6:N0}' -f (Get-Date), $process.Id,
-        ($process.WorkingSet64 / 1MB), ($process.PrivateMemorySize64 / 1MB),
-        $process.HandleCount, $process.Threads.Count, $process.TotalProcessorTime.TotalMilliseconds
+    $invariant = [System.Globalization.CultureInfo]::InvariantCulture
+    $line = '{0:yyyy-MM-dd HH:mm:ss},{1},{2},{3},{4},{5},{6}' -f (Get-Date), $process.Id,
+        [math]::Round($process.WorkingSet64 / 1MB, 1, [MidpointRounding]::AwayFromZero).ToString($invariant),
+        [math]::Round($process.PrivateMemorySize64 / 1MB, 1, [MidpointRounding]::AwayFromZero).ToString($invariant),
+        $process.HandleCount, $process.Threads.Count,
+        [math]::Round($process.TotalProcessorTime.TotalMilliseconds).ToString($invariant)
     $line | Add-Content -Path $outFile -Encoding utf8
     $samples++
 
