@@ -23,6 +23,12 @@ public sealed class NativeMouseGate : IDisposable
     /// </summary>
     public static Action<string>? Log;
 
+    /// <summary>
+    /// True once the hook thread has really exited and the hook is gone. False means the old hook is still
+    /// installed and filtering: installing a second one would double-filter every mouse message.
+    /// </summary>
+    public bool IsShutDown => _thread is null || !_thread.IsAlive;
+
 
     private const int WhMouseLl = 14;
     private const uint WmMouseMove = 0x0200;

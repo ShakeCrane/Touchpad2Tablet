@@ -1704,6 +1704,15 @@ public partial class MainWindow : Window
             AppLog.Write($"capture start: device={SelectedDevice?.Name} output={outputEnabled} "
                 + $"detail={outputMessage} mode={_settings.ActivationMode} tipDown={_settings.TipDownOnContact}");
             var gateRequired = _settings.SuppressNativeMouseMove || useTablet;
+
+            // A gate whose thread refused to exit still owns a live global hook: reusing it is right, installing a
+            // second one would filter every mouse message twice.
+            if (_mouseGate is not null && _mouseGate.IsShutDown)
+            {
+                try { _mouseGate.Dispose(); } catch { }
+                _mouseGate = null;
+            }
+
             if (outputEnabled && gateRequired && _mouseGate is null)
             {
                 _mouseGate = NativeMouseGate.TryInstall(out var gateError);
@@ -2531,8 +2540,21 @@ public partial class MainWindow : Window
 
     private void DisposeMouseGate()
     {
-        try { _mouseGate?.Dispose(); } catch { }
-        _mouseGate = null;
+        if (_mouseGate is null)
+            return;
+
+        try { _mouseGate.Dispose(); } catch { }
+
+        // Dispose only asks the hook thread to quit and waits two seconds. If it did not go, its global hook is
+        // still installed and filtering every mouse message; creating a second gate at the next start would mean
+        // two hooks doing the same job. Keep the survivor and reuse it instead.
+        if (_mouseGate.IsShutDown)
+        {
+            _mouseGate = null;
+            return;
+        }
+
+        AppLog.Write("mouse filter thread did not stop: keeping the existing hook instead of installing a second one");
     }
 
     /// <summary>
