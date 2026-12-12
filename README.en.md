@@ -17,7 +17,7 @@ external tablet are completely unaffected.
 
 | | |
 |---|---|
-| Version | **v1.8.67** (installer plus the virtual tablet backend; see the release page) |
+| Version | **v1.8.68** (installer plus the virtual tablet backend; see the release page) |
 | Platform | Windows 10 / 11 x64 (verified on Windows 11 26200) |
 | Distribution | Single self-contained exe; no .NET install; no admin rights for normal use |
 | Licence | **MIT**, free and open source; third-party notices in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |

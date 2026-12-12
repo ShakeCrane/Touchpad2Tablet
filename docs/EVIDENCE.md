@@ -43,6 +43,7 @@
 | A25 | 报告自洽检查用的是**真实报告里的键** | 修前：规则读 `rawReports` / `framesDecoded` / `virtualTabletRunning` / `captureSeconds`，而生成器只写 `frames` / `virtualTablet`，且没有后两个字段——拿真报告会误判。修后：生成器补上 `framesWithNoContacts` 与 `captureSeconds`（schema 10），规则改读真实键；实测真报告 `PASS: every verdict matches the data it claims` | `tools\verify-verdict.ps1 -FromClipboard` |
 
 > 某个设计为什么是这样、踩过哪些坑，见 [HISTORY.md](HISTORY.md)。
+| A26 | 鼠标过滤"拦下的每一条都有理由" | 策略只对 `AwayFromPen` / `PromotedButton` 返回抑制，两者各有独立计数；`Suppressed = 两者之和`，所以 `gate-unexplained` 只在新增未计数路径时才可能触发（v1.8.68 接线） | `dotnet test`（`InputPolicyTests` / `DiagnosticAnalyzerTests`） |
 
 ## B. 仅代码级（**没有**在本机跑过）
 
@@ -55,6 +56,9 @@
 | B5 | 干净机器（无 VMulti、无驱动）可直接运行 | 本机两者都已安装 | CI 只验证"能构建" |
 | B6 | 其它厂商的 Precision Touchpad 能用 | 只有一颗内建触摸板 | 解码规则有单测（已计入 A13），`2808:0222` 那类设备未实机验证 |
 | B7 | 每天只开几分钟的机器上，日志文件数也不会无限增长 | 依赖 `AppLog` 的"每天修剪一次"逻辑，未在跨日场景实跑（不能改系统时钟） | 轮转本身已由 A14 实测；跨日修剪只有代码依据 |
+
+| B8 | `decode-failed`（收到报告但解不出触点）在真实设备上触发 | 需要一块"能上报、但我们解不出"的触摸板；本机没有。已确认它现在**可以由数据触发**：`runtime` 的原始报告计数与解码帧数来自两个不同计数器（v1.8.68 起），分析器分支有单测覆盖 | `dotnet test`（`DiagnosticAnalyzerTests`） |
+| B9 | `gate-unexplained`（过滤拦下但理由不成对）在真实机器上触发 | 需要新增一条没有专属计数的抑制路径才可能出现；当前策略只有 `AwayFromPen` / `PromotedButton` 两种抑制理由，且都有计数，所以它**正常时不会误报** | `dotnet test`（`DiagnosticAnalyzerTests`） |
 
 ## C. 已撤回 / 已更正的结论
 

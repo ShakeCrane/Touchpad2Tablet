@@ -208,7 +208,14 @@ public sealed class TouchpadReceiver : IDisposable
     /// <summary>First raw input report seen, kept for the diagnostic report.</summary>
     public byte[]? FirstRawReport => Volatile.Read(ref firstRawReport);
 
+    /// <summary>
+    /// Every raw report the device sent, including the ones the decoder could not turn into a frame. The gap
+    /// between this and the frame count is what the "decode-failed" verdict is about.
+    /// </summary>
+    public long RawReportCount => Interlocked.Read(ref rawReportCount);
+
     byte[]? firstRawReport;
+    long rawReportCount;
 
     /// <summary>
     /// First report that decoded into at least one contact, with the result. The very first report of a session
@@ -390,6 +397,7 @@ public sealed class TouchpadReceiver : IDisposable
                 // Counters for the diagnostic report: how many raw reports arrive at all, and what the
                 // decoder made of them. Without these a report cannot say why a device produced no touch.
                 device.RawReports++;
+                Interlocked.Increment(ref rawReportCount);
                 device.ObservedReportLength ??= length;
                 device.LastReportAtUtc = DateTimeOffset.UtcNow;
                 if (device.FirstReportAtUtc is null)
