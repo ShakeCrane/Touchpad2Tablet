@@ -263,7 +263,8 @@ powershell -ExecutionPolicy Bypass -File tools\verify-verdict.ps1 -FromClipboard
 | `tools\port-conflict-trace.ps1` | 占住 3240，看失败原因是否具体 |
 | `tools\crash-mount-test.ps1` | 挂载中强杀，确认没有幽灵虚拟设备 |
 | `tools\pause-hotkey-test.ps1` | 发 Ctrl+Alt+F12，验证紧急暂停与首屏 |
-| `tools\rate-under-load.ps1` | 空闲 vs 游戏运行中的每帧成本 |
+| `tools\rate-under-load.ps1` |
+| `tools\size-and-startup.ps1 [-Exe path]` | 启动到窗口可见的耗时与内存（3 次取中位） | 空闲 vs 游戏运行中的每帧成本 |
 | `tools\diagnose-action-test.ps1` | 观察窗后首屏按钮是否变成"复制这段结论" |
 
 ### D. 安装与升级 —— 会改动本机安装
