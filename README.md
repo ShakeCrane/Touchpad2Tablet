@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| 版本 | **v1.13.9**（安装程序 + 虚拟数位板后端；详见发布页） |
+| 版本 | **v1.14.0**（安装程序 + 虚拟数位板后端；详见发布页） |
 | 平台 | Windows 10 / 11 x64（Windows 11 26200 实测） |
 | 运行方式 | 单文件自包含 exe，无需安装 .NET；日常使用不需要管理员权限 |
 | 许可 | **MIT**，免费开源；第三方组件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
@@ -325,6 +325,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 
 ## 发布说明（按版本）
 
+- [docs/RELEASE-NOTES-v1.14.0.md](docs/RELEASE-NOTES-v1.14.0.md) — 把"同一决定写两遍"这个模式写进文档，并挂上四个守卫
 - [docs/RELEASE-NOTES-v1.13.9.md](docs/RELEASE-NOTES-v1.13.9.md) — "首次默认"与"应用推荐设置"合并成一份数据（第四例"同一决定写两遍"）
 - [docs/RELEASE-NOTES-v1.13.8.md](docs/RELEASE-NOTES-v1.13.8.md) — 用 7 种状态的矩阵守住"首屏与诊断页不互相矛盾"
 - [docs/RELEASE-NOTES-v1.13.7.md](docs/RELEASE-NOTES-v1.13.7.md) — 诊断页那条结论也不再猜"不在白名单里"
