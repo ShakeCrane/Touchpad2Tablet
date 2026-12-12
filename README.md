@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| 版本 | **v1.8.65**（安装程序 + 虚拟数位板后端；详见发布页） |
+| 版本 | **v1.8.66**（安装程序 + 虚拟数位板后端；详见发布页） |
 | 平台 | Windows 10 / 11 x64（Windows 11 26200 实测） |
 | 运行方式 | 单文件自包含 exe，无需安装 .NET；日常使用不需要管理员权限 |
 | 许可 | **MIT**，免费开源；第三方组件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
@@ -32,7 +32,7 @@
 - **倾斜恒为 0**，无笔侧键、无橡皮擦。
 - **虚拟数位板使用"兼容性身份"**：stock lazer 只接受其内置 OTD 列表里的设备，因此借用已停产厂商 Waltop 的机型标识；产品字符串明确写为虚拟设备。详见 [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md)。
   **这不是绕过反作弊**：软件只读触摸板的 HID 报文并合成标准笔输入，不读取游戏内存、不注入进程、不修改游戏文件。
-- **独占全屏**：尚未逐态实测（见验收表）；窗口/无边框路径已有证据。
+- **独占全屏**：stable 下窗口与独占全屏都实测过（笔点击命中 UI，画面变化 15.1% / 93.1%）；无边框路径与窗口路径同源，未单独记录。
 - **多指接触**：为避免把两个接触 ID 混成一支笔，立即释放笔尖。
 - **单显示器实测**：多显示器与混合 DPI 组合未验证。
 
@@ -66,7 +66,7 @@ Precision Touchpad（Raw Input 触点）
 同一时刻只启用一个后端。两个后端都只在"工作状态"下存在：失活立刻释放笔尖、卸载虚拟设备。
 
 **需要装驱动吗？** 默认后端（虚拟数位板）**需要**一次驱动安装；如果还没装，第一次打开时首屏会有橙色提示和
-一个「安装驱动」按钮，点它、通过一次 UAC 即可，装完不用重启。切到虚拟笔同样要一次驱动安装（见上表）。
+一个「安装驱动」按钮，点它、通过一次 UAC 即可；多数机器装完立即可用，个别机器需要重启一次（界面会提示）。切到虚拟笔同样要一次驱动安装（见上表）。
 两个都没装时软件仍能识别触摸板并显示触点，只是输出不了笔。
 
 **该选哪个？**
@@ -133,7 +133,7 @@ powershell -ExecutionPolicy Bypass -File tools\install-app.ps1 -Purge     # 连�
 ### 第一次打开会看到什么
 
 - **默认就是虚拟数位板后端**（lazer 的 Tablet 设置因此开箱可用）；
-- 如果驱动还没装，「开始」页顶部会出现黄色提示条，点「安装驱动」即可（一次 UAC）；或改用 VMulti——它同样需要一次 vmulti 驱动安装，界面内可一键完成；
+- 如果驱动还没装，「开始」页顶部会出现橙色提示条，点「安装驱动」即可（一次 UAC）；或改用 VMulti——它同样需要一次 vmulti 驱动安装，界面内可一键完成；
 - 白名单已内置 `osu!.exe`、`osu!lazer.exe`、`osu-lazer.exe`——**只有这些程序在前台时才会输出**；
 - 想一键回到推荐配置：「开始 → 一键配置」。
 
@@ -154,7 +154,7 @@ powershell -ExecutionPolicy Bypass -File tools\install-virtual-tablet.ps1
 
 1. 打开「转换范围」，确认已选中你的触摸板（会显示 VID/PID 与物理尺寸）。
 2. 拖四根滑杆或用「恢复完整区域」确定映射范围；图上实时显示保留区与手指落点。
-3. 「运行模式」保持**程序白名单**，列表里保留 `osu!.exe`（stable 与 lazer 的可执行文件名都叫这个）。
+3. 「运行模式」保持**程序白名单**，列表里预置了 `osu!.exe` / `osu!lazer.exe` / `osu-lazer.exe` 三个名字——**stable 与 lazer 的进程名都是 `osu!.exe`**，后两个是为旧版/便携命名的兼容项，留空不影响。
 4. 「笔输出」按需求选择后端与点击语义。
 5. 进入游戏，用触摸板移动光标；需要点击时用键盘，或打开"接触即按下笔尖"。
 
@@ -192,6 +192,28 @@ powershell -ExecutionPolicy Bypass -File tools\install-virtual-tablet.ps1
 ## 证据清单
 
 哪些结论是**实测过**的、哪些只是**代码推断**、哪些已被**撤回**——见 [docs/EVIDENCE.md](docs/EVIDENCE.md)。每条都附了可重跑的命令。
+
+### 首屏那句话长什么样
+
+顶部徽标只有三种：**● 正常 / ● 需注意 / ● 有问题**（`healthy` / `attention` / `problem`）。
+旁边那句结论就是诊断报告 `verdict[]` 的第一条 High/Medium，所以"界面说的"和"报告说的"永远同一条。
+
+下面是**程序里真实的文案**（不是示意）：
+
+| 界面会显示 | 什么时候 |
+|---|---|
+| 当前是「始终关闭」：这是设置里的选择，所以不会采集。要生效请在开始页切到白名单或始终开启。 | 运行模式 = 始终关闭 |
+| 当前没有在采集：前台程序不在白名单里。打开游戏就会生效；想先确认触点能不能进来，就点下面的按钮。 | 白名单模式、游戏不在前台 |
+| 没有找到任何 Precision Touchpad（0x0D/0x05）设备。／ 没有可用的 Precision Touchpad：最近一次枚举里被拒的第一个原因是「…」。 | 枚举不到设备 |
+| 后端选了虚拟数位板，但它此刻没有挂载：游戏里不会出现 Tablet 设备。 | 数位板未挂上 |
+| 配置的后端是「X」，当前实际使用「Y」 | 降级后仍显示真实后端 |
+| 触点测试已运行 N 秒，所有帧都被判为「没有触点在接触」： | 帧有、触点没有 |
+| 触点测试已运行 N 秒，收到的报告却都属于别的 HID 句柄 | 报告来自别的设备 |
+| 收到报告但解不出触点： | 解码失败 |
+| 无法注册触摸板原始输入（Win32 错误 N）：本机其它程序可能已独占，或会话权限不足。 | 注册失败 |
+
+> 文案会随运行模式变化（例如同在「没有在采集」，白名单与始终关闭给的是不同的话）。
+> 想知道某句话对应的代码，看 `DiagnosticAnalyzer.cs` 里同名的 `code`。
 
 ## 排查
 
@@ -237,6 +259,9 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — 虚拟笔报告协议与实测结论
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — 虚拟数位板身份选择、驱动路线与参数映射
 - [docs/research/](docs/research/) — osu!lazer / osu!stable 输入链与 Windows 绝对笔注入调研
+- [docs/RELEASE-NOTES-v1.8.66.md](docs/RELEASE-NOTES-v1.8.66.md) — 修掉 10 处文档自相矛盾，并补上"报告字段速查"与真实首屏文案
+- [docs/RELEASE-NOTES-v1.8.65.md](docs/RELEASE-NOTES-v1.8.65.md) — 新增 `docs/HISTORY.md`：按主题归并 64 个版本的"问题 → 修法 → 证据"
+- [docs/RELEASE-NOTES-v1.8.64.md](docs/RELEASE-NOTES-v1.8.64.md) — 自动验收记录不再被当成孤儿文档（排除 `ACCEPTANCE-RC-*`）
 - [docs/RELEASE-NOTES-v1.8.63.md](docs/RELEASE-NOTES-v1.8.63.md) — 新增 `tools\acceptance-run.ps1`：一条命令跑完清单第 2/4/5 步并生成验收记录
 - [docs/RELEASE-NOTES-v1.8.62.md](docs/RELEASE-NOTES-v1.8.62.md) — 按 15 分钟清单完整跑一遍并留下原始结果（`docs/ACCEPTANCE-RC.md`）
 - [docs/RELEASE-NOTES-v1.8.61.md](docs/RELEASE-NOTES-v1.8.61.md) — 报告不再隐式读进程级静态：注册/枚举改为显式快照入参

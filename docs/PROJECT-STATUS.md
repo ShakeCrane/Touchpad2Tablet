@@ -3,7 +3,7 @@
 这份文档是给"接手的人"看的：**我们声称支持什么、实测过什么、明确不支持什么、以及还差什么**。
 逐条证据在 [`ACCEPTANCE.md`](ACCEPTANCE.md)，自己复现的命令在 [`VERIFY.md`](VERIFY.md)。
 
-最后更新：2026-12-12，对应发布 **v1.8.58**。
+最后更新：2026-12-12，对应发布 **v1.8.66**。
 
 ---
 
@@ -66,6 +66,35 @@ osu!lazer，也可用于任何接受 Windows HID 笔的程序。托盘常驻，�
 | **干净机运行**（无既有 VMulti/驱动） | 未验 | 无第二台机器；CI 只覆盖"干净机构建" |
 | 其他 PTP 芯片 | 未验 | 只有本机 Goodix TOPS010 一台 |
 
+## 4.5 报告字段速查（schema 10）
+
+报告是一份 JSON，但只有少数几个字段值得先看。**按下表从上往下读**，读完就能判断"卡在哪一步"。
+
+| 字段 | 含义 | 什么算正常 |
+|---|---|---|
+| `status` | 总体结论：`healthy` / `attention` / `problem` | `healthy`；`attention` 表示"能用但有事要说明" |
+| `verdict[]` | 每条结论（`severity` / `code` / `message`），首屏那句话就是这里的第一条 High/Medium | 空数组 = 没发现问题 |
+| `counts` | `high` / `medium` / `info` 的条数 | 全 0 |
+| `runtime.capturing` | 现在是否在采集（= 游戏在前台且模式允许） | 游戏在前台时 `true` |
+| `runtime.effectiveBackend` | **实际在用**的后端（可能因降级与设置不同） | 与设置一致 |
+| `runtime.virtualTablet` | 虚拟数位板状态，字符串；未挂载时是 `"not mounted"` | `已连接虚拟数位板…` |
+| `runtime.frames` | 本会话收到的帧数 | 一直在增长 |
+| `runtime.framesWithNoContacts` | 其中**没有触点**的帧数 | 远小于 `frames` |
+| `runtime.captureSeconds` | 本会话已运行秒数 | 一直在增长 |
+| `runtime.mouseFilter` | 鼠标过滤状态 | 已安装/已启用 |
+| `inputRegistration` | Raw Input 注册是否成功、Win32 错误码 | `succeeded: true` |
+| `discovery` | 枚举到的设备数与被丢弃的理由 | `accepted` ≥ 1 |
+| `diagnose` | 最近一次观察窗的实测数字与结论（若用过） | 可缺省 |
+
+**三刀切分"没反应"**：
+
+| 现象（字段） | 结论 |
+|---|---|
+| `capturing=false` 或出现 `not-activated` | **软件没采集** → 看运行模式与白名单 |
+| `frames=0` 或出现 `no-raw-reports` | **设备没上报** → 触摸板驱动/被禁用 |
+| `framesWithNoContacts == frames` 或出现 `never-in-contact` | **设备在报但没触点** → 触点解码 |
+| 以上都正常、游戏仍不动 | **游戏侧** → 后端 / lazer 的 Tablet 设置 / 原始输入 |
+
 ## 5. 已知限制（不是 bug，是边界）
 
 - **没有真实压感**：触摸板只给坐标与接触状态，压力是数字常量（lazer 里可当"按下阈值"用，不是笔压）；
@@ -74,7 +103,7 @@ osu!lazer，也可用于任何接受 Windows HID 笔的程序。托盘常驻，�
   产品字符串明确写为虚拟设备，取舍与替代方案见 [`VIRTUAL-TABLET-IDENTITY.md`](VIRTUAL-TABLET-IDENTITY.md)；
 - **没有正式代码签名**：exe 未签名，Windows 可能提示"未知发布者"；驱动用的是第三方 OSSign 签名的
   usbip-win2，安装脚本校验 SHA-256 与 Authenticode；
-- 虚拟数位板后端需要一次管理员安装驱动（可选）；VMulti 后端需要机器上已有兼容 VMulti；
+- 虚拟数位板后端需要一次管理员安装驱动（可选）；VMulti 后端同样需要一次 vmulti 驱动安装，应用内可一键完成（不是"机器上本来就该有"）；
 - 独占全屏的**像素取证**依赖 Windows 全屏优化（本机可用），换机器可能需要别的取证方式。
 
 ## 6. 安全与恢复

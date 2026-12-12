@@ -79,7 +79,7 @@ powershell -ExecutionPolicy Bypass -File tools\self-check.ps1 -IncludeAppCycle
 ## 4. 进游戏验证一次（5 分钟）
 
 1. 打开 osu!（默认白名单已含 `osu!.exe` / `osu!lazer.exe` / `osu-lazer.exe`）；
-2. 游戏获得焦点后，日志里应在 **1 秒内**出现 `capture start`；
+2. 游戏获得焦点后，日志里应在 **1 秒（虚拟笔）/ 2 秒（数位板，含挂载）内**出现 `capture start`；
 3. 用触摸板在游戏里画一条线：应当连续、不抖、不中断；
 4. 切回桌面：笔应立即释放（`capture stop`）。
 
@@ -114,7 +114,7 @@ powershell -ExecutionPolicy Bypass -File tools\self-check.ps1 -IncludeAppCycle
 | `tools\artefact-consistency.ps1` | 复制的摘要与诊断报告在共享字段上是否一致 |
 | `tools\check-evidence-drift.ps1` |
 | `tools\check-doc-links.ps1 [-SelfTest]` |
-| `tools\acceptance-run.ps1` | 自动跑清单第 2/4/5 步并生成带时间戳的验收记录（会启动游戏） | 文档里的本地链接是否都还存在；顺带列出没人引用的文档 | 文档里写的数字（报告 schema、单测数）与代码/实测是否一致 |
+| `tools\acceptance-run.ps1` | 自动跑清单第 2/4/5 步并生成带时间戳的验收记录（会启动游戏） |
 
 ### B. 长时与资源 —— 会跑很多轮，但不改安装
 
@@ -152,8 +152,8 @@ powershell -ExecutionPolicy Bypass -File tools\self-check.ps1 -IncludeAppCycle
 | 工具 | 作用 |
 |---|---|
 | `tools\verify-verdict-negative.ps1` | 故意改坏一个事实，确认自洽检查会报错 |
-| `tools\hygiene-negative-test.ps1` |
-| `tools\drift-negative-test.ps1` | 故意把文档里的数字改错，确认漂移检查会报出来 | 故意写回被禁止的代码模式，确认源码卫生测试会失败 |
+| `tools\hygiene-negative-test.ps1` | 故意写回被禁止的代码模式，确认源码卫生测试会失败 |
+| `tools\drift-negative-test.ps1` | 故意把文档里的数字改错，确认漂移检查会报出来 |
 
 ### F. 构建与其它（不参与验证流程）
 
