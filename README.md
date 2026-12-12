@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| 版本 | **v1.13.2**（安装程序 + 虚拟数位板后端；详见发布页） |
+| 版本 | **v1.13.3**（安装程序 + 虚拟数位板后端；详见发布页） |
 | 平台 | Windows 10 / 11 x64（Windows 11 26200 实测） |
 | 运行方式 | 单文件自包含 exe，无需安装 .NET；日常使用不需要管理员权限 |
 | 许可 | **MIT**，免费开源；第三方组件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
@@ -325,6 +325,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 
 ## 发布说明（按版本）
 
+- [docs/RELEASE-NOTES-v1.13.3.md](docs/RELEASE-NOTES-v1.13.3.md) — 四个开关实测按文档行为；驻留采样改为"锁定单个进程"
 - [docs/RELEASE-NOTES-v1.13.2.md](docs/RELEASE-NOTES-v1.13.2.md) — 四个命令行开关写进文档，并用测试双向核对
 - [docs/RELEASE-NOTES-v1.13.1.md](docs/RELEASE-NOTES-v1.13.1.md) — 会话的「最长间隔/慢写笔」也写进报告（这次没动构造函数）
 - [docs/RELEASE-NOTES-v1.13.0.md](docs/RELEASE-NOTES-v1.13.0.md) — 状态文档新增一节，讲清"哪一节能引用、哪一节不能"

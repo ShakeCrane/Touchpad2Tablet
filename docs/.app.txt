@@ -1,0 +1,28 @@
+43:         AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+44:         {
+45:             try { AppLog.Write("unhandled exception: " + args.ExceptionObject); } catch { }
+46:         };
+47: 
+48:         if (e.Args.Any(arg => arg.Equals("--probe", StringComparison.OrdinalIgnoreCase)))
+49:         {
+50:             RunDeviceProbe();
+51:             Shutdown();
+52:             return;
+53:         }
+54: 
+55:         if (e.Args.Any(arg => arg.Equals("--trace-reports", StringComparison.OrdinalIgnoreCase)))
+56:         {
+57:             SettingsStore.TraceReports = true;
+58:             AppLog.Write("launched with --trace-reports: every pen report sent to the virtual tablet is logged");
+59:         }
+60: 
+61:         if (e.Args.Any(arg => arg.Equals("--safe", StringComparison.OrdinalIgnoreCase)))
+62:         {
+63:             SettingsStore.ForceSafeMode = true;
+64:             AppLog.Write("launched with --safe: stored mapping/click settings are ignored for this session");
+65:         }
+66: 
+67:         _activationEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ActivationEventName);
+68:         _instanceMutex = new Mutex(true, InstanceMutexName, out _ownsMutex);
+69:         if (!_ownsMutex)
+70:         {

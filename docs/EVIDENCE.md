@@ -101,6 +101,7 @@
 | A82 | 文档自己讲清"哪一节能引用" | `PROJECT-STATUS` 新增 5.1 节，把四类内容分开：**第 3 节=跑过有数字**、**第 4 节=没跑过（B1…）**、**第 5 节=物理/平台事实**、**本机数字只在本机成立**；并给了具体例子（真实游戏中间隔未测）。2 个测试守住这个区分不会被后来的编辑抹平 | `dotnet test`（`StatusDocumentHonestyTests`） |
 | A83 | 本次会话的两个数字也进了报告 | `runtime.longestPenGapMs` 与 `runtime.slowPenWrites` 现在随报告一起发出，并各自有 `notes` 解释与 4.5 节字段行。上一版因为"位置参数记录要改 45 个参数"而放弃，这次改用 **init 成员 + 对象初始化器**，构造函数一行未动 | `dotnet test`（`RuntimeFieldDocumentationTests`、`ReportFieldNotesTests`） |
 | A84 | 每个命令行开关都被文档提到，且文档不虚构开关 | 应用解析 4 个开关（`--minimized` / `--trace-reports` / `--safe` / `--probe`），`QUICK-VERIFY` 的工具表原来一个都没写。现在四条都写清用途；测试双向核对：**代码里有但文档没写**、**文档写了但代码没有**，两个方向都会失败 | `dotnet test`（`CommandLineFlagTests`） |
+| A85 | 文档里的四个开关**真的按文档行为** | 写完文档后实测：`--minimized` 启动 6 秒后**进程存活且 MainWindowHandle=0**、`--trace-reports` 存活且日志出现 `launched with --trace-reports`、`--probe` **自行退出**（exit 0）。脚本 `tools\switches-check.ps1` 保留这三个断言。（第一次跑时脚本误报 `--trace-reports` 没写日志——原因是它按"行号偏移"读日志，而日志文件恰好在两次读取之间轮转了；改成读最新文件尾部后通过。） | `tools\switches-check.ps1` |
 
 ## B. 仅代码级（**没有**在本机跑过）
 

@@ -6,15 +6,23 @@ $outFile = Join-Path (Split-Path -Parent $PSScriptRoot) 'docs\.residency.csv'
 
 "time,pid,workingSetMb,privateMb,handles,threads,cpuMs" | Set-Content -Path $outFile -Encoding utf8
 
+$pidWanted = if ($args.Count -gt 1) { [int]$args[1] } else { 0 }
+if ($pidWanted -eq 0)
+{
+    $pidWanted = (Get-Process -Name Touchpad2Tablet -ErrorAction SilentlyContinue | Select-Object -First 1).Id
+}
+Write-Host "following pid $pidWanted for $minutes minutes"
+
 $deadline = (Get-Date).AddMinutes($minutes)
 $samples = 0
 
 while ((Get-Date) -lt $deadline)
 {
-    $process = Get-Process -Name Touchpad2Tablet -ErrorAction SilentlyContinue | Select-Object -First 1
+    $process = Get-Process -Name Touchpad2Tablet -ErrorAction SilentlyContinue |
+        Where-Object { $pidWanted -eq 0 -or $_.Id -eq $pidWanted } | Select-Object -First 1
     if ($process -eq $null)
     {
-        "the process is not running; stopping" | Add-Content -Path $outFile -Encoding utf8
+        "pid $pidWanted is gone; stopping" | Add-Content -Path $outFile -Encoding utf8
         break
     }
 
