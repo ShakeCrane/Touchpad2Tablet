@@ -220,6 +220,8 @@ listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md): touchpad parsing reu
 
 ## Documentation
 
+- [docs/TIMINGS.md](docs/TIMINGS.md) — timing baseline for activation, attach, switching, per-frame cost
+- [docs/QUICK-VERIFY.md](docs/QUICK-VERIFY.md) — 15 minute checklist for a new machine
 - [docs/VERIFY.md](docs/VERIFY.md) — re-run every acceptance claim yourself (commands + expected output)
 - [docs/PROJECT-STATUS.md](docs/PROJECT-STATUS.md) — support boundary and what is still unverified
 - [docs/UPSTREAM-NOTES.md](docs/UPSTREAM-NOTES.md) - what osu!framework actually does (device selection, no idle timeout, pressure hysteresis, default area)
@@ -227,6 +229,7 @@ listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md): touchpad parsing reu
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — pen report protocol and measurements
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — identity choice, driver route, parameter mapping
 - [docs/research/](docs/research/) — osu!/Windows input-chain research
+- [docs/RELEASE-NOTES-v1.8.32.md](docs/RELEASE-NOTES-v1.8.32.md) - added a timing baseline table with the conditions behind every number
 - [docs/RELEASE-NOTES-v1.8.31.md](docs/RELEASE-NOTES-v1.8.31.md) - switching backend measured: 0.37 s to the tablet (attach cost), 0.05 s back to the pen
 - [docs/RELEASE-NOTES-v1.8.30.md](docs/RELEASE-NOTES-v1.8.30.md) - per frame cost measured while the game runs: p95 22.2us, still 360x headroom
 - [docs/RELEASE-NOTES-v1.8.29.md](docs/RELEASE-NOTES-v1.8.29.md) - a timed sweep shows one frame costs p95 16.6us, 482x inside a 125 Hz report interval
