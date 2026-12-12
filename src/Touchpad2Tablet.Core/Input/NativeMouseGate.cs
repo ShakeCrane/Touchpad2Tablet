@@ -55,6 +55,9 @@ public sealed class NativeMouseGate : IDisposable
     private long _suppressed;
     private long _passed;
     private long _promoted;
+    private long _suppressedAwayFromPen;
+    private long _suppressedPromotedButton;
+    private long _passedAtPen;
 
     private NativeMouseGate()
     {
@@ -72,6 +75,15 @@ public sealed class NativeMouseGate : IDisposable
     /// foreground application, which is the path osu!stable uses for both cursor and clicks.
     /// </summary>
     public long PromotedCount => Interlocked.Read(ref _promoted);
+
+    /// <summary>Messages dropped because they were the touchpad's own relative movement, away from the pen.</summary>
+    public long SuppressedAwayFromPen => Interlocked.Read(ref _suppressedAwayFromPen);
+
+    /// <summary>Promoted buttons dropped in pen-only mode (legacy applications consume the pen instead).</summary>
+    public long SuppressedPromotedButton => Interlocked.Read(ref _suppressedPromotedButton);
+
+    /// <summary>Movement that landed exactly on the pen position and was let through.</summary>
+    public long PassedAtPenCount => Interlocked.Read(ref _passedAtPen);
     public bool IsInstalled => _hook != IntPtr.Zero;
     public string? LastError { get; private set; }
 
@@ -227,14 +239,27 @@ public sealed class NativeMouseGate : IDisposable
                 PenOnlyMode: _penOnlyMode,
                 PositionTolerance: PenPositionTolerance);
 
-            if (!MouseGatePolicy.ShouldSuppress(in input))
+            var decision = MouseGatePolicy.Decide(in input);
+            if (!decision.Suppress)
             {
                 if (kind == MouseGateMessage.Move)
                     Interlocked.Increment(ref _passed);
+                if (decision.Reason == MouseGateReason.AtPen)
+                    Interlocked.Increment(ref _passedAtPen);
                 return CallNextHookEx(_hook, code, wParam, lParam);
             }
 
             Interlocked.Increment(ref _suppressed);
+            switch (decision.Reason)
+            {
+                case MouseGateReason.AwayFromPen:
+                    Interlocked.Increment(ref _suppressedAwayFromPen);
+                    break;
+                case MouseGateReason.PromotedButton:
+                    Interlocked.Increment(ref _suppressedPromotedButton);
+                    break;
+            }
+
             return new IntPtr(1);
         }
         catch

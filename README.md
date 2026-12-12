@@ -213,6 +213,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — 虚拟笔报告协议与实测结论
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — 虚拟数位板身份选择、驱动路线与参数映射
 - [docs/research/](docs/research/) — osu!lazer / osu!stable 输入链与 Windows 绝对笔注入调研
+- [docs/RELEASE-NOTES-v1.8.25.md](docs/RELEASE-NOTES-v1.8.25.md) — 鼠标过滤按理由计数并写进日志：能看出每次拦截是否正当
 - [docs/RELEASE-NOTES-v1.8.24.md](docs/RELEASE-NOTES-v1.8.24.md) — "首屏那句话必定是报告里的一条"从隐含约束变成 3 个单测守卫的 `TopForHint`
 - [docs/RELEASE-NOTES-v1.8.23.md](docs/RELEASE-NOTES-v1.8.23.md) — 核对摘要与报告发现两处不一致：版本串与 `settings` 段键名；报告升到 schema 5，新增核对脚本
 - [docs/RELEASE-NOTES-v1.8.22.md](docs/RELEASE-NOTES-v1.8.22.md) — 观察窗新增「复制这段结论」：五行自我诊断可直接贴进 issue（不含路径与坐标）

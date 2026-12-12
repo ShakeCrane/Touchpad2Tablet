@@ -139,4 +139,46 @@ public class PenClickControllerTests
         Assert.Equal(0.70, y, 6);
         Assert.False(controller.InContact);
     }
+
+    // The reasons are what make a count actionable: "suppressed 400 messages" says nothing, while "suppressed
+    // 400 movements away from the pen" says the filter did its job and nothing of the user's was lost.
+    [Fact]
+    public void MovementAwayFromThePenIsSuppressedAndNamedAsSuch()
+    {
+        var input = new MouseGateInput(MouseGateMessage.Move, 100, 100, 0, false, true, 900, 900, false, 4);
+        var decision = MouseGatePolicy.Decide(in input);
+
+        Assert.True(decision.Suppress);
+        Assert.Equal(MouseGateReason.AwayFromPen, decision.Reason);
+    }
+
+    [Fact]
+    public void MovementOnThePenIsPassedAndNamedAsSuch()
+    {
+        var input = new MouseGateInput(MouseGateMessage.Move, 902, 898, 0, false, true, 900, 900, false, 4);
+        var decision = MouseGatePolicy.Decide(in input);
+
+        Assert.False(decision.Suppress);
+        Assert.Equal(MouseGateReason.AtPen, decision.Reason);
+    }
+
+    [Fact]
+    public void ARealButtonIsNeverSwallowedAndIsNotCalledPromoted()
+    {
+        var input = new MouseGateInput(MouseGateMessage.LeftButtonDown, 900, 900, 0, false, true, 900, 900, true, 4);
+        var decision = MouseGatePolicy.Decide(in input);
+
+        Assert.False(decision.Suppress);
+        Assert.Equal(MouseGateReason.RealButton, decision.Reason);
+    }
+
+    [Fact]
+    public void WithoutAPenNothingIsSuppressed()
+    {
+        var input = new MouseGateInput(MouseGateMessage.Move, 10, 10, 0, false, false, 0, 0, false, 4);
+        var decision = MouseGatePolicy.Decide(in input);
+
+        Assert.False(decision.Suppress);
+        Assert.Equal(MouseGateReason.PenIdle, decision.Reason);
+    }
 }
