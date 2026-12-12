@@ -262,6 +262,19 @@ public sealed class TouchpadReceiver : IDisposable
             throw new InvalidOperationException("Raw Input startup failed", startup);
     }
 
+    /// <summary>
+    /// The reader thread. Two very different kinds of failure live in here:
+    ///
+    /// **Fatal** (throw): the window class, the hidden window, or the Raw Input registration. Without any of them
+    /// there is no input at all, so the receiver must fail loudly and let the app retry with a cooldown.
+    ///
+    /// **Survivable** (record and continue): the emergency hotkey and the optional relative-movement hook. Both are
+    /// conveniences; losing them must cost that convenience and nothing else. They were fatal once, which turned
+    /// "another program owns Ctrl+Alt+F12" into "the tablet does not work at all".
+    ///
+    /// Adding a new <c>throw</c> here? Decide which column it belongs to first - a test enforces that the list of
+    /// fatal throws does not grow unnoticed.
+    /// </summary>
     void Run()
     {
         string name = "AsusTouchpad_" + Guid.NewGuid().ToString("N");
