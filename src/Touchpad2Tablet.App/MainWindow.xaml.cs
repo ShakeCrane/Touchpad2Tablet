@@ -2699,6 +2699,7 @@ public partial class MainWindow : Window
             };
             lines.Add($"  {mark} {finding.Message}");
         }
+
         return string.Join(Environment.NewLine, lines);
     }
 
@@ -2878,39 +2879,33 @@ public partial class MainWindow : Window
         var empty = Interlocked.Read(ref _emptyFrames) - _diagnoseEmptyBase;
         var withContact = frames - empty;
 
-        // "No frames" only means something if the user actually touched the pad; the button says they did, but
-        // the window is 30 seconds and people click and then wait.
-        var verdict = frames == 0
-            ? "30 秒内没有收到任何帧。如果你刚才确实摸了触摸板，说明它没有在上报触点（不是游戏侧的问题）；"
-              + "如果没摸，请再点一次，并在 30 秒内一直用手指在板上画圈。"
-            : withContact == 0
-                ? $"30 秒内收到 {frames} 帧（报告 {SelectedDevice?.ObservedReportLength?.ToString() ?? "?"} 字节），"
-                  + "但没有任何一帧带着触点：设备在报，只是 Tip/Confidence 位与预期不符。"
-                : $"30 秒内收到 {frames} 帧，其中 {withContact} 帧带触点：输入链路正常，问题应在游戏侧（后端 / 映射 / 过滤）。";
-
-        var shape = $"empty={Interlocked.Read(ref _diagEmptyFrames)} "
-            + $"single={Interlocked.Read(ref _diagSingleFrames)} "
-            + $"multi={Interlocked.Read(ref _diagMultiFrames)}";
         var reportLength = SelectedDevice?.ObservedReportLength;
+        var outcome = new DiagnoseWindowOutcome(
+            frames,
+            withContact,
+            Interlocked.Read(ref _diagEmptyFrames),
+            Interlocked.Read(ref _diagSingleFrames),
+            Interlocked.Read(ref _diagMultiFrames),
+            reportLength);
+
+        // The wording and the verdict live in DiagnoseWindowLogic so the three outcomes can be tested without a
+        // window; this method only gathers the numbers and puts the result on screen.
+        var (verdict, verdictCode, verdictSeverity) = DiagnoseWindowLogic.Verdict(in outcome);
 
         DiagnoseResultText.Text = prefix + verdict;
         DiagnoseResultText.Visibility = Visibility.Visible;
-        _diagnoseSummary = BuildDiagnoseSummary(verdict, frames, withContact, shape, reportLength);
+        _diagnoseSummary = BuildDiagnoseSummary(verdict, in outcome);
 
         _lastDiagnoseAtUtc = DateTimeOffset.UtcNow;
-        _lastDiagnoseStats = (frames, withContact, Interlocked.Read(ref _diagEmptyFrames),
-            Interlocked.Read(ref _diagSingleFrames), Interlocked.Read(ref _diagMultiFrames), reportLength);
+        _lastDiagnoseStats = (frames, withContact, outcome.Empty, outcome.Single, outcome.Multi, reportLength);
         // The useful next step for a window that found nothing is to share the numbers, not to rescan.
-        _lastDiagnoseFinding = frames == 0
-            ? new DiagnosticFinding(DiagnosticAnalyzer.High, "diagnose-no-frames", verdict,
-                Actions.CopyDiagnoseSummary)
-            : withContact == 0
-                ? new DiagnosticFinding(DiagnosticAnalyzer.High, "diagnose-no-contact", verdict,
-                    Actions.CopyDiagnoseSummary)
-                : new DiagnosticFinding(DiagnosticAnalyzer.Info, "diagnose-link-ok", verdict);
+        _lastDiagnoseFinding = verdictSeverity == DiagnosticAnalyzer.Info
+            ? new DiagnosticFinding(verdictSeverity, verdictCode, verdict)
+            : new DiagnosticFinding(verdictSeverity, verdictCode, verdict, Actions.CopyDiagnoseSummary);
         DiagnoseCopyButton.Visibility = Visibility.Visible;
         DiagnoseCopyButton.Content = "复制这段结论";
-        AppLog.Write($"diagnose window result: frames={frames} framesWithContact={withContact} {shape} "
+        AppLog.Write($"diagnose window result: frames={frames} framesWithContact={withContact} "
+            + $"empty={outcome.Empty} single={outcome.Single} multi={outcome.Multi} "
             + $"reportLength={reportLength?.ToString() ?? "n/a"}");
 
         if (_diagnoseStartedSession)
@@ -2928,19 +2923,23 @@ public partial class MainWindow : Window
     /// A few lines a user can paste into an issue without exporting anything: version, backend, mode, device,
     /// what the window measured, and the conclusion. No coordinates and no paths, like the rest of the app.
     /// </summary>
-    private string BuildDiagnoseSummary(string verdict, long frames, long withContact, string shape, int? reportLength)
+    private string BuildDiagnoseSummary(string verdict, in DiagnoseWindowOutcome outcome)
     {
         // Same identity the first page shows; the physical size lives in the descriptor string the app formats.
         var device = SelectedDevice is { } selected
             ? $"{selected.Name} [{selected.Vendor:X4}:{selected.Product:X4}]"
             : "no device selected";
 
+        var shape = $"empty={outcome.Empty} single={outcome.Single} multi={outcome.Multi}";
+        var reportLength = outcome.ReportLength?.ToString() ?? "n/a";
+
         return string.Join(Environment.NewLine, new[]
         {
             $"Touchpad2Tablet {typeof(App).Assembly.GetName().Version?.ToString() ?? "0.1.0"}",
             $"backend={_settings.OutputBackend} mode={_settings.ActivationMode} suspended={_sessionSuspended}",
             $"device={device}",
-            $"30s window: frames={frames} framesWithContact={withContact} {shape} reportLength={reportLength?.ToString() ?? "n/a"}",
+            $"30s window: frames={outcome.Frames} framesWithContact={outcome.WithContact} {shape} "
+                + $"reportLength={reportLength}",
             $"verdict={verdict}"
         });
     }

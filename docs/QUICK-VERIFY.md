@@ -103,7 +103,7 @@ powershell -ExecutionPolicy Bypass -File tools\self-check.ps1 -IncludeAppCycle
 
 | 工具 | 作用 |
 |---|---|
-| `tools\self-check.ps1` | 8 项自检（本清单第 2 步就是它） |
+| `tools\self-check.ps1` | 10 项自检（8 个探针 + 2 项文档检查；本清单第 2 步就是它） |
 | `... frame-pipeline` | 4 个绝对坐标用例：解码 → 映射 → 笔落点 |
 | `... frame-pipeline rate` | 计时扫描 2000 帧，给出每帧成本与余量 |
 | `... frame-pipeline regions` | 区域 / 反转 / 旋转四组组合的落点核对 |

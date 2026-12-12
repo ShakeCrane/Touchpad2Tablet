@@ -20,9 +20,9 @@
 
 | 新文件 | 内容 | 行数 |
 |---|---|---|
-| `ReportServices.cs` | `PublishedSample` / `DiagnosticRuntime` / `DiagnosticDiagnoseSample` / `DiagnosticReportService` / `ReportSubmissionService` | 381 |
-| `SettingsTypes.cs` | `AppSettings` / `SettingsStore` / `StartupManager` | 259 |
-| `CoordinateMapper.cs` | 把触摸板点换算成桌面点的那一段 | 23 |
+| `ReportServices.cs` | `PublishedSample` / `DiagnosticRuntime` / `DiagnosticDiagnoseSample` / `DiagnosticReportService` / `ReportSubmissionService` | 418 |
+| `SettingsTypes.cs` | `AppSettings` / `SettingsStore` / `StartupManager` | 290 |
+| `CoordinateMapper.cs` | 把触摸板点换算成桌面点的那一段 | 47 |
 
 `MainWindow.xaml.cs`：**4550 → 3887 行**（−663）。
 
