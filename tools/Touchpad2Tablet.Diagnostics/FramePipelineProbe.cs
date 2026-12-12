@@ -92,6 +92,57 @@ internal static class FramePipelineProbe
             (0.15, 0.85, "bottom-left")
         };
 
+        if (args.Any(a => a.Equals("rate", StringComparison.OrdinalIgnoreCase)))
+        {
+            // Timed sweep: the production decoder, mapper and pen writer on every frame, so the number below is
+            // what one frame costs the application, not what a synthetic benchmark costs.
+            const int frames = 2000;
+            var timings = new List<double>(frames);
+            var rateMapping = new AreaMapping();
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            var rateFailures = 0;
+
+            for (var i = 0; i < frames; i++)
+            {
+                var t = i / (double)(frames - 1);
+                var nx = 0.1 + 0.8 * t;
+                var ny = 0.5 + 0.3 * Math.Sin(t * Math.PI);
+
+                var started = System.Diagnostics.Stopwatch.GetTimestamp();
+                var frame = BuildAndDecode(device, nx, ny, reportId, hasConfidence, countField?.Link ?? 0, out _);
+                if (frame is null || frame.Points.Count != 1)
+                {
+                    rateFailures++;
+                    continue;
+                }
+
+                var (mx, my) = AreaMapper.Map(frame.Points[0].X / 65535d, frame.Points[0].Y / 65535d, rateMapping);
+                output.SendPen(mx, my, tipDown: true, pressure: 2048);
+                var elapsedUs = (System.Diagnostics.Stopwatch.GetTimestamp() - started)
+                    * 1_000_000.0 / System.Diagnostics.Stopwatch.Frequency;
+                timings.Add(elapsedUs);
+            }
+
+            output.Release();
+            clock.Stop();
+
+            timings.Sort();
+            var p50 = timings[timings.Count / 2];
+            var p95 = timings[(int)(timings.Count * 0.95)];
+            var achieved = frames / clock.Elapsed.TotalSeconds;
+            var budgetUs = 8000.0; // one 125 Hz report interval
+            var headroom = budgetUs / Math.Max(p95, 0.1);
+
+            Console.WriteLine($"  rate sweep : {frames} frames in {clock.Elapsed.TotalSeconds:F2}s "
+                + $"= {achieved:F0} frames/s, per frame p50={p50:F1}us p95={p95:F1}us");
+            Console.WriteLine($"  headroom   : p95 is {headroom:F0}x inside a 125 Hz (8 ms) report interval");
+            if (rateFailures > 0)
+            {
+                Console.WriteLine($"  rate sweep FAILED on {rateFailures}/{frames} frames");
+                failures++;
+            }
+        }
+
         try
         {
             foreach (var (nx, ny, label) in cases)
