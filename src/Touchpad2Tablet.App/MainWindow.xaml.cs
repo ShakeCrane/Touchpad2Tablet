@@ -2411,7 +2411,8 @@ public partial class MainWindow : Window
         if (tabletSelected)
         {
             if (VirtualTabletBackend.ClientPath is null)
-                rows.Add(new CheckRow(2, "已选虚拟数位板，但还没装驱动：回「开始」页点「安装驱动」（只需一次管理员授权），或改用 VMulti 虚拟笔。"));
+                rows.Add(new CheckRow(2, "已选虚拟数位板，但还没装驱动：回「开始」页" + DriverAdvice.Install
+                + DriverAdvice.Alternative));
             else if (_tablet is { IsRunning: true })
                 rows.Add(new CheckRow(0, "虚拟数位板已挂载，lazer 的 Tablet 设置可用。"));
             else

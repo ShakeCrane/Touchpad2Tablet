@@ -36,7 +36,7 @@ public static class FirstStep
         {
             return new FirstStepAdvice(
                 backendIsTablet
-                    ? "先装一次驱动：点下面「安装驱动」，需要一次管理员授权。装完回来打开游戏就生效。"
+                    ? "先装驱动：" + DriverAdvice.Install + "装完回来打开游戏就生效。"
                     : "当前是虚拟笔后端，可以直接进游戏。想用游戏里的 Tablet 设置再切虚拟数位板（同样要装一次驱动）。",
                 backendIsTablet ? InstallDriver : null,
                 backendIsTablet ? "安装驱动" : null,
