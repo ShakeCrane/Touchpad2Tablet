@@ -28,7 +28,8 @@ public static class FirstStep
         bool deviceSelected,
         bool enumerationRan,
         bool capturing,
-        string? foregroundApplication)
+        string? foregroundApplication,
+        bool tipDownOnContact = true)
     {
         if (driverMissing)
         {
@@ -49,7 +50,18 @@ public static class FirstStep
                 PickDevice, "重新扫描", Blocking: true);
 
         if (capturing)
-            return new FirstStepAdvice("已经在输出：现在触摸板就是绝对坐标笔。", null, null, Blocking: false);
+        {
+            // "Move only" is the right default for osu! - the pen aims, the keyboard hits - but a player who
+            // expects to tap on the pad reads "the cursor moves and nothing clicks" as "this software is broken".
+            return new FirstStepAdvice(
+                tipDownOnContact
+                    ? "已经在输出：触摸板就是绝对坐标笔，单指接触会按下笔尖。"
+                    : "已经在输出：光标会跟着手指走，但**不会按下笔尖**——osu! 用键盘击打即可。"
+                      + "想让触摸也算点击，到「高级设置」勾选「单指接触时按下笔尖」。",
+                null,
+                null,
+                Blocking: false);
+        }
 
         if (string.IsNullOrWhiteSpace(foregroundApplication))
             return new FirstStepAdvice("已经准备好了：打开 osu! 就会自动生效（osu! 已在白名单里）。", null, null, Blocking: false);
