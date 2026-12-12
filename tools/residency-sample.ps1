@@ -4,7 +4,7 @@ $ErrorActionPreference = 'Continue'
 $minutes = if ($args.Count -gt 0) { [int]$args[0] } else { 40 }
 $outFile = Join-Path (Split-Path -Parent $PSScriptRoot) 'docs\.residency.csv'
 
-"time,workingSetMb,privateMb,handles,threads,cpuMs" | Set-Content -Path $outFile -Encoding utf8
+"time,pid,workingSetMb,privateMb,handles,threads,cpuMs" | Set-Content -Path $outFile -Encoding utf8
 
 $deadline = (Get-Date).AddMinutes($minutes)
 $samples = 0
@@ -19,7 +19,7 @@ while ((Get-Date) -lt $deadline)
     }
 
     $process.Refresh()
-    $line = '{0:yyyy-MM-dd HH:mm:ss},{1:N1},{2:N1},{3},{4},{5:N0}' -f (Get-Date),
+    $line = '{0:yyyy-MM-dd HH:mm:ss},{1},{2:N1},{3:N1},{4},{5},{6:N0}' -f (Get-Date), $process.Id,
         ($process.WorkingSet64 / 1MB), ($process.PrivateMemorySize64 / 1MB),
         $process.HandleCount, $process.Threads.Count, $process.TotalProcessorTime.TotalMilliseconds
     $line | Add-Content -Path $outFile -Encoding utf8
