@@ -43,6 +43,9 @@ Activation rules (always on / whitelist / blacklist / always off)
         └─→ Virtual tablet  → a real USB HID tablet over USB/IP, visible to OTD/lazer
 ```
 
+> Terms: **OTD** is OpenTabletDriver, the tablet layer built into osu!lazer. **USB/IP** moves a USB device
+> into this machine over a network protocol; here it makes Windows believe a real tablet was plugged in.
+
 ## Two output backends
 
 | Backend | Use it when | What you get | Cost |
@@ -231,6 +234,7 @@ listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md): touchpad parsing reu
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — pen report protocol and measurements
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — identity choice, driver route, parameter mapping
 - [docs/research/](docs/research/) — osu!/Windows input-chain research
+- [docs/RELEASE-NOTES-v1.8.35.md](docs/RELEASE-NOTES-v1.8.35.md) - the build section moved to the tail and the three terms are explained where they first appear
 - [docs/RELEASE-NOTES-v1.8.34.md](docs/RELEASE-NOTES-v1.8.34.md) - fixed a factual error about the VMulti driver, added licence and device scope, moved the known limits up
 - [docs/RELEASE-NOTES-v1.8.33.md](docs/RELEASE-NOTES-v1.8.33.md) - a temporary failure no longer rewrites the chosen backend, and the README version cannot drift again
 - [docs/RELEASE-NOTES-v1.8.32.md](docs/RELEASE-NOTES-v1.8.32.md) - added a timing baseline table with the conditions behind every number
