@@ -136,6 +136,13 @@ internal sealed record DiagnosticRuntime(
 
 internal static class DiagnosticReportService
 {
+
+    /// <summary>
+    /// Where diagnostic reports are written. The "open report folder" button and the writer both come here: two
+    /// literals would drift and the button would open an empty folder.
+    /// </summary>
+    public static string ReportDirectory => Path.Combine(SettingsStore.DirectoryPath, "Reports");
+
     /// <summary>Needed to explain "install the driver" failures: elevation cannot be granted later.</summary>
     private static bool IsElevated()
     {
@@ -470,7 +477,7 @@ internal static class DiagnosticReportService
         };
 
         var json = JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true });
-        var reportDirectory = Path.Combine(SettingsStore.DirectoryPath, "Reports");
+        var reportDirectory = ReportDirectory;
         Directory.CreateDirectory(reportDirectory);
         var fileName = $"Touchpad2Tablet-diagnostic-{DateTime.UtcNow:yyyyMMdd-HHmmss}.json";
         var filePath = Path.Combine(reportDirectory, fileName);

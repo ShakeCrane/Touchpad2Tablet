@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| 版本 | **v1.11.0**（安装程序 + 虚拟数位板后端；详见发布页） |
+| 版本 | **v1.11.1**（安装程序 + 虚拟数位板后端；详见发布页） |
 | 平台 | Windows 10 / 11 x64（Windows 11 26200 实测） |
 | 运行方式 | 单文件自包含 exe，无需安装 .NET；日常使用不需要管理员权限 |
 | 许可 | **MIT**，免费开源；第三方组件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
@@ -324,6 +324,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 
 ## 发布说明（按版本）
 
+- [docs/RELEASE-NOTES-v1.11.1.md](docs/RELEASE-NOTES-v1.11.1.md) — 报告目录只有一个来源；打开失败会把路径写进状态栏
 - [docs/RELEASE-NOTES-v1.11.0.md](docs/RELEASE-NOTES-v1.11.0.md) — 加测试保证"结论建议的按钮"在界面上真的存在
 - [docs/RELEASE-NOTES-v1.10.9.md](docs/RELEASE-NOTES-v1.10.9.md) — 报告里能看出结论建议了哪个按钮，以及会话是否已提权（schema 15）
 - [docs/RELEASE-NOTES-v1.10.8.md](docs/RELEASE-NOTES-v1.10.8.md) — 诊断报告开头新增一句中文总结（schema 15）

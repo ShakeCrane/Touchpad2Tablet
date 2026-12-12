@@ -80,6 +80,7 @@
 | A61 | 报告开头有一句人话总结 | 顶层新增 `summary`（schema **14**）：`状态；是否在采集；前台程序；输出后端；本次帧数`，例如 `有需要注意的地方；未在采集；前台未知；输出=虚拟笔；本次 0 帧`。规则在 Core 的 `ReportSummary`，4 个单测覆盖健康/降级/前台未知/明确问题；另有脚本真实生成一份报告并断言 `summary` 存在（已实跑） | `dotnet test`（`ReportSummaryTests`）、`tools\report-summary-check.ps1` |
 | A62 | 报告里能看出"程序建议了点哪个按钮"以及"这个会话能不能装驱动" | `verdict[]` 每条新增 `action`（例如 `start-touch-test`）——否则结论里的"点下面的按钮"对读者毫无意义；`system` 新增 `sessionId` 与 `elevated`（装驱动失败的原因往往就是没提权，而且事后无法补）。（schema **15**）。实跑生成的报告已含这两项 | `tools\report-summary-check.ps1` |
 | A63 | 每个结论建议的动作在界面上都有对应按钮 | 7 个动作 id（`resume-input` … `copy-diagnose-summary`）逐个在 `UpdateLiveHint` 的标签表里核对；任何一个缺失都会让"点下面的按钮"变成"没有按钮"。2 个测试守住这条（解析 `Actions` 类，与窗口里的 switch 比对） | `dotnet test`（`VerdictActionCoverageTests`） |
+| A64 | 「打开报告目录」指向的正是报告落盘的地方 | 目录字符串原本在写入方与按钮里各写一份（`Path.Combine(…, "Reports")`），改一处就会让按钮打开一个空目录。现在只有 `DiagnosticReportService.ReportDirectory` 一个来源；按钮打开失败时会**把路径写进状态栏**（不再静默）。脚本实跑比对：`Reports\…json` 与程序所述目录一致 | `tools\report-folder-check.ps1` |
 
 ## B. 仅代码级（**没有**在本机跑过）
 

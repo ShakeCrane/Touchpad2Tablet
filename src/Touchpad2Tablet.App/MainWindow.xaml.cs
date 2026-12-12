@@ -3684,10 +3684,18 @@ public partial class MainWindow : Window
     {
         var folder = _reportPath is not null
             ? Path.GetDirectoryName(_reportPath)
-            : Path.Combine(SettingsStore.DirectoryPath, "Reports");
+            : DiagnosticReportService.ReportDirectory;
 
-        Directory.CreateDirectory(folder!);
-        Process.Start(new ProcessStartInfo(folder!) { UseShellExecute = true });
+        try
+        {
+            Directory.CreateDirectory(folder!);
+            Process.Start(new ProcessStartInfo(folder!) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            // Explorer can refuse; the folder is still reachable by hand, so say where it is.
+            FooterStatus.Text = $"无法打开报告目录（{ex.Message}）。路径：{folder}";
+        }
     }
 
     private void ShowFromTray()
