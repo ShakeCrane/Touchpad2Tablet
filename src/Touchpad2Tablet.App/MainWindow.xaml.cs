@@ -1815,7 +1815,7 @@ public partial class MainWindow : Window
                     ? "mouse gate unavailable: " + gateError
                     : "mouse gate installed");
                 if (_mouseGate is null)
-                    FooterStatus.Text = "鼠标来源过滤不可用，触摸板原生移动会与笔输入叠加：" + gateError;
+                    FooterStatus.Text = FilterAdvice.Name + "不可用：" + FilterAdvice.Missing + gateError;
             }
 
             // The receiver only reads Raw Input and owns the Ctrl+Alt+F12 emergency toggle.
@@ -2471,10 +2471,10 @@ public partial class MainWindow : Window
         if (string.Equals(_settings.OutputBackend, "tablet", StringComparison.OrdinalIgnoreCase))
         {
             rows.Add(filterRunning
-                ? new CheckRow(0, "虚拟数位板是绝对笔，鼠标过滤正在运行：触摸板的相对移动不会和它抢光标。")
+                ? new CheckRow(0, "虚拟数位板是绝对笔，" + FilterAdvice.Name + "正在运行：不会和它抢光标。")
                 : new CheckRow(_receiver is null ? 1 : 2, _receiver is null
-                    ? "虚拟数位板是绝对笔，鼠标过滤会在开始采集时自动启用。"
-                    : "虚拟数位板已选定，但鼠标过滤没有在运行：触摸板的相对移动可能和绝对笔抢光标。"));
+                    ? "虚拟数位板是绝对笔，" + FilterAdvice.Name + "会在开始采集时自动启用。"
+                    : "虚拟数位板已选定，但没有装上" + FilterAdvice.Name + "：" + FilterAdvice.Missing + FilterAdvice.Fix));
         }
         else
         {
@@ -2482,9 +2482,9 @@ public partial class MainWindow : Window
             // not read as "you should turn it on" when it already is.
             rows.Add(_settings.SuppressNativeMouseMove
                 ? new CheckRow(0, filterRunning
-                    ? "已过滤触摸板自身的相对鼠标移动，避免和绝对笔互相拉扯。"
-                    : "过滤已开启，会在开始采集时生效。")
-                : new CheckRow(1, "未过滤触摸板自身的相对鼠标移动：指针可能被两路输入同时推动，建议打开过滤。"));
+                    ? FilterAdvice.Name + "已生效，避免和绝对笔互相拉扯。"
+                    : FilterAdvice.WillStart)
+                : new CheckRow(1, "没有勾选「" + FilterAdvice.Name + "」：指针可能被两路输入同时推动，建议打开。"));
         }
 
         // 6. Area

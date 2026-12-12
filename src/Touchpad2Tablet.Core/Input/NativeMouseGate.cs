@@ -112,7 +112,7 @@ public sealed class NativeMouseGate : IDisposable
 
         if (!gate._ready.Wait(TimeSpan.FromSeconds(5)))
         {
-            error = "鼠标来源过滤器启动超时。";
+            error = "过滤器线程启动超时。";
             gate.Dispose();
             return null;
         }
@@ -181,7 +181,7 @@ public sealed class NativeMouseGate : IDisposable
         }
         catch (Exception ex)
         {
-            LastError = "鼠标来源过滤器异常：" + ex.Message;
+            LastError = "过滤器异常：" + ex.Message;
         }
 
         try { _ready.Set(); } catch (ObjectDisposedException) { }
