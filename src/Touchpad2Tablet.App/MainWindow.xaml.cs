@@ -2393,7 +2393,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>How long a held pen may go without a frame before it is lifted defensively.</summary>
-    private const int StaleContactMilliseconds = 1000;
+    private const int StaleContactMilliseconds = StaleContact.StaleMilliseconds;
 
     /// <summary>
     /// A precision touchpad has no hover state, so a dropped frame stream (driver hiccup, session
@@ -2402,12 +2402,17 @@ public partial class MainWindow : Window
     /// </summary>
     private void CheckStaleContact()
     {
-        if (_penHeldStale || Interlocked.Read(ref _penWrites) == 0)
+        if (_penHeldStale)
             return;
 
-        var idle = Environment.TickCount64 - Volatile.Read(ref _lastPenWriteTick);
-        if (idle < StaleContactMilliseconds)
+        var writes = Interlocked.Read(ref _penWrites);
+        var lastWrite = Volatile.Read(ref _lastPenWriteTick);
+        var now = Environment.TickCount64;
+
+        if (!StaleContact.Due(writes, lastWrite, now))
             return;
+
+        var idle = now - lastWrite;
 
         _penHeldStale = true;
         try

@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| 版本 | **v1.9.6**（安装程序 + 虚拟数位板后端；详见发布页） |
+| 版本 | **v1.9.7**（安装程序 + 虚拟数位板后端；详见发布页） |
 | 平台 | Windows 10 / 11 x64（Windows 11 26200 实测） |
 | 运行方式 | 单文件自包含 exe，无需安装 .NET；日常使用不需要管理员权限 |
 | 许可 | **MIT**，免费开源；第三方组件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
@@ -323,6 +323,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 
 ## 发布说明（按版本）
 
+- [docs/RELEASE-NOTES-v1.9.7.md](docs/RELEASE-NOTES-v1.9.7.md) — "丢帧后一秒抬笔"的规则抽成可测函数：边界被钉住（含从未写笔的会话不触发）
 - [docs/RELEASE-NOTES-v1.9.6.md](docs/RELEASE-NOTES-v1.9.6.md) — 核对异步操作的失败反馈：两个 `async void` 都兜住了，并加测试防退化
 - [docs/RELEASE-NOTES-v1.9.5.md](docs/RELEASE-NOTES-v1.9.5.md) — 「移除」按钮在未选中时改为禁用，消除"点了没反应"
 - [docs/RELEASE-NOTES-v1.9.4.md](docs/RELEASE-NOTES-v1.9.4.md) — 迁移保存失败不再被吞掉；每个静默 catch 要么是清理、要么写明理由（有测试）
