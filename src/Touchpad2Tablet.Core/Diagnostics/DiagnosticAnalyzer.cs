@@ -66,6 +66,12 @@ public sealed record DiagnosticFacts
     /// page already told the user when this was false; the report could not, so nobody could check it.
     /// </summary>
     public bool OutputConnected { get; init; }
+
+    /// <summary>The program in the foreground, so "the whitelist did not match" can name it.</summary>
+    public string? ForegroundApplication { get; init; }
+
+    /// <summary>Displays the output has to span.</summary>
+    public int MonitorCount { get; init; }
     public long GateAwayFromPen { get; init; }
     public long GatePromotedButtons { get; init; }
     public long GateAtPen { get; init; }

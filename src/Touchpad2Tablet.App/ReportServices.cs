@@ -91,6 +91,12 @@ internal sealed record DiagnosticRuntime(
 
     /// <summary>Whether the active backend has a live output; false while capturing means no pen can move.</summary>
     bool OutputConnected,
+
+    /// <summary>The program in the foreground when the report was taken; null when it was this app.</summary>
+    string? ForegroundApplication,
+
+    /// <summary>How many displays the output has to span; the page warns above one.</summary>
+    int MonitorCount,
     long SingleFrames,
     long MultiFrames,
     long PenWrites,
@@ -270,7 +276,11 @@ internal static class DiagnosticReportService
                 outputMonitorMode = settings.OutputMonitorMode,
                 rotationDegrees = settings.RotationDegrees,
                 penPressure = settings.PenPressure,
-                usbipClientFound = VirtualTabletBackend.ClientPath is not null
+                usbipClientFound = VirtualTabletBackend.ClientPath is not null,
+                // The page says "白名单未命中：<exe>" and "白名单是空的"; without these the report cannot.
+                whitelist = (settings.WhitelistApplications ?? new List<string>()).ToArray(),
+                whitelistCount = (settings.WhitelistApplications ?? new List<string>()).Count,
+                monitorCount = runtime?.MonitorCount ?? 0
             },
             // One word first: per-item verdicts alone make "nothing is wrong" look like "many notes".
             status = DiagnosticAnalyzer.OverallStatus(verdict ?? Array.Empty<DiagnosticFinding>()),
@@ -328,6 +338,7 @@ internal static class DiagnosticReportService
                 outputBackend = runtime.OutputBackend,
                 virtualTablet = runtime.VirtualTabletState,
                 outputConnected = runtime.OutputConnected,
+                foregroundApplication = runtime.ForegroundApplication,
                 selectedDevice = runtime.SelectedDeviceName,
                 deviceCount = runtime.DeviceCount,
                 mouseFilter = runtime.GateState,
