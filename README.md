@@ -163,37 +163,12 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 
 设置写入是原子的（临时文件 + 替换），并带 schema 迁移；升级不会丢掉你的选择。
 
-## 一条命令自检（换机器时先跑这个）
+## 换机器 / 排查时
 
-换到一台新机器（或怀疑是环境问题时），先跑这一条：
+维护者与协作者请看 [docs/QUICK-VERIFY.md](docs/QUICK-VERIFY.md) 的 **15 分钟清单**：
+安装 → `tools\self-check.ps1` 一条命令自检 → 打开软件看首屏 → 进游戏验证一次 → 出问题生成报告。
 
-```powershell
-powershell -ExecutionPolicy Bypass -File tools\self-check.ps1
-```
-
-它会依次运行仓库里全部证据探针，并给出 PASS/FAIL 表：
-
-| 检查 | 说明 |
-|---|---|
-| system information | 会话、DPI、虚拟桌面、已有的笔设备 |
-| touchpad discovery | 枚举到的 HID 集合与其中的 Precision Touchpad |
-| USB/IP self test | 虚拟数位板的 29 项请求/响应自检 |
-| VMulti pen latency | 虚拟笔写入路径的延迟（p95） |
-| absolute pipeline 8 points | 8 个绝对坐标是否落在请求位置 4px 内 |
-| tablet press drag and lift | 按下→拖动→抬起后笔是否仍在范围内 |
-| virtual tablet visible | 虚拟数位板是否被 Windows 枚举为 HID 数字化仪、并出现在 Raw Input 设备列表里 |
-| OpenTabletDriver sees tablet | 用 OTD 真正使用的 HidSharpCore 枚举，确认 lazer 那条链路能认到设备 |
-
-加 `-SkipDevices` 可跳过需要虚拟设备的项。全部通过时退出码为 0，否则为 1 并提示日志目录。
-
-长时间/反复操作的两条辅助脚本：`tools\soak-attach.ps1`（连续挂载-卸载 N 次，检查是否留下进程或占用端口）与
-`tools\leak-check.ps1`（反复刷新设备列表并比较句柄/内存，检查每次刷新是否泄漏）。
-
-`tools\OtdEnumProbe` 是配套的小工具：它用 OpenTabletDriver 真正使用的 **HidSharpCore** 枚举 HID 设备，
-并与 SetupAPI 的结果对比，用来回答"设备在系统里，为什么 osu! 找不到"。
-
-> 这是**面向维护者**的工具（需要源码树来构建探针）。普通用户不需要它：
-> 打开软件看首屏结论，或到「诊断」页点检查与生成报告即可。
+普通用户不需要跑这些：打开软件看首屏结论，或到「诊断」页点检查与生成报告即可。
 
 ## 证据清单
 
@@ -238,6 +213,7 @@ powershell -ExecutionPolicy Bypass -File tools\self-check.ps1
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — 虚拟笔报告协议与实测结论
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — 虚拟数位板身份选择、驱动路线与参数映射
 - [docs/research/](docs/research/) — osu!lazer / osu!stable 输入链与 Windows 绝对笔注入调研
+- [docs/RELEASE-NOTES-v1.8.19.md](docs/RELEASE-NOTES-v1.8.19.md) — 新增 `docs/QUICK-VERIFY.md`（新机器 15 分钟清单）；README 瘦身，维护者内容下沉
 - [docs/RELEASE-NOTES-v1.8.18.md](docs/RELEASE-NOTES-v1.8.18.md) — 自检新增 `-IncludeLogRotation` / `-IncludeAppCycle` 两个可选阶段；A15 扩到 12 轮；测试脚本中断也会还原设置并关游戏
 - [docs/RELEASE-NOTES-v1.8.17.md](docs/RELEASE-NOTES-v1.8.17.md) — 修日志轮转后残留 6 个文件；新增"应用自身反复挂载/卸载"与"日志轮转"两项实测
 - [docs/RELEASE-NOTES-v1.8.16.md](docs/RELEASE-NOTES-v1.8.16.md) — 按评审重写证据清单：9 条判据表述收紧、日志上限移入"仅代码级"、单测更正为 138
