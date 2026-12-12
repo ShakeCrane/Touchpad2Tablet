@@ -20,6 +20,8 @@ public static class ReportFieldNotes
         ["runtime.gateAtPen"] = "其中发生在笔尖位置的条数（这些才是需要被拦的）",
         ["runtime.gateAvailable"] = "鼠标过滤是否装上了；false 时触摸板的相对移动会与笔抢光标",
         ["runtime.effectiveBackend"] = "实际在用的输出后端；与 settings.outputBackend 不同说明发生了临时降级",
+        ["runtime.slowPenWrites"] = "写笔耗时超过 4 ms 的次数（笔跟不上手指时这里会增长）",
+        ["runtime.longestPenGapMs"] = "相邻两次写笔的最长间隔；正常应等于设备报告间隔",
         ["settings.tipDownOnContact"] = "true=单指接触就按下笔尖（触摸即点击）；false=只移动不点击（osu! 常用）",
         ["settings.activationMode"] = "always-on / whitelist / blacklist / always-off",
         ["counts"] = "按严重度统计的结论条数；high>0 表示有需要处理的问题"

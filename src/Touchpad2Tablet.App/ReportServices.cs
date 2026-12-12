@@ -132,7 +132,14 @@ internal sealed record DiagnosticRuntime(
     int ThreadCount,
     int HandleCount,
     double WorkingSetMb,
-    double PrivateMb);
+    double PrivateMb)
+{
+    /// <summary>Longest gap between two pen writes this session, in milliseconds.</summary>
+    public int LongestPenGapMs { get; init; }
+
+    /// <summary>Pen writes slower than the threshold this session.</summary>
+    public long SlowPenWrites { get; init; }
+}
 
 internal static class DiagnosticReportService
 {
@@ -389,6 +396,8 @@ internal static class DiagnosticReportService
                 foregroundApplication = runtime.ForegroundApplication,
                 deviceRemoved = runtime.DeviceRemoved,
                 hotkeyAvailable = runtime.HotkeyAvailable,
+                longestPenGapMs = runtime.LongestPenGapMs,
+                slowPenWrites = runtime.SlowPenWrites,
                 selectedDevice = runtime.SelectedDeviceName,
                 deviceCount = runtime.DeviceCount,
                 mouseFilter = runtime.GateState,

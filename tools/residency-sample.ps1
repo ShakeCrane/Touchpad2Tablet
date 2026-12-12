@@ -1,0 +1,32 @@
+﻿# Samples the running app's memory and handle count over time, so "does it leak while idle" has an answer.
+$ErrorActionPreference = 'Continue'
+
+$minutes = if ($args.Count -gt 0) { [int]$args[0] } else { 40 }
+$outFile = Join-Path (Split-Path -Parent $PSScriptRoot) 'docs\.residency.csv'
+
+"time,workingSetMb,privateMb,handles,threads,cpuMs" | Set-Content -Path $outFile -Encoding utf8
+
+$deadline = (Get-Date).AddMinutes($minutes)
+$samples = 0
+
+while ((Get-Date) -lt $deadline)
+{
+    $process = Get-Process -Name Touchpad2Tablet -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($process -eq $null)
+    {
+        "the process is not running; stopping" | Add-Content -Path $outFile -Encoding utf8
+        break
+    }
+
+    $process.Refresh()
+    $line = '{0:yyyy-MM-dd HH:mm:ss},{1:N1},{2:N1},{3},{4},{5:N0}' -f (Get-Date),
+        ($process.WorkingSet64 / 1MB), ($process.PrivateMemorySize64 / 1MB),
+        $process.HandleCount, $process.Threads.Count, $process.TotalProcessorTime.TotalMilliseconds
+    $line | Add-Content -Path $outFile -Encoding utf8
+    $samples++
+
+    Start-Sleep -Seconds 60
+}
+
+"samples: $samples" | Add-Content -Path $outFile -Encoding utf8
+Write-Host "wrote $samples samples to $outFile"

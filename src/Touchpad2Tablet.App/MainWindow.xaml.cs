@@ -3732,7 +3732,11 @@ public partial class MainWindow : Window
                 ThreadCount: process.Threads.Count,
                 HandleCount: process.HandleCount,
                 WorkingSetMb: Math.Round(process.WorkingSet64 / 1048576d, 1),
-                PrivateMb: Math.Round(process.PrivateMemorySize64 / 1048576d, 1));
+                PrivateMb: Math.Round(process.PrivateMemorySize64 / 1048576d, 1))
+        {
+            LongestPenGapMs = _longestPenGapMs,
+            SlowPenWrites = Interlocked.Read(ref _slowPenWrites)
+        };
 
             var verdict = WithDiagnoseFinding(DiagnosticAnalyzer.Analyze(BuildLiveFacts(
                 sampleStale: runtime.Published is { } sample && sample.SessionGeneration != runtime.SessionGeneration)));
