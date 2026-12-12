@@ -88,6 +88,7 @@ powershell -ExecutionPolicy Bypass -File tools\self-check.ps1 -IncludeAppCycle
 | `tools\session-cycle.ps1` | 反复开始/停止只读会话并比较句柄/内存 |
 | `tools\app-cycle-test.ps1 -Cycles N` | 走应用自身的挂载/卸载路径（需要游戏），中断时也会还原设置并关闭游戏 |
 | `tools\log-rotation-test.ps1` | 把日志填到 2MB，验证轮转与文件数上限 |
+| `tools\crash-mount-test.ps1` | 挂载后强杀进程，确认没有留下幽灵虚拟设备 |
 | `tools\upgrade-install-test.ps1` | 先装旧版再装当前版，比对安装目录文件清单（会两次覆盖安装） |
 | `tools\uninstall-test.ps1` | 卸载后确认程序移除、配置与日志保留 |
 | `tools\upgrade-path-test.ps1` | 拿一份旧版配置实跑迁移（会临时替换配置文件，结束时还原） |

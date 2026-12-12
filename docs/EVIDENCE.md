@@ -3,7 +3,7 @@
 这份文件只有一个用途：**区分"实测过的"与"只看过代码的"**。每一条都写清证据类型、判据的真实含义、以及复现方式。
 凡是没跑过的，就放在 B 栏，不要用"已验证"的口吻。
 
-最后更新：2026-12-12（对应 v1.8.49）。测试机：Windows 10.0.26200、12 核、单屏 3072×1920 @192dpi、
+最后更新：2026-12-12（对应 v1.8.50）。测试机：Windows 10.0.26200、12 核、单屏 3072×1920 @192dpi、
 内建 Precision Touchpad `27C6:0F9A`（124×80 mm）＋ 罗技接收器 `046D:C548`（117×75.5 mm）。
 
 > 本文件自己也被审过一轮（2026-12-09）：A 栏有 9 条判据被指出"表述强于证据"，已按实际判据重写。
@@ -39,6 +39,7 @@
 | A21 | 组合状态下首屏不会"指控用户的设置" | 两组矩阵单测：10 种「模式 × 后端 × 过滤」组合，以及 6 种**测试会话**组合；断言"始终关闭"不出 medium/high、测试会话不报过滤缺失/数位板未挂载、沉默类结论只在时间足够时出现 | `dotnet test`（`DiagnosticAnalyzerTests`） |
 | A22 | 旧版配置文件能被正确翻译，损坏的配置不会阻止启动 | **迁移**：写入一份无 `SchemaVersion`、`TipDownOnContact=true` 的旧配置 → 启动后 `SchemaVersion=1 TipDownOnContact=False`，日志 `settings migrated to schema 1: tipDown True -> False (move-only)`，且保留 `settings.json.bak`。**损坏**：写入无法解析的 JSON → 应用照常启动、日志 `corrupt=True`、备份保留 | `tools\upgrade-path-test.ps1`、`tools\corrupt-profile-test.ps1` |
 | A23 | 覆盖安装不残留旧文件；卸载干净且不动用户数据 | **覆盖**：先装 v1.8.40 再装当前版，安装目录 12 个文件、**0 个旧文件残留、0 个新增**，版本 `1.8.40.0 → 1.8.48.0`，配置仍在。**卸载**：`unins000.exe /VERYSILENT` 后程序目录移除，`settings.json` 与 `logs/` 保留；随后重装可正常启动 | `tools\upgrade-install-test.ps1`、`tools\uninstall-test.ps1` |
+| A24 | 挂载期间被强杀，不会留下幽灵虚拟设备 | 挂载成功后 `Stop-Process -Force`：查询 `172F:0032` 的命中数 **1 → 0**；随即重启，应用重新挂载成功（`tablet backend: ready`）。说明该 USB/IP 栈在服务端套接字关闭后会把设备一并撤销，无需清理逻辑兜底 | `tools\crash-mount-test.ps1` |
 
 ## B. 仅代码级（**没有**在本机跑过）
 
