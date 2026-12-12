@@ -309,8 +309,8 @@ public static class DiagnosticAnalyzer
             // A clean machine gets here: the default backend is the virtual tablet and nothing is installed yet.
             // The page already said "one step left"; the report has to say it too.
             findings.Add(new(High, "driver-missing",
-                "选了虚拟数位板后端，但本机没有 USB/IP 客户端驱动：现在不会有任何笔输出。"
-                + "点下面的按钮装一次（需要一次管理员授权），装完即可。",
+                "选了虚拟数位板后端，但本机没有 USB/IP 客户端驱动：" + DriverAdvice.Consequence
+                + DriverAdvice.Install,
                 Actions.SwitchToTablet));
         }
         else if (facts.Capturing
