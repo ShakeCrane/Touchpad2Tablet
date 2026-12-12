@@ -85,6 +85,46 @@ osu!lazer，也可用于任何接受 Windows HID 笔的程序。托盘常驻，�
 | `runtime.foregroundApplication` | 取报告时前台程序的进程名（本程序时为 `null`） | 游戏在前台时应是 `osu!.exe` |
 | `settings.whitelist` / `whitelistCount` | 白名单内容与条数 | 至少 1 条，且含你的游戏 exe |
 | `settings.monitorCount` | 输出要横跨几块屏 | 单屏为 1 |
+
+**`runtime` 全部字段**（"结论依据"= 有结论读它；其余是测量值，用来解释数字，不触发结论）：
+
+| 字段 | 含义 |
+|---|---|
+| `runtime.capturing` | 是否在采集（结论依据） |
+| `runtime.outputBackend` | 配置的后端（结论依据） |
+| `runtime.virtualTablet` | 数位板状态文本，未挂载时是 "not mounted" |
+| `runtime.outputConnected` | 后端是否真的连上输出（结论依据） |
+| `runtime.foregroundApplication` | 前台程序名，本程序为 null |
+| `runtime.selectedDevice` | 选中的设备名 |
+| `runtime.deviceCount` | 枚举到的设备数 |
+| `runtime.mouseFilter` | 鼠标过滤状态文本 |
+| `runtime.frames` | 本会话帧数 |
+| `runtime.framesWithNoContacts` | 其中无触点的帧数（结论依据） |
+| `runtime.singleFrames` | 单指帧数 |
+| `runtime.multiFrames` | 多指帧数 |
+| `runtime.penWrites` | 笔写入次数（结论依据） |
+| `runtime.gateSuppressed` | 过滤拦下的消息数（结论依据） |
+| `runtime.gatePassed` | 过滤放行的移动数 |
+| `runtime.gatePromoted` | 由移动提升为按下的次数 |
+| `runtime.effectiveBackend` | 实际使用的后端（结论依据） |
+| `runtime.gateAvailable` | 过滤是否在运行（结论依据） |
+| `runtime.gateAwayFromPen` | 按"离笔"理由拦下的数（结论依据） |
+| `runtime.gatePromotedButtons` | 按"提升按钮"理由拦下的数（结论依据） |
+| `runtime.gateAtPen` | 在笔位置放行的移动数 |
+| `runtime.activationLatencyMs` | 获得焦点到笔可用（毫秒） |
+| `runtime.deactivationLatencyMs` | 失去焦点到抬笔（毫秒） |
+| `runtime.lastInputError` | 读循环最后的报错（结论依据） |
+| `runtime.captureStartedAtUtc` | 本会话开始时间 |
+| `runtime.receiverStartupError` | 读线程启动失败的原因（结论依据） |
+| `runtime.serviceActive` | 后台服务是否在用（结论依据） |
+| `runtime.testListening` | 是否只读测试（结论依据） |
+| `runtime.emergencyPaused` | 是否紧急暂停（结论依据） |
+| `runtime.receiverAlive` | 读线程对象是否存在（粗粒度：只表示对象在，不表示线程活着） |
+| `runtime.threadCount` | 进程线程数 |
+| `runtime.handleCount` | 进程句柄数 |
+| `runtime.workingSetMb` | 工作集（MB） |
+| `runtime.privateMb` | 私有内存（MB） |
+
 | `inputRegistration` | Raw Input 注册是否成功、Win32 错误码 | `succeeded: true` |
 | `discovery` | 枚举到的设备数与被丢弃的理由 | `accepted` ≥ 1 |
 | `diagnose` | 最近一次观察窗的实测数字与结论（若用过） | 可缺省 |
@@ -161,7 +201,7 @@ osu!lazer，也可用于任何接受 Windows HID 笔的程序。托盘常驻，�
 - **用户级安装器**（`tools/install-app.ps1`）：装到 `%LOCALAPPDATA%\Programs`、建开始菜单快捷方式、
   登记卸载条目；全程不需要管理员权限；
 - **可选驱动**（`tools/install-virtual-tablet.ps1`）：锁定版本 + SHA-256 + Authenticode 校验后安装；
-- **CI**：GitHub Actions `windows-latest` 上跑 213 个单测 → 自包含发布 → 打包，并由 tag 触发 Release；
+- **CI**：GitHub Actions `windows-latest` 上跑 214 个单测 → 自包含发布 → 打包，并由 tag 触发 Release；
 - 每个发布的 zip 都有 SHA-256（写在发布页正文末尾）。
 
 ## 8. 我们**不**声称
