@@ -3140,7 +3140,8 @@ public partial class MainWindow : Window
     /// How long an observation-window conclusion keeps influencing the first page and the report. Long enough to
     /// act on, short enough that a problem the user has since fixed stops colouring the badge.
     /// </summary>
-    private static readonly TimeSpan DiagnoseFindingLifetime = TimeSpan.FromMinutes(10);
+    // The lifetime and the expiry rule live in DiagnoseFindingCache so both are tested.
+    private static readonly TimeSpan DiagnoseFindingLifetime = DiagnoseFindingCache.Lifetime;
 
     /// <summary>
     /// Appends the last observation-window conclusion, if it is still recent. It used to be appended forever, so a
@@ -3157,11 +3158,7 @@ public partial class MainWindow : Window
 
     /// <summary>The observation-window conclusion, but only while it still describes the recent past.</summary>
     private DiagnosticFinding? RecentDiagnoseFinding() =>
-        _lastDiagnoseFinding is { } finding
-        && _lastDiagnoseAtUtc is { } at
-        && DateTimeOffset.UtcNow - at < DiagnoseFindingLifetime
-            ? finding
-            : null;
+        DiagnoseFindingCache.Recent(DateTimeOffset.UtcNow, _lastDiagnoseAtUtc, _lastDiagnoseFinding);
 
     /// <summary>
     /// The header used to show only what was wrong, so "everything is fine" had to be inferred from silence. This

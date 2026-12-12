@@ -80,12 +80,13 @@ else
 $appSource = [System.IO.File]::ReadAllText((Join-Path $root 'src\Touchpad2Tablet.App\AppLog.cs'), $utf8)
 $windowSource = [System.IO.File]::ReadAllText((Join-Path $root 'src\Touchpad2Tablet.App\MainWindow.xaml.cs'), $utf8)
 $recoverySource = [System.IO.File]::ReadAllText((Join-Path $root 'src\Touchpad2Tablet.Core\Input\DeviceRecovery.cs'), $utf8)
+$coreSource = [System.IO.File]::ReadAllText((Join-Path $root 'src\Touchpad2Tablet.Core\Diagnostics\DiagnoseFindingCache.cs'))
 
 $codeNumbers = @{
     LogFiles   = [regex]::Match($appSource, 'MaxFiles\s*=\s*(\d+)').Groups[1].Value
     LogMegabytes = [regex]::Match($appSource, 'MaxBytes\s*=\s*(\d+)\s*\*\s*1024\s*\*\s*1024').Groups[1].Value
     RetrySeconds = [regex]::Match($recoverySource, 'FromSeconds\((\d+)\)').Groups[1].Value
-    DiagnoseMinutes = [regex]::Match($windowSource, 'DiagnoseFindingLifetime = TimeSpan\.FromMinutes\((\d+)\)').Groups[1].Value
+    DiagnoseMinutes = [regex]::Match($coreSource, 'Lifetime = TimeSpan\.FromMinutes\((\d+)\)').Groups[1].Value
     SlowWriteMilliseconds = [regex]::Match($windowSource, 'SlowPenWriteMilliseconds = (\d+)').Groups[1].Value
 }
 
