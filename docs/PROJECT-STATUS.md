@@ -166,6 +166,7 @@ osu!lazer，也可用于任何接受 Windows HID 笔的程序。托盘常驻，�
 | `vmulti-backend` | info | `OutputBackend == "vmulti"` | 一直可达 |
 | `tablet-not-mounted` | medium | 采集 + 服务在用 + 非只读 + 数位板后端 + 未挂载 | 可达（端口冲突降级） |
 | `device-disappeared` | medium | 触摸板报告自己被拔掉/禁用（`deviceRemoved`） | 可达（拔插或禁用触摸板） |
+| `driver-missing` | high | 后端选了虚拟数位板，但本机没有 USB/IP 客户端驱动（`usbipClientFound == false`） | 可达（干净机器第一次打开） |
 | `output-not-connected` | medium | 采集在跑（`capturing`）但后端没有活的输出（`outputConnected == false`） | 可达（VMulti 未连上 / 数位板未挂载） |
 | `no-mouse-filter` | medium | 无过滤 + 采集 + 非只读 + 数位板后端 | 可达（钩子装不上） |
 | `backend-fallback` | info | `EffectiveBackend` 与配置不符 | 可达（降级时） |
@@ -210,7 +211,7 @@ osu!lazer，也可用于任何接受 Windows HID 笔的程序。托盘常驻，�
 - **用户级安装器**（`tools/install-app.ps1`）：装到 `%LOCALAPPDATA%\Programs`、建开始菜单快捷方式、
   登记卸载条目；全程不需要管理员权限；
 - **可选驱动**（`tools/install-virtual-tablet.ps1`）：锁定版本 + SHA-256 + Authenticode 校验后安装；
-- **CI**：GitHub Actions `windows-latest` 上跑 230 个单测 → 自包含发布 → 打包，并由 tag 触发 Release；
+- **CI**：GitHub Actions `windows-latest` 上跑 233 个单测 → 自包含发布 → 打包，并由 tag 触发 Release；
 - 每个发布的 zip 都有 SHA-256（写在发布页正文末尾）。
 
 ## 8. 我们**不**声称
