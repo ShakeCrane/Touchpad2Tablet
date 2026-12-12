@@ -97,6 +97,15 @@ public partial class MainWindow : Window
     private DateTimeOffset? _activationRequestedAtUtc;
     private DateTimeOffset? _deactivationRequestedAtUtc;
 
+    /// <summary>
+    /// The "I touched it and nothing happened" window. It exists because the passive rules cannot tell "the user
+    /// is not touching the pad" from "the pad reports nothing", and those need opposite fixes.
+    /// </summary>
+    private DateTimeOffset? _diagnoseUntil;
+    private long _diagnoseFrameBase;
+    private long _diagnoseEmptyBase;
+    private bool _diagnoseStartedSession;
+
     /// <summary>False until the first device enumeration finished; the first-run note waits for it.</summary>
     private bool _devicesEnumerated;
     private string? _liveHintAction;
@@ -2239,6 +2248,9 @@ public partial class MainWindow : Window
     {
         UpdateLiveHint();
 
+        if (_diagnoseUntil is { } diagnoseUntil && DateTimeOffset.UtcNow >= diagnoseUntil)
+            CompleteDiagnoseWindow();
+
         if (_receiver is null)
             return;
 
@@ -2702,6 +2714,77 @@ public partial class MainWindow : Window
         _firstRunNoteDone = true;
         if (FirstRunText is not null)
             FirstRunText.Visibility = Visibility.Collapsed;
+    }
+
+    /// <summary>
+    /// Starts a 30 second observation window. The user is asked to draw on the pad; afterwards the window says
+    /// whether frames arrived, whether any of them carried a contact, and therefore which side to look at.
+    /// </summary>
+    private void DiagnoseNoInput_Click(object sender, RoutedEventArgs e)
+    {
+        if (_diagnoseUntil is not null)
+        {
+            CompleteDiagnoseWindow("（提前结束）");
+            return;
+        }
+
+        _diagnoseStartedSession = false;
+        if (_receiver is null)
+        {
+            // Nothing is listening: a listen-only session is exactly what this needs.
+            if (!_testListening)
+            {
+                _testListening = true;
+                UpdateTouchTestButton();
+                _deviceRemoved = false;
+                _receiverStartFailed = false;
+                _receiverRetryAfterUtc = DateTime.MinValue;
+                StartBackgroundCapture();
+                _diagnoseStartedSession = true;
+            }
+        }
+
+        _diagnoseFrameBase = Interlocked.Read(ref _frameCount);
+        _diagnoseEmptyBase = Interlocked.Read(ref _emptyFrames);
+        _diagnoseUntil = DateTimeOffset.UtcNow.AddSeconds(30);
+
+        DiagnoseResultText.Text = _receiver is null
+            ? "30 秒观察窗无法启动：采集没有起来（见上方提示）。"
+            : "正在观察 30 秒：请用手指在触摸板上画几圈，别抬起。";
+        DiagnoseResultText.Visibility = Visibility.Visible;
+        AppLog.Write($"diagnose window started (30s), listening={_receiver is not null}");
+    }
+
+    private void CompleteDiagnoseWindow(string prefix = "")
+    {
+        _diagnoseUntil = null;
+
+        var frames = Interlocked.Read(ref _frameCount) - _diagnoseFrameBase;
+        var empty = Interlocked.Read(ref _emptyFrames) - _diagnoseEmptyBase;
+        var withContact = frames - empty;
+
+        // "No frames" only means something if the user actually touched the pad; the button says they did, but
+        // the window is 30 seconds and people click and then wait.
+        var verdict = frames == 0
+            ? "30 秒内没有收到任何帧。如果你刚才确实摸了触摸板，说明它没有在上报触点（不是游戏侧的问题）；"
+              + "如果没摸，请再点一次，并在 30 秒内一直用手指在板上画圈。"
+            : withContact == 0
+                ? $"30 秒内收到 {frames} 帧，但没有任何一帧带着触点：设备在报，只是 Tip/Confidence 位与预期不符。"
+                : $"30 秒内收到 {frames} 帧，其中 {withContact} 帧带触点：输入链路正常，问题应在游戏侧（后端 / 映射 / 过滤）。";
+
+        DiagnoseResultText.Text = prefix + verdict;
+        DiagnoseResultText.Visibility = Visibility.Visible;
+        AppLog.Write($"diagnose window result: frames={frames} framesWithContact={withContact}");
+
+        if (_diagnoseStartedSession)
+        {
+            // Leave the machine as it was: stop the temporary listen-only session.
+            _testListening = false;
+            UpdateTouchTestButton();
+            if (!_serviceActive)
+                StopCapture();
+            _diagnoseStartedSession = false;
+        }
     }
 
     private void Receiver_Error(Exception exception)    {

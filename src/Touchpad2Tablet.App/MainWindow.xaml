@@ -242,6 +242,14 @@
                                         <TextBlock x:Name="FirstRunText" Margin="0,10,0,0" Visibility="Collapsed"
                                                    TextWrapping="Wrap" FontSize="12"
                                                    Foreground="{StaticResource InkSoft}"/>
+                                        <Button x:Name="DiagnoseNoInputButton" Margin="0,10,0,0" Visibility="Visible"
+                                                HorizontalAlignment="Left" Style="{StaticResource BaseButton}"
+                                                Height="28" Padding="12,0" FontSize="12"
+                                                Content="我摸了，但没反应"
+                                                Click="DiagnoseNoInput_Click"/>
+                                        <TextBlock x:Name="DiagnoseResultText" Margin="0,8,0,0" Visibility="Collapsed"
+                                                   TextWrapping="Wrap" FontSize="12"
+                                                   Foreground="{StaticResource InkSoft}"/>
                                     </StackPanel>
                                 </Border>
                             </Grid>
