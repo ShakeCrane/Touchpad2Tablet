@@ -58,7 +58,7 @@ Source: "{#SourceDir}\README.md"; DestDir: "{app}"; Flags: ignoreversion isreadm
 Source: "{#SourceDir}\README.en.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\THIRD-PARTY-NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#SourceDir}\RELEASE-NOTES.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SourceDir}\RELEASE-NOTES.md"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "{#SourceDir}\LICENSE-*.txt"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "{#SourceDir}\NOTICE-*.txt"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "{#SourceDir}\tools\install-virtual-tablet.ps1"; DestDir: "{app}\tools"; Flags: ignoreversion
@@ -68,6 +68,8 @@ Source: "{#SourceDir}\tools\install-virtual-tablet.ps1"; DestDir: "{app}\tools";
 ; folder. Without this line an upgrade leaves a dead shortcut behind next to the new one.
 Type: files; Name: "{userprograms}\Touchpad2Tablet.lnk"
 
+; Old scripts are executed by the app, so a stale copy is not harmless clutter.
+Type: filesandordirs; Name: "{app}\tools"
 [Registry]
 ; A previous script-based install leaves a separate uninstall entry behind for the same directory, which
 ; makes the product appear twice in "Apps & features" and lets two uninstallers fight over one folder.
@@ -92,11 +94,14 @@ Filename: "powershell.exe"; \
   Flags: runascurrentuser waituntilterminated; Tasks: installdriver
 
 Filename: "{app}\Touchpad2Tablet.exe"; Description: "{cm:LaunchProgram,Touchpad2Tablet}"; \
-  Flags: nowait postinstall skipifsilent
+  Flags: nowait postinstall skipifsilent runasoriginaluser
 
 [UninstallRun]
 ; Stop the app before its files disappear; failures here are not fatal.
 Filename: "{cmd}"; Parameters: "/c taskkill /IM Touchpad2Tablet.exe /F"; Flags: runhidden; RunOnceId: "StopApp"
 
 [UninstallDelete]
-Type: filesandordirs; Name: "{app}"
+; Deliberately NOT "filesandordirs {app}": the user can point {app} at an existing folder (D:\Tools, a game
+; directory) and a recursive delete there would destroy files this product never created. Inno removes the files
+; it installed by itself; only our own subfolder needs an explicit line.
+Type: filesandordirs; Name: "{app}\tools"

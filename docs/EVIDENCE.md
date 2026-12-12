@@ -68,6 +68,7 @@
 | A49 | 界面没有"点了完全没反应"的按钮 | 扫描 28 个点击处理器，7 处早期 return 逐个核对：文件对话框取消、更新已在跑、没有可复制的结论——都是合理静默；**白/黑名单的「移除」在没有选中项时原本点了没反应**，已改为未选中即禁用。UI 自动化实测：两个「移除」在空选中时均为 disabled | `tools\remove-button-test.ps1` |
 | A50 | `async void` 处理器都兜住异常、给出可见提示、并恢复按钮 | 全项目只有 2 个（装 VMulti 驱动、装 USB/IP 驱动）：都禁用按钮 → 设进度文案 → `catch(OperationCanceledException)` 与 `catch(Exception)` 分别给出人话 → `finally` 恢复按钮；`AsyncHandlerSafetyTests` 要求每个 `async void` 都带那处约定注释、有可见文案、有 `IsEnabled` 恢复。反向验证：去掉约定注释，测试立即失败（已实跑） | `dotnet test`（`AsyncHandlerSafetyTests`）、`tools\async-handler-negative.ps1` |
 | A51 | "丢帧一百毫秒还是一秒才抬笔"这条规则有测试 | 触摸板没有悬停状态，帧流中断（驱动抽风、切会话、拔设备）会让笔一直按着。规则抽到 `StaleContact.Due`：**刚好 1 秒才抬笔**、差一毫秒不动、从未写过笔的会话（只读/空闲）永不触发；窗口改用同一个常量 | `dotnet test`（`StaleContactTests`） |
+| A52 | 卸载不会删掉不属于本程序的文件 | 安装脚本原本用 `filesandordirs {app}` 递归删除整个安装目录——用户若把目录改成 `D:\Tools`，卸载会连带删掉别人的文件。已改为只删 `{app}\tools`，其余交给 Inno 自己的文件清单；脚本卸载器在检测到 `unins000.exe` 或卸载注册表项时**拒绝执行并指向"设置 → 应用"**（实测 exit 2 且安装完好） | `tools\install-app-guard-test.ps1` |
 
 ## B. 仅代码级（**没有**在本机跑过）
 
