@@ -105,7 +105,7 @@ osu!lazer，也可用于任何接受 Windows HID 笔的程序。托盘常驻，�
 | `raw-input-registration-failed` | high | `RegistrationAttempted && !RegistrationSucceeded` | 可达（注册失败时） |
 | `receiver-start-failed` | high | `ReceiverStartupError` 非空 | 可达（端口被占时） |
 | `input-error` | high | `LastInputError` 非空 | 可达 |
-| `no-touchpad` | high | `DevicesAccepted == 0` | 可达（禁用触摸板） |
+| `no-touchpad` | high | 枚举**跑过**且 `DevicesAccepted == 0`（`EnumerationRan`） | 可达（禁用触摸板） |
 | `no-raw-reports` | high | 只读测试 + 采集 + `RawReports == 0` + ≥15 s | 可达（B8 同源） |
 | `decode-failed` | high | `RawReports > 0 && FramesDecoded == 0` | 需真设备解不出（B8） |
 | `never-in-contact` | high | 只读测试 + 帧 >0 且**全部无触点** + 无笔写入 + ≥15 s | 可达 |
@@ -157,7 +157,7 @@ osu!lazer，也可用于任何接受 Windows HID 笔的程序。托盘常驻，�
 - **用户级安装器**（`tools/install-app.ps1`）：装到 `%LOCALAPPDATA%\Programs`、建开始菜单快捷方式、
   登记卸载条目；全程不需要管理员权限；
 - **可选驱动**（`tools/install-virtual-tablet.ps1`）：锁定版本 + SHA-256 + Authenticode 校验后安装；
-- **CI**：GitHub Actions `windows-latest` 上跑 208 个单测 → 自包含发布 → 打包，并由 tag 触发 Release；
+- **CI**：GitHub Actions `windows-latest` 上跑 210 个单测 → 自包含发布 → 打包，并由 tag 触发 Release；
 - 每个发布的 zip 都有 SHA-256（写在发布页正文末尾）。
 
 ## 8. 我们**不**声称

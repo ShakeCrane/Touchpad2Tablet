@@ -2543,6 +2543,8 @@ public partial class MainWindow : Window
             LastInputError = _lastInputError,
 
             DevicesAccepted = devices.Count,
+
+            EnumerationRan = TouchpadDiscovery.DiscoveredAtUtc is not null,
             DevicesRejected = (int)(TouchpadDiscovery.HidDevices - TouchpadDiscovery.Accepted),
             // Prefer a device that got past the usage-page check: those are digitizers that failed later,
             // which is far more informative than a mouse being rejected for not being a touchpad.

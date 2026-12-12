@@ -16,6 +16,7 @@ public class DiagnosticAnalyzerTests
         Capturing = true,
         ServiceActive = true,
         DevicesAccepted = 1,
+        EnumerationRan = true,
         OutputBackend = "tablet",
         VirtualTabletRunning = true,
         UsbIpClientFound = true,
@@ -165,6 +166,7 @@ public class DiagnosticAnalyzerTests
             Capturing = false,
             ServiceActive = false,
             DevicesAccepted = 0,
+            EnumerationRan = true,
             DevicesRejected = 3,
             RawReports = 0,
             FramesDecoded = 0
@@ -215,6 +217,7 @@ public class DiagnosticAnalyzerTests
         var facts = Healthy() with
         {
             DevicesAccepted = 0,
+            EnumerationRan = true,
             DevicesRejected = 21,
             FirstRejectionReason = "usage page/usage is not 0x0D/0x05",
             Capturing = false,
@@ -488,6 +491,7 @@ public class DiagnosticAnalyzerTests
         var findings = DiagnosticAnalyzer.Analyze(Healthy() with
         {
             DevicesAccepted = 0,
+            EnumerationRan = true,
             DevicesRejected = 3,
             FirstRejectionReason = "usage page 0x0001/0x0002",
             Capturing = false
