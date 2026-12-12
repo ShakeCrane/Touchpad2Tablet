@@ -38,6 +38,7 @@ internal static class Program
                 "game-screen-tablet" => TabletGameProbe.Run(args.Skip(1).ToArray()),
                 "tablet-gesture" => TabletGestureProbe.Run(args.Skip(1).ToArray()),
                 "tablet-visible" => TabletVisibleProbe.Run(args.Skip(1).ToArray()),
+                "verify-verdict" => VerifyVerdictProbe.Run(args.Skip(1).ToArray()),
             "usbip-selftest" => UsbIpSelfTestProbe.Run(),
                 "usbip-serve" => UsbIpServeProbe.Run(args.Skip(1).ToArray()),
                 "hidsharp" => HidSharpProbe.Run(args.Skip(1).ToArray()),

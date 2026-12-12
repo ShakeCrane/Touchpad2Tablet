@@ -92,7 +92,9 @@ powershell -ExecutionPolicy Bypass -File tools\self-check.ps1 -IncludeAppCycle
 | `tools\verify-verdict-negative.ps1` | 上面那个检查器的"反向测试"：故意改坏一个事实，确认它会报错 |
 
 **为什么需要交叉核对**：诊断报告既给结论（`verdict[]`）又给数据（`runtime` / `touchpads`）。
-若两者矛盾，整份报告都不可信。`verify-verdict.ps1` 就把每条结论与它依赖的字段比对——
+若两者矛盾，整份报告都不可信。规则表在**产品代码里**（`Touchpad2Tablet.Core.Diagnostics.ReportSelfCheck`），
+`dotnet test` 一直在跑它；`verify-verdict.ps1` 只是交互包装（内部调用
+`Touchpad2Tablet.Diagnostics.exe verify-verdict <report.json>`），所以只有一份规则。每条结论与它依赖的字段比对——
 例如 `not-activated` 必须伴随 `capturing=false`、`never-in-contact` 必须伴随
 `framesDecoded > 0 且 framesWithNoContacts == framesDecoded`。
 

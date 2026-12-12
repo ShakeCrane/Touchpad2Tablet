@@ -1,0 +1,139 @@
+using System.Text.Json;
+
+namespace Touchpad2Tablet.Core.Diagnostics;
+
+/// <summary>
+/// Checks a diagnostic report against itself: every verdict is an assertion, and the same document carries the data
+/// that assertion depends on. If they disagree, nothing in the report can be trusted - so this runs as a unit test
+/// rather than living only in a maintenance script.
+/// </summary>
+public static class ReportSelfCheck
+{
+    public sealed record Problem(string Code, string Detail);
+
+    /// <summary>
+    /// Returns one entry per verdict that contradicts the data it claims, plus one per verdict this checker has no
+    /// rule for (so a new verdict cannot quietly go unchecked).
+    /// </summary>
+    public static IReadOnlyList<Problem> Verify(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        var root = document.RootElement;
+
+        var problems = new List<Problem>();
+        if (!root.TryGetProperty("verdict", out var verdict) || verdict.ValueKind != JsonValueKind.Array)
+            return problems;
+
+        var runtime = root.GetProperty("runtime");
+        var settings = root.GetProperty("settings");
+        var touchpads = root.TryGetProperty("touchpads", out var pads) && pads.ValueKind == JsonValueKind.Array
+            ? pads.GetArrayLength()
+            : 0;
+
+        foreach (var finding in verdict.EnumerateArray())
+        {
+            var code = finding.GetProperty("code").GetString() ?? "";
+            var claimed = Check(code, runtime, settings, touchpads, verdict);
+            if (claimed is null)
+            {
+                problems.Add(new(code, "this checker has no rule for this verdict"));
+                continue;
+            }
+
+            if (!claimed.Value.Holds)
+                problems.Add(new(code, claimed.Value.Detail));
+        }
+
+        return problems;
+    }
+
+    private static (bool Holds, string Detail)? Check(
+        string code, JsonElement runtime, JsonElement settings, int touchpads, JsonElement verdict)
+    {
+        switch (code)
+        {
+            case "no-touchpad":
+                return (touchpads == 0, $"touchpads={touchpads}");
+
+            case "not-activated":
+                return (!ReadBool(runtime, "capturing"), $"capturing={ReadBool(runtime, "capturing")}");
+
+            case "no-raw-reports":
+                return (ReadLong(runtime, "rawReports") == 0 && ReadDouble(runtime, "captureSeconds") >= 15,
+                    $"rawReports={ReadLong(runtime, "rawReports")} captureSeconds={ReadDouble(runtime, "captureSeconds"):F0}");
+
+            case "never-in-contact":
+            {
+                var frames = ReadLong(runtime, "framesDecoded");
+                var empty = ReadLong(runtime, "framesWithNoContacts");
+                return (frames > 0 && empty == frames, $"framesDecoded={frames} framesWithNoContacts={empty}");
+            }
+
+            case "decode-failed":
+            {
+                var failed = ReadLong(runtime, "noMatchingSlots")
+                    + ReadLong(runtime, "noContactCountValue")
+                    + ReadLong(runtime, "slotValueMissing");
+                return (failed > 0, $"decode failures={failed}");
+            }
+
+            case "gate-unexplained":
+            {
+                var explained = ReadLong(runtime, "gateAwayFromPen") + ReadLong(runtime, "gatePromotedButtons");
+                var suppressed = ReadLong(runtime, "gateSuppressed");
+                return (suppressed > explained, $"gateSuppressed={suppressed} explained={explained}");
+            }
+
+            case "no-mouse-filter":
+                return (!ReadBool(runtime, "gateAvailable")
+                        && ReadBool(runtime, "capturing")
+                        && !ReadBool(runtime, "testListening")
+                        && string.Equals(ReadString(settings, "outputBackend"), "tablet", StringComparison.OrdinalIgnoreCase),
+                    $"gateAvailable={ReadBool(runtime, "gateAvailable")} backend={ReadString(settings, "outputBackend")}");
+
+            case "tablet-not-mounted":
+                return (ReadBool(runtime, "capturing")
+                        && ReadBool(runtime, "serviceActive")
+                        && !ReadBool(runtime, "testListening")
+                        && !ReadBool(runtime, "virtualTabletRunning"),
+                    $"capturing={ReadBool(runtime, "capturing")} virtualTabletRunning={ReadBool(runtime, "virtualTabletRunning")}");
+
+            case "emergency-paused":
+                return (ReadBool(runtime, "emergencyPaused") && ReadBool(runtime, "capturing"),
+                    $"emergencyPaused={ReadBool(runtime, "emergencyPaused")} capturing={ReadBool(runtime, "capturing")}");
+
+            case "vmulti-backend":
+                return (string.Equals(ReadString(settings, "outputBackend"), "vmulti", StringComparison.OrdinalIgnoreCase),
+                    $"outputBackend={ReadString(settings, "outputBackend")}");
+
+            case "healthy":
+            {
+                var serious = 0;
+                foreach (var other in verdict.EnumerateArray())
+                {
+                    if (!string.Equals(other.GetProperty("severity").GetString(), "info", StringComparison.OrdinalIgnoreCase))
+                        serious++;
+                }
+
+                return (serious == 0, $"non-info verdicts={serious}");
+            }
+
+            default:
+                return null;
+        }
+    }
+
+    private static bool ReadBool(JsonElement element, string name) =>
+        element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.True;
+
+    private static long ReadLong(JsonElement element, string name) =>
+        element.TryGetProperty(name, out var value) && value.TryGetInt64(out var parsed) ? parsed : 0;
+
+    private static double ReadDouble(JsonElement element, string name) =>
+        element.TryGetProperty(name, out var value) && value.TryGetDouble(out var parsed) ? parsed : 0;
+
+    private static string ReadString(JsonElement element, string name) =>
+        element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
+            ? value.GetString() ?? ""
+            : "";
+}
