@@ -26,7 +26,7 @@
 | A10 | usbip 挂载/卸载可重复 | 10 轮**独立探针进程**的 attach/detach 全过，结束后无 `usbip` 进程、3240 无监听。**不含**应用进程内的反复挂载 | `tools\soak-attach.ps1 10` |
 | A11 | 反复刷新设备列表未检出泄漏 | 20 次刷新：净 **−7** 句柄（脚本判据：增量 ≤ 100 即 PASS，仅前后各一次快照，无趋势拟合）。更强的证据见 `docs/ACCEPTANCE.md` 的 60 分钟空转采样（句柄 780/36/50 不变） | `tools\leak-check.ps1` |
 | A12 | 反复开始/停止只读会话未检出明显泄漏 | 8 次循环：**+7 … +17**（≈1–2/次；脚本判据是合计 ≤ 64）。**只覆盖 output=False 的只读会话**，不覆盖数位板挂载/卸载会话 | `tools\session-cycle.ps1` |
-| A13 | 单元测试 **220** 例全通过 | `已通过! - 失败: 0，通过: 220`（2026-12-12，v1.8.52 树） | `tools\build-all.ps1` |
+| A13 | 单元测试 **222** 例全通过 | `已通过! - 失败: 0，通过: 222`（2026-12-12，v1.8.52 树） | `tools\build-all.ps1` |
 | A14 | 日志轮转真的生效，且文件数不超出上限 | 把当日日志填到 2,119,402 字节后触发一次写入：生成 1 个归档、当日文件重新从 998 字节开始，目录内 **5 个** `app-*.log` | `tools\log-rotation-test.ps1 [-Exe <path>]` |
 | A15 | 应用**自身**能反复挂载/卸载虚拟数位板 | **12 轮**"游戏获得焦点→挂载 / 切回→卸载"全部成功（12 attach / 12 detach），结束后无挂载设备、3240 无监听。句柄序列：挂载后 891→967（第 8 轮）后回落到 913，再 913→946；卸载后 835–969 之间往复。**有周期性回收、无单调增长**，但 N=12 只能说明"没有快速泄漏" | `tools\app-cycle-test.ps1 -Cycles 12` |
 | A16 | 一条命令跑完 10 项自检 | 8 个探针 + 2 项文档检查逐条 PASS，退出码 0 | `tools\self-check.ps1` |
@@ -55,6 +55,7 @@
 | A35 | "拦下但没理由"这条哨兵本身不会腐烂 | 策略里**每个会抑制的理由**都必须有专属计数器，由 `GateAccountingTests` 从源码解析并断言；反向验证：临时新增一个无计数理由，测试立即失败（已实跑） | `dotnet test`（`GateAccountingTests`）、`tools\gate-accounting-negative.ps1` |
 | A36 | "上报了但解不出"确实会分开计数 | `decode-failure` 探针拿本机真实描述符喂一条不可解码的报告：`decode = null`、`NoContactCountValue 0 -> 1`、`FramesDecoded 0 -> 0`——拒绝、计数、不计为已解码三件事同时成立 | `Touchpad2Tablet.Diagnostics.exe decode-failure` |
 | A37 | 探针编译的是**产品里那份**解码器 | 此前探针通过 `<Compile Include>` 引的是 `third_party/…/upstream` 的 OTD 源码（266 行、无计数器），而产品用的是打过补丁的 `src/Touchpad2Tablet.TouchpadInput`（468 行、带计数器）——两者不是同一份代码。改指向后者后 `frame-pipeline` 仍 4/4 PASS（≤1.0px），说明补丁没有改变落点行为 | `Touchpad2Tablet.Diagnostics.exe frame-pipeline` |
+| A38 | 其余探针没有同一个坑 | 全 `tools\` 下的 `.csproj` 扫过：**没有任何探针再通过 `<Compile Include>` 引 `src/` 之外**的源码；诊断探针改为直接引用 `Touchpad2Tablet.TouchpadInput` 工程（单一份源码），`frame-pipeline` 与 `decode-failure` 均仍 PASS | `dotnet test`（`ProbeReferenceTests`） |
 
 ## B. 仅代码级（**没有**在本机跑过）
 
