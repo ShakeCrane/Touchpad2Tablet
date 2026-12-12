@@ -56,6 +56,7 @@
 | A36 | "上报了但解不出"确实会分开计数 | `decode-failure` 探针拿本机真实描述符喂一条不可解码的报告：`decode = null`、`NoContactCountValue 0 -> 1`、`FramesDecoded 0 -> 0`——拒绝、计数、不计为已解码三件事同时成立 | `Touchpad2Tablet.Diagnostics.exe decode-failure` |
 | A37 | 探针编译的是**产品里那份**解码器 | 此前探针通过 `<Compile Include>` 引的是 `third_party/…/upstream` 的 OTD 源码（266 行、无计数器），而产品用的是打过补丁的 `src/Touchpad2Tablet.TouchpadInput`（468 行、带计数器）——两者不是同一份代码。改指向后者后 `frame-pipeline` 仍 4/4 PASS（≤1.0px），说明补丁没有改变落点行为 | `Touchpad2Tablet.Diagnostics.exe frame-pipeline` |
 | A38 | 其余探针没有同一个坑 | 全 `tools\` 下的 `.csproj` 扫过：**没有任何探针再通过 `<Compile Include>` 引 `src/` 之外**的源码；诊断探针改为直接引用 `Touchpad2Tablet.TouchpadInput` 工程（单一份源码），`frame-pipeline` 与 `decode-failure` 均仍 PASS | `dotnet test`（`ProbeReferenceTests`） |
+| A39 | 锁屏成败的判据不会把"没锁屏"算成通过 | `lock-unlock-check.ps1` 分 `-Mark` / `-Check` 两段；没有看到锁屏/解锁事件时返回 **3（INCONCLUSIVE）** 而不是 PASS；本机实跑：未锁屏 → INCONCLUSIVE（exit 3） | `tools\lock-unlock-check.ps1 -Mark` 后 `-Check` |
 
 ## B. 仅代码级（**没有**在本机跑过）
 
@@ -77,7 +78,7 @@
 
 | 条目 | 缺什么 | 换成什么条件就能测 | 关掉后应看到 |
 |---|---|---|---|
-| B1 锁屏/休眠不崩 | **真人解锁**（锁屏后代理无法自行解锁） | 有人锁屏 5 分钟再解锁，随后看日志与进程 | 进程仍在、日志无 `unhandled exception`、输入在解锁后恢复 |
+| B1 锁屏/休眠不崩 | **真人解锁**（锁屏后代理无法自行解锁） | 跑 `tools\lock-unlock-check.ps1 -Mark` → 锁屏至少一分钟 → 解锁 → `-Check`；脚本会区分"熬过去了"与"根本没锁屏"（后者返回 3 = INCONCLUSIVE） | 进程仍在且是同一个 pid、日志无 `unhandled exception`、解锁后输入恢复 |
 | B2 触摸板拔插自愈 | 可插拔的触摸板，或**管理员**权限禁用内建板 | 外接一块 Precision Touchpad，拔掉→等 5 秒→插回 | 日志出现移除与重连各一行；报告 `runtime.deviceRemoved` 由 `true` 回到 `false`；`verdict` 出现又消失 `device-disappeared` |
 | B3 usbip 客户端被杀 | 本机 attach 不依赖可杀进程（已试，进程数 0） | 在一台 attach 由 `usbip.exe` 客户端完成的机器上结束该进程 | 数位板卸载 → 60 秒内自动重挂；日志有重挂记录 |
 | B4 多显示器/混合 DPI | **第二块屏**（含不同缩放） | 跑 `tools\multi-monitor-check.ps1` 打印布局与当前落点，再按它第 5 节的 5 步在双屏机上做 | 落点仍落在预期屏幕的对应位置；「整桌面」时笔横跨全部屏幕；`settings.monitorCount` 与选择一致 |
