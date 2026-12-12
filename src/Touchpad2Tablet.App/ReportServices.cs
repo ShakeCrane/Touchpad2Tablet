@@ -150,7 +150,7 @@ internal static class DiagnosticReportService
         var version = Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "0.1.0";
         var report = new
         {
-            schemaVersion = 13,
+            schemaVersion = 14,
             generatedAtUtc = DateTimeOffset.UtcNow,
             application = new { name = "Touchpad2Tablet", version },
             system = new
@@ -290,6 +290,14 @@ internal static class DiagnosticReportService
             },
             // One word first: per-item verdicts alone make "nothing is wrong" look like "many notes".
             status = DiagnosticAnalyzer.OverallStatus(verdict ?? Array.Empty<DiagnosticFinding>()),
+
+            // And one sentence after it, for whoever receives this file: what was the program actually doing.
+            summary = ReportSummary.Build(
+                runtime.Capturing,
+                runtime.OutputBackend,
+                runtime.ForegroundApplication,
+                runtime.Frames,
+                DiagnosticAnalyzer.OverallStatus(verdict ?? Array.Empty<DiagnosticFinding>())),
             counts = new
             {
                 high = verdict?.Count(f => f.Severity == DiagnosticAnalyzer.High) ?? 0,
