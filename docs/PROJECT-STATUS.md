@@ -34,7 +34,7 @@ osu!lazer，也可用于任何接受 Windows HID 笔的程序。托盘常驻，�
 ## 3. 实测通过的（摘要）
 
 - 虚拟笔落点误差 ≤ 1.4px，压力被系统接收，传统窗口能收到提升鼠标、系统光标跟随；
-- 虚拟数位板：USB/IP 协议 29 项自检、Windows 枚举为 HID 手写笔、报告流动后登记为 `EXTERNAL_PEN`；
+- 虚拟数位板：USB/IP 协议 29 项检查、Windows 枚举为 HID 手写笔、报告流动后登记为 `EXTERNAL_PEN`；
 - **lazer 内嵌 OTD 识别设备**（`Found tablet 'Waltop Slim Tablet 5.8"'`，使用 `GeniusReportParserV2`），且**游戏内设置页**真的列出了该设备与它的区域/偏移控件；
 - **stable 窗口与独占全屏**：笔点击精确命中 UI 元素（15.1% / 93.1% 画面变化，按钮进入悬停态）；
 - 前台切换（Alt+Tab）启停采集、运行模式卡片实时生效、外部卸载后自动重挂载、崩溃无残留；
