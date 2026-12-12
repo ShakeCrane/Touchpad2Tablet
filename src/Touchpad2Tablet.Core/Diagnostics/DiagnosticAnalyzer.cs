@@ -103,8 +103,10 @@ public static class DiagnosticAnalyzer
             findings.Add(new(High, "raw-input-registration-failed",
                 $"无法注册触摸板原始输入（Win32 错误 {facts.RegistrationWin32Error}）：本机其它程序可能已独占，或会话权限不足。"));
         }
+    // Only when output is actually being inhibited: a listen-only session writes no pen anyway, so saying
+    // "mapping is paused" would send the user to press a button that changes nothing they can see.
 
-        if (facts.EmergencyPaused && facts.Capturing)
+        if (facts.EmergencyPaused && facts.Capturing && !facts.TestListening)
         {
             findings.Add(new(High, "emergency-paused",
                 "已暂停映射（Ctrl+Alt+F12）：触摸板回到系统原生行为，本软件不输出笔。", Actions.ResumeInput));
