@@ -1,0 +1,62 @@
+namespace Touchpad2Tablet.Core.Diagnostics;
+
+/// <summary>What the first screen should tell a player to do next.</summary>
+public sealed record FirstStepAdvice(string Sentence, string? ActionId, string? ActionLabel, bool Blocking);
+
+/// <summary>
+/// One place that decides "what is the next thing this player has to do".
+///
+/// The window used to answer that question three times: a driver box that looked only at the client path, a live
+/// hint driven by the verdict ranking, and a first-run note refreshed on startup and device enumeration. They
+/// disagreed with each other, so the screen could ask for a driver and, two lines lower, promise that opening the
+/// game is enough. A player following the wrong one installs nothing and gets no pen.
+/// </summary>
+public static class FirstStep
+{
+    public const string InstallDriver = "install-driver";
+    public const string OpenYourGame = "open-your-game";
+    public const string AddYourGame = "add-your-game";
+    public const string PickDevice = "pick-device";
+
+    /// <summary>
+    /// <paramref name="driverMissing"/> means the configured backend cannot work at all until the driver is
+    /// installed, which outranks everything else: nothing the player does in a game will help before that.
+    /// </summary>
+    public static FirstStepAdvice Choose(
+        bool driverMissing,
+        bool backendIsTablet,
+        bool deviceSelected,
+        bool enumerationRan,
+        bool capturing,
+        string? foregroundApplication)
+    {
+        if (driverMissing)
+        {
+            return new FirstStepAdvice(
+                backendIsTablet
+                    ? "先装一次驱动：点下面「安装驱动」，需要一次管理员授权。装完回来打开游戏就生效。"
+                    : "当前是虚拟笔后端，可以直接进游戏。想用游戏里的 Tablet 设置再切虚拟数位板（同样要装一次驱动）。",
+                backendIsTablet ? InstallDriver : null,
+                backendIsTablet ? "安装驱动" : null,
+                Blocking: backendIsTablet);
+        }
+
+        if (!enumerationRan)
+            return new FirstStepAdvice("正在查找触摸板…", null, null, Blocking: false);
+
+        if (!deviceSelected)
+            return new FirstStepAdvice("没有找到可用的 Precision Touchpad：确认它是精密触摸板，或在「手感」页手动选一个。",
+                PickDevice, "重新扫描", Blocking: true);
+
+        if (capturing)
+            return new FirstStepAdvice("已经在输出：现在触摸板就是绝对坐标笔。", null, null, Blocking: false);
+
+        if (string.IsNullOrWhiteSpace(foregroundApplication))
+            return new FirstStepAdvice("已经准备好了：打开 osu! 就会自动生效（osu! 已在白名单里）。", null, null, Blocking: false);
+
+        return new FirstStepAdvice(
+            $"已经准备好了，但当前前台是 {foregroundApplication}，不在白名单里。打开 osu! 就会生效；"
+            + "想让它在这个程序里也生效，就点「添加上一个前台程序」。",
+            AddYourGame, "添加上一个前台程序", Blocking: false);
+    }
+}

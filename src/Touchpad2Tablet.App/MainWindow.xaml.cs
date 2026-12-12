@@ -3791,6 +3791,17 @@ public partial class MainWindow : Window
     /// Shows the "one more step" card only while the virtual tablet is selected and its driver is missing,
     /// so a fresh machine is never left silently producing nothing.
     /// </summary>
+    /// <summary>
+    /// The single answer to "what should this player do next", shared by every prompt on the first screen.
+    /// </summary>
+    private FirstStepAdvice CurrentFirstStep() => FirstStep.Choose(
+        driverMissing: VirtualTabletBackend.ClientPath is null,
+        backendIsTablet: string.Equals(_settings.OutputBackend, "tablet", StringComparison.OrdinalIgnoreCase),
+        deviceSelected: SelectedDevice is not null,
+        enumerationRan: _devicesEnumerated,
+        capturing: _serviceActive && _receiver is not null,
+        foregroundApplication: _foregroundApplication?.ProcessName);
+
     private void UpdateDriverPrompt()
     {
         if (DriverPromptBox is null)
@@ -3798,7 +3809,13 @@ public partial class MainWindow : Window
 
         var wantsTablet = string.Equals(_settings.OutputBackend, "tablet", StringComparison.OrdinalIgnoreCase);
         var missing = VirtualTabletBackend.ClientPath is null;
-        DriverPromptBox.Visibility = wantsTablet && missing ? Visibility.Visible : Visibility.Collapsed;
+
+        // Only a blocking first step is shown in this box. The same decision drives the first-run note below it,
+        // so the two cannot ask for different things.
+        var step = CurrentFirstStep();
+        DriverPromptBox.Visibility = step.Blocking && step.ActionId == FirstStep.InstallDriver
+            ? Visibility.Visible
+            : Visibility.Collapsed;
     }
 
     /// <summary>
