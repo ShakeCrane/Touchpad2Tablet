@@ -136,6 +136,22 @@ internal sealed record DiagnosticRuntime(
 
 internal static class DiagnosticReportService
 {
+    /// <summary>Needed to explain "install the driver" failures: elevation cannot be granted later.</summary>
+    private static bool IsElevated()
+    {
+        try
+        {
+            using var identity = System.Security.Principal.WindowsIdentity.GetCurrent();
+            return new System.Security.Principal.WindowsPrincipal(identity)
+                .IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator);
+        }
+        catch
+        {
+            // Reading the token is not worth failing a report over.
+            return false;
+        }
+    }
+
     public static (string Json, string FilePath) Generate(
         AppSettings settings,
         IReadOnlyCollection<TouchpadDevice> devices,
@@ -150,12 +166,16 @@ internal static class DiagnosticReportService
         var version = Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "0.1.0";
         var report = new
         {
-            schemaVersion = 14,
+            schemaVersion = 15,
             generatedAtUtc = DateTimeOffset.UtcNow,
             application = new { name = "Touchpad2Tablet", version },
             system = new
             {
                 os = RuntimeInformation.OSDescription,
+
+                // Two things that decide whether a driver issue is actionable from this session at all.
+                sessionId = Process.GetCurrentProcess().SessionId,
+                elevated = IsElevated(),
                 osVersion = Environment.OSVersion.Version.ToString(),
                 framework = RuntimeInformation.FrameworkDescription,
                 architecture = RuntimeInformation.OSArchitecture.ToString()
@@ -325,7 +345,11 @@ internal static class DiagnosticReportService
             {
                 severity = finding.Severity,
                 code = finding.Code,
-                message = finding.Message
+                message = finding.Message,
+
+                // Which button the app offered for this conclusion. "点下面的按钮" in the message is only
+                // meaningful when the reader can see what that button was.
+                action = finding.Action
             }).ToArray(),
             inputRegistration = new
             {
