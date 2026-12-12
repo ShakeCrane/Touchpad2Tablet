@@ -209,6 +209,12 @@ public sealed class TouchpadReceiver : IDisposable
     /// <summary>False when another program already owns the emergency hotkey; input still works.</summary>
     public bool HotkeyRegistered { get; private set; } = true;
 
+    /// <summary>False when the optional relative-movement hook could not be installed.</summary>
+    public bool HookInstalled { get; private set; } = true;
+
+    /// <summary>Win32 error from the failed hook install, or 0.</summary>
+    public int HookError { get; private set; }
+
     /// <summary>Win32 error from the failed hotkey registration, or 0.</summary>
     public int HotkeyError { get; private set; }
 
@@ -285,9 +291,15 @@ public sealed class TouchpadReceiver : IDisposable
             {
                 if (suppressRelative)
                 {
+                    // Same rule as the hotkey: a hook that cannot be installed costs the feature, not the input.
+                    // (The app passes suppressRelative: false and filters with NativeMouseGate instead, but this
+                    // path is public API of the reader and must not abort the whole thread.)
                     mouseHook = SetWindowsHookEx(14, mouseProc, module, 0);
                     if (mouseHook == IntPtr.Zero)
-                        throw new Win32Exception();
+                    {
+                        HookInstalled = false;
+                        HookError = Marshal.GetLastWin32Error();
+                    }
                 }
 
                 // Another program may already own Ctrl+Alt+F12. Losing the shortcut is annoying; losing the
