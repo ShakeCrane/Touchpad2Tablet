@@ -3,7 +3,7 @@
 这份文档是给"接手的人"看的：**我们声称支持什么、实测过什么、明确不支持什么、以及还差什么**。
 逐条证据在 [`ACCEPTANCE.md`](ACCEPTANCE.md)，自己复现的命令在 [`VERIFY.md`](VERIFY.md)。
 
-最后更新：2026-12-09，对应发布 **v1.8.8**。
+最后更新：2026-12-12，对应发布 **v1.8.58**。
 
 ---
 
@@ -17,8 +17,8 @@ osu!lazer，也可用于任何接受 Windows HID 笔的程序。托盘常驻，�
 
 | 后端 | 路径 | 适用 |
 |---|---|---|
-| **VMulti 虚拟笔**（默认） | Windows HID 笔 → `WM_POINTER` + 提升鼠标 | stable / lazer 都能用；lazer 的 Tablet 设置不可用 |
-| **虚拟数位板**（可选） | 用户态 USB/IP 服务器 + 已签名 usbip-win2 客户端驱动 → 真实 HID 数位板 | lazer 的 Tablet 设置（区域/旋转/压力阈值）真正生效 |
+| **VMulti 虚拟笔** | Windows HID 笔 → `WM_POINTER` + 提升鼠标 | stable / lazer 都能用；lazer 的 Tablet 设置不可用 |
+| **虚拟数位板**（默认） | 用户态 USB/IP 服务器 + 已签名 usbip-win2 客户端驱动 → 真实 HID 数位板 | lazer 的 Tablet 设置（区域/旋转/压力阈值）真正生效 |
 
 ## 2. 支持矩阵（我们敢说的范围）
 
@@ -50,7 +50,7 @@ osu!lazer，也可用于任何接受 Windows HID 笔的程序。托盘常驻，�
 - **现场排障**：`--trace-reports` 把真正发出去的每条报告（限速 20/s）写进日志；
 - 空转资源：60 秒 CPU 47ms（≈0.08% 单核），句柄/内存无增长趋势；常驻约 **204MB 工作集 / 129MB 私有内存**（v1.0.10 起改为不压缩单文件，比之前少约 80MB）；
 - 用户级安装/卸载完整往返；**从开始菜单快捷方式启动**实测可用；干净配置首启自动选中触摸板；含空格/中文路径可运行；
-- 延迟：VMulti 写入 p50 **2.1µs** / p95 2.5µs（工具 `vmulti-latency`）；应用日志里有每 2 秒一行的`latency: frame p50=…us p95=…us`（帧到达窗口 → 报告交出，真人使用时才有数据）。
+- 延迟：VMulti 写入 p50 **3.7µs** / p95 **11.4µs**（工具 `vmulti-latency`，v1.8.52 复核）；应用日志里有每 2 秒一行的`latency: frame p50=…us p95=…us`（帧到达窗口 → 报告交出，真人使用时才有数据）。
 
 ## 4. 未验证 / 待人工确认（必须诚实列出）
 每条的**证据等级**（实测 / 仅代码级 / 已撤回）与重跑命令统一记录在 [EVIDENCE.md](EVIDENCE.md)。
@@ -100,7 +100,7 @@ osu!lazer，也可用于任何接受 Windows HID 笔的程序。托盘常驻，�
 - **用户级安装器**（`tools/install-app.ps1`）：装到 `%LOCALAPPDATA%\Programs`、建开始菜单快捷方式、
   登记卸载条目；全程不需要管理员权限；
 - **可选驱动**（`tools/install-virtual-tablet.ps1`）：锁定版本 + SHA-256 + Authenticode 校验后安装；
-- **CI**：GitHub Actions `windows-latest` 上跑 137 个单测 → 自包含发布 → 打包，并由 tag 触发 Release；
+- **CI**：GitHub Actions `windows-latest` 上跑 203 个单测 → 自包含发布 → 打包，并由 tag 触发 Release；
 - 每个发布的 zip 都有 SHA-256（写在发布页正文末尾）。
 
 ## 8. 我们**不**声称

@@ -22,7 +22,11 @@ function Compare-Number([string]$what, [string]$documented, [string]$actual, [st
 
 # ---- 1. report schema: the code constant vs the two docs that promise a number
 $utf8 = [System.Text.UTF8Encoding]::new($false)
-$app = [System.IO.File]::ReadAllText((Join-Path $root 'src\Touchpad2Tablet.App\MainWindow.xaml.cs'), $utf8)
+$app = [System.IO.File]::ReadAllText((Join-Path $root 'src\Touchpad2Tablet.App\ReportServices.cs'), $utf8)
+if ($app -notmatch 'schemaVersion') {
+    # fall back to the window file for older trees where the constant still lived there
+    $app = [System.IO.File]::ReadAllText((Join-Path $root 'src\Touchpad2Tablet.App\MainWindow.xaml.cs'), $utf8)
+}
 $schema = [regex]::Match($app, 'schemaVersion\s*=\s*(\d+),').Groups[1].Value
 if (-not $schema) { Write-Host 'could not read schemaVersion from the source'; $problems++ }
 

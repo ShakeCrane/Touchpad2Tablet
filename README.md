@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| 版本 | **v1.8.57**（安装程序 + 虚拟数位板后端；详见发布页） |
+| 版本 | **v1.8.58**（安装程序 + 虚拟数位板后端；详见发布页） |
 | 平台 | Windows 10 / 11 x64（Windows 11 26200 实测） |
 | 运行方式 | 单文件自包含 exe，无需安装 .NET；日常使用不需要管理员权限 |
 | 许可 | **MIT**，免费开源；第三方组件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
@@ -79,7 +79,7 @@ Precision Touchpad（Raw Input 触点）
 ## 功能
 
 - **设备识别**：通过 Raw Input 枚举 Precision Touchpad，读取 VID/PID、HID 轴范围、报告长度、物理尺寸。
-- **绝对坐标输出**：单指触点映射为绝对坐标笔；实测落点误差 ≤ 1.4px。压力为**固定值**（0–1023，可在设置里调整），触摸板本身没有真实压感。
+- **绝对坐标输出**：单指触点映射为绝对坐标笔；实测落点误差 ≤ 1.4px。压力为**固定值**（默认 2048，15 位量程；数位板输出换算到 0–1023），触摸板本身没有真实压感，界面不提供压力调节。
 - **两种点击语义**：`仅移动`（默认，用键盘击打、菜单不误拖）与 `接触即点击`（数位板式点按）。
 - **区域映射**：左/上边界 + 宽/高百分比、X/Y 反转、±45° 旋转，带**实时预览**（物理尺寸 + 实时落点）。
 - **一键对齐**：铺满 / 16:9 / 4:3 / 1:1 / 按当前输出显示器的宽高比——按目标形状在触摸板上取一块居中区域。
@@ -133,7 +133,7 @@ powershell -ExecutionPolicy Bypass -File tools\install-app.ps1 -Purge     # 连�
 ### 第一次打开会看到什么
 
 - **默认就是虚拟数位板后端**（lazer 的 Tablet 设置因此开箱可用）；
-- 如果驱动还没装，「开始」页顶部会出现黄色提示条，点「安装驱动」即可（一次 UAC），或点「改用 VMulti」免驱动运行；
+- 如果驱动还没装，「开始」页顶部会出现黄色提示条，点「安装驱动」即可（一次 UAC）；或改用 VMulti——它同样需要一次 vmulti 驱动安装，界面内可一键完成；
 - 白名单已内置 `osu!.exe`、`osu!lazer.exe`、`osu-lazer.exe`——**只有这些程序在前台时才会输出**；
 - 想一键回到推荐配置：「开始 → 一键配置」。
 
@@ -235,6 +235,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — 虚拟笔报告协议与实测结论
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — 虚拟数位板身份选择、驱动路线与参数映射
 - [docs/research/](docs/research/) — osu!lazer / osu!stable 输入链与 Windows 绝对笔注入调研
+- [docs/RELEASE-NOTES-v1.8.58.md](docs/RELEASE-NOTES-v1.8.58.md) — 修评审指出的 1 处硬回归（漂移门禁读错文件）与 8 处文档事实错误
 - [docs/RELEASE-NOTES-v1.8.57.md](docs/RELEASE-NOTES-v1.8.57.md) — 把 660 行附属类型从 `MainWindow` 搬进三个新文件（4550 → 3887 行），行为不变
 - [docs/RELEASE-NOTES-v1.8.56.md](docs/RELEASE-NOTES-v1.8.56.md) — 15 分钟清单新增"某项失败去哪查"对照表
 - [docs/RELEASE-NOTES-v1.8.55.md](docs/RELEASE-NOTES-v1.8.55.md) — 自检增至 10 项：数字漂移与文档链接成为默认阶段

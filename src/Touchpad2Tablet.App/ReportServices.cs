@@ -30,6 +30,11 @@ namespace Touchpad2Tablet.App;
 /// Everything the diagnostic report is made of, kept out of the window so the data shapes and the serialiser can
 /// be read (and reasoned about) without scrolling through UI code.
 /// </summary>
+/// <summary>
+/// One published point with both ends of the chain. Immutable and swapped as a single reference, so a reader
+/// can never see the raw value of one frame next to the mapped value of another. Units are in the names:
+/// <c>U16</c> is the 0..65535 normalised range, <c>01</c> the 0..1 fraction the backends take.
+/// </summary>
 internal sealed record PublishedSample(
     ushort NormalizedU16X, ushort NormalizedU16Y,
     uint RawUsageX, uint RawUsageY,
