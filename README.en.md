@@ -20,6 +20,8 @@ external tablet are completely unaffected.
 | Version | **v1.8.8** (installer plus the virtual tablet backend; see the release page) |
 | Platform | Windows 10 / 11 x64 (verified on Windows 11 26200) |
 | Distribution | Single self-contained exe; no .NET install; no admin rights for normal use |
+| Licence | **MIT**, free and open source; third-party notices in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
+| Device support | any **Windows Precision Touchpad**; only Goodix `27C6:0F9A` was verified on real hardware |
 | Optional driver | The virtual tablet backend needs a signed USB/IP client driver (below) |
 | Verified on | 3072×1920 @200% display, Goodix TOPS010 touchpad (27C6:0F9A), osu!lazer 2026.1117.0, osu!stable 1.3.3.8 |
 
@@ -45,8 +47,8 @@ Activation rules (always on / whitelist / blacklist / always off)
 
 | Backend | Use it when | What you get | Cost |
 |---|---|---|---|
-| **VMulti pen** | no driver, simplest | Absolute pen input; osu!stable and lazer both receive it; no drag in menus | lazer's Tablet settings stay empty (it only accepts devices from its embedded OTD list) |
-| **Virtual tablet** (USB/IP, default) | per-area mapping, rotation and pressure thresholds in lazer | lazer detects it as `Waltop Slim Tablet 5.8"` and its Tablet page works | signed driver plus one admin action |
+| **VMulti pen** | no USB/IP driver, but a signed `vmulti` driver is still needed once (one admin prompt) | Absolute pen input; osu!stable and lazer both receive it; no drag in menus | lazer's Tablet settings stay empty (it only accepts devices from its embedded OTD list) |
+| **Virtual tablet** (USB/IP, default) | per-area mapping, rotation and pressure thresholds in lazer | lazer detects it as `Waltop Slim Tablet 5.8"` and its Tablet page works | signed USB/IP driver plus one admin prompt |
 
 Only one backend runs at a time, and only while the app is active: deactivation lifts the pen and
 unmounts the virtual device immediately.
@@ -107,7 +109,7 @@ powershell -ExecutionPolicy Bypass -File tools\install-app.ps1 -Purge     # also
 ```
 
 Everything it touches is per user: `%LOCALAPPDATA%\Programs\Touchpad2Tablet`, a Start Menu shortcut
-and an `HKCU\...\Uninstall` entry. It never requests elevation and never writes to `HKLM`.
+and an `HKCU\...\Uninstall` entry. It never requests elevation and never writes to `HKLM` - the optional kernel drivers are the exception and need one admin prompt.
 
 ### Enabling lazer's Tablet settings (virtual tablet backend)
 
@@ -229,6 +231,7 @@ listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md): touchpad parsing reu
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — pen report protocol and measurements
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — identity choice, driver route, parameter mapping
 - [docs/research/](docs/research/) — osu!/Windows input-chain research
+- [docs/RELEASE-NOTES-v1.8.34.md](docs/RELEASE-NOTES-v1.8.34.md) - fixed a factual error about the VMulti driver, added licence and device scope, moved the known limits up
 - [docs/RELEASE-NOTES-v1.8.33.md](docs/RELEASE-NOTES-v1.8.33.md) - a temporary failure no longer rewrites the chosen backend, and the README version cannot drift again
 - [docs/RELEASE-NOTES-v1.8.32.md](docs/RELEASE-NOTES-v1.8.32.md) - added a timing baseline table with the conditions behind every number
 - [docs/RELEASE-NOTES-v1.8.31.md](docs/RELEASE-NOTES-v1.8.31.md) - switching backend measured: 0.37 s to the tablet (attach cost), 0.05 s back to the pen
