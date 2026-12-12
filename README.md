@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| 版本 | **v1.8.79**（安装程序 + 虚拟数位板后端；详见发布页） |
+| 版本 | **v1.8.80**（安装程序 + 虚拟数位板后端；详见发布页） |
 | 平台 | Windows 10 / 11 x64（Windows 11 26200 实测） |
 | 运行方式 | 单文件自包含 exe，无需安装 .NET；日常使用不需要管理员权限 |
 | 许可 | **MIT**，免费开源；第三方组件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
@@ -228,6 +228,16 @@ powershell -ExecutionPolicy Bypass -File tools\install-virtual-tablet.ps1
 > 文案会随运行模式变化（例如同在「没有在采集」，白名单与始终关闭给的是不同的话）。
 > 想知道某句话对应的代码，看 `DiagnosticAnalyzer.cs` 里同名的 `code`。
 
+### 命令行开关
+
+| 开关 | 作用 | 什么时候用 |
+|---|---|---|
+| `--safe` | 安全模式：忽略区域/点击等映射设置，只用白名单 + 虚拟笔，**且不写回配置文件** | 设置改坏了、指针不听话时先这样启动 |
+| `--trace-reports` | 把真正发给虚拟数位板的每一份报告写进日志（限速 20/秒） | 排查"位置不对" |
+| `--probe` | 只做一次设备探测并把结果写进日志，**不打开窗口**、自己退出 | 在命令行里确认触摸板可见性 |
+
+示例：`"C:\...\Touchpad2Tablet.exe" --safe`
+
 ## 排查
 
 | 现象 | 检查 |
@@ -272,6 +282,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — 虚拟笔报告协议与实测结论
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — 虚拟数位板身份选择、驱动路线与参数映射
 - [docs/research/](docs/research/) — osu!lazer / osu!stable 输入链与 Windows 绝对笔注入调研
+- [docs/RELEASE-NOTES-v1.8.80.md](docs/RELEASE-NOTES-v1.8.80.md) — 三个命令行开关实测按文档工作；README 补上开关表
 - [docs/RELEASE-NOTES-v1.8.79.md](docs/RELEASE-NOTES-v1.8.79.md) — 实测"连点两次图标"：第二个实例退出、已开窗口跳到前台
 - [docs/RELEASE-NOTES-v1.8.78.md](docs/RELEASE-NOTES-v1.8.78.md) — 实测配置文件的五种中间态损坏：全部能启动，损坏内容保存在 `.bak`
 - [docs/RELEASE-NOTES-v1.8.77.md](docs/RELEASE-NOTES-v1.8.77.md) — 报告的 34 个运行时字段全部写成文档：哪些是结论依据、哪些只是测量值
