@@ -2882,26 +2882,29 @@ public partial class MainWindow : Window
         // on a driver install and on a backend change, so it could outlive the reason it appeared.
         UpdateDriverPrompt();
 
-        // A blocking first step outranks the verdict ranking: no conclusion about frames matters while the
-        // backend has no driver to write to. Saying both at once is what confused the first screen.
+        // The top card always answers "what now":
+        //   - a blocking step wins outright (no conclusion about frames matters while the backend cannot write);
+        //   - otherwise a High severity problem is more urgent than "open your game";
+        //   - otherwise the step itself is the message, so the card is never empty and never contradicts itself.
         var step = CurrentFirstStep();
+        var top = DiagnosticAnalyzer.TopForHint(findings);
+
         if (step.Blocking)
         {
-            ShowLiveHint(step.Sentence, DiagnosticAnalyzer.High, step.ActionId);
+            ShowLiveHint(step.Sentence, DiagnosticAnalyzer.High, step.ActionId, prefixNeeded: false);
             return;
         }
 
-        var top = DiagnosticAnalyzer.TopForHint(findings);
-        if (top is null)
+        if (top is not null && top.Severity == DiagnosticAnalyzer.High)
         {
-            HideLiveHint();
+            if (LiveHintText.Text != HintText(top))
+                AppLog.Write($"verdict changed: {top.Severity}/{top.Code}");
+
+            ShowLiveHint(top.Message, DiagnosticAnalyzer.High, top.Action);
             return;
         }
 
-        if (LiveHintText.Text != HintText(top))
-            AppLog.Write($"verdict changed: {top.Severity}/{top.Code}");
-
-        ShowLiveHint(top.Message, top.Severity, top.Action);
+        ShowLiveHint(step.Sentence, DiagnosticAnalyzer.Info, step.ActionId, prefixNeeded: false);
     }
 
     private static string HintText(DiagnosticFinding finding) =>
@@ -2909,6 +2912,9 @@ public partial class MainWindow : Window
 
     private void HideLiveHint()
     {
+        if (NextStepCard is not null && NextStepCard.Visibility != Visibility.Collapsed)
+            NextStepCard.Visibility = Visibility.Collapsed;
+
         if (LiveHintText.Visibility != Visibility.Collapsed)
         {
             LiveHintText.Visibility = Visibility.Collapsed;
@@ -2919,11 +2925,16 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Renders one sentence plus, when the action has a button, that button. One path for both sources.</summary>
-    private void ShowLiveHint(string message, string severity, string? action)
+    private void ShowLiveHint(string message, string severity, string? action, bool prefixNeeded = true)
     {
-        var text = severity == DiagnosticAnalyzer.High ? "需要处理：" + message : "注意：" + message;
+        var text = !prefixNeeded
+            ? message
+            : severity == DiagnosticAnalyzer.High ? "需要处理：" + message : "注意：" + message;
         if (LiveHintText.Text != text)
             LiveHintText.Text = text;
+
+        if (NextStepCard is not null && NextStepCard.Visibility != Visibility.Visible)
+            NextStepCard.Visibility = Visibility.Visible;
 
         if (LiveHintText.Visibility != Visibility.Visible)
             LiveHintText.Visibility = Visibility.Visible;
