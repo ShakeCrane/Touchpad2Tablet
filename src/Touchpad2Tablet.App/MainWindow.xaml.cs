@@ -2619,6 +2619,7 @@ public partial class MainWindow : Window
             Actions.SwitchToTablet => VirtualTabletBackend.ClientPath is null ? "安装驱动并切换" : "切到虚拟数位板",
             Actions.SwitchToVirtualPen => "切回虚拟笔",
             Actions.OpenReport => "查看详细报告",
+            Actions.CopyDiagnoseSummary => "复制这段结论",
             _ => null
         };
 
@@ -2655,6 +2656,10 @@ public partial class MainWindow : Window
             case Actions.StartTouchTest:
                 if (!_testListening)
                     ToggleTouchTest_Click(this, new RoutedEventArgs());
+                break;
+
+            case Actions.CopyDiagnoseSummary:
+                CopyDiagnoseSummary();
                 break;
 
             // With the driver present the combo is the one path that updates the setting, the checklist and
@@ -2895,10 +2900,13 @@ public partial class MainWindow : Window
         _lastDiagnoseAtUtc = DateTimeOffset.UtcNow;
         _lastDiagnoseStats = (frames, withContact, Interlocked.Read(ref _diagEmptyFrames),
             Interlocked.Read(ref _diagSingleFrames), Interlocked.Read(ref _diagMultiFrames), reportLength);
+        // The useful next step for a window that found nothing is to share the numbers, not to rescan.
         _lastDiagnoseFinding = frames == 0
-            ? new DiagnosticFinding(DiagnosticAnalyzer.High, "diagnose-no-frames", verdict)
+            ? new DiagnosticFinding(DiagnosticAnalyzer.High, "diagnose-no-frames", verdict,
+                Actions.CopyDiagnoseSummary)
             : withContact == 0
-                ? new DiagnosticFinding(DiagnosticAnalyzer.High, "diagnose-no-contact", verdict)
+                ? new DiagnosticFinding(DiagnosticAnalyzer.High, "diagnose-no-contact", verdict,
+                    Actions.CopyDiagnoseSummary)
                 : new DiagnosticFinding(DiagnosticAnalyzer.Info, "diagnose-link-ok", verdict);
         DiagnoseCopyButton.Visibility = Visibility.Visible;
         DiagnoseCopyButton.Content = "复制这段结论";
@@ -2937,7 +2945,10 @@ public partial class MainWindow : Window
         });
     }
 
-    private void DiagnoseCopy_Click(object sender, RoutedEventArgs e)
+    private void DiagnoseCopy_Click(object sender, RoutedEventArgs e) => CopyDiagnoseSummary();
+
+    /// <summary>Puts the observation-window summary on the clipboard, from either entry point.</summary>
+    private void CopyDiagnoseSummary()
     {
         if (_diagnoseSummary is null)
             return;
@@ -2945,13 +2956,17 @@ public partial class MainWindow : Window
         try
         {
             System.Windows.Clipboard.SetText(_diagnoseSummary);
-            DiagnoseCopyButton.Content = "已复制";
+            if (DiagnoseCopyButton is not null)
+                DiagnoseCopyButton.Content = "已复制";
+
             AppLog.Write("diagnose window summary copied to the clipboard");
         }
         catch (Exception ex)
         {
             // The clipboard can be locked by another process; say so instead of pretending it worked.
-            DiagnoseCopyButton.Content = "复制失败，请稍后再试";
+            if (DiagnoseCopyButton is not null)
+                DiagnoseCopyButton.Content = "复制失败，请稍后再试";
+
             AppLog.Write("diagnose window summary copy failed: " + ex.Message);
         }
     }

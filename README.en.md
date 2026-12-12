@@ -241,6 +241,7 @@ listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md): touchpad parsing reu
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — pen report protocol and measurements
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — identity choice, driver route, parameter mapping
 - [docs/research/](docs/research/) — osu!/Windows input-chain research
+- [docs/RELEASE-NOTES-v1.8.47.md](docs/RELEASE-NOTES-v1.8.47.md) - after an observation window the first-page action offers to copy the result instead of rescanning
 - [docs/RELEASE-NOTES-v1.8.46.md](docs/RELEASE-NOTES-v1.8.46.md) - the observation window now feeds the status badge and the report (schema 9 adds a diagnose block)
 - [docs/RELEASE-NOTES-v1.8.45.md](docs/RELEASE-NOTES-v1.8.45.md) - the first page shows an overall status badge driven by the same verdict as the report
 - [docs/RELEASE-NOTES-v1.8.44.md](docs/RELEASE-NOTES-v1.8.44.md) - report schema 8 adds a top-level status word and per-severity counts
