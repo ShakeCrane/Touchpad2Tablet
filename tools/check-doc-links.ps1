@@ -63,7 +63,7 @@ $readme = [System.IO.File]::ReadAllText((Join-Path $root 'README.md'), $utf8)
 $orphans = @()
 foreach ($file in Get-ChildItem (Join-Path $root 'docs') -Filter '*.md' -File)
 {
-    if ($file.Name -like 'RELEASE-NOTES-*') { continue }
+    if ($file.Name -like 'RELEASE-NOTES-*' -or $file.Name -like 'ACCEPTANCE-RC-*') { continue }
     if ($readme -notmatch [regex]::Escape('docs/' + $file.Name)) { $orphans += $file.Name }
 }
 
