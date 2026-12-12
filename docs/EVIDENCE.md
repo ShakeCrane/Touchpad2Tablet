@@ -3,7 +3,7 @@
 这份文件只有一个用途：**区分"实测过的"与"只看过代码的"**。每一条都写清证据类型、判据的真实含义、以及复现方式。
 凡是没跑过的，就放在 B 栏，不要用"已验证"的口吻。
 
-最后更新：2026-12-12（对应 v1.8.42）。测试机：Windows 10.0.26200、12 核、单屏 3072×1920 @192dpi、
+最后更新：2026-12-12（对应 v1.8.48）。测试机：Windows 10.0.26200、12 核、单屏 3072×1920 @192dpi、
 内建 Precision Touchpad `27C6:0F9A`（124×80 mm）＋ 罗技接收器 `046D:C548`（117×75.5 mm）。
 
 > 本文件自己也被审过一轮（2026-12-09）：A 栏有 9 条判据被指出"表述强于证据"，已按实际判据重写。
@@ -37,6 +37,7 @@
 > 所有时序类数字的条件与判读方式集中在 [TIMINGS.md](TIMINGS.md)，避免不同条件之间被直接比较。
 | A20 | 区域 / 反转 / 旋转组合的落点符合设置的字面含义 | 四组配置（恒等、右侧半区、X 反转、180°）实测：期望值由探针**独立**按设置语义算出，全部吻合（`touch=(0.75,0.25) expected=(0.50,0.25)` 等）。同一组合另有 4 条 `[Theory]` 单测 | `... frame-pipeline regions` |
 | A21 | 组合状态下首屏不会"指控用户的设置" | 两组矩阵单测：10 种「模式 × 后端 × 过滤」组合，以及 6 种**测试会话**组合；断言"始终关闭"不出 medium/high、测试会话不报过滤缺失/数位板未挂载、沉默类结论只在时间足够时出现 | `dotnet test`（`DiagnosticAnalyzerTests`） |
+| A22 | 旧版配置文件能被正确翻译，损坏的配置不会阻止启动 | **迁移**：写入一份无 `SchemaVersion`、`TipDownOnContact=true` 的旧配置 → 启动后 `SchemaVersion=1 TipDownOnContact=False`，日志 `settings migrated to schema 1: tipDown True -> False (move-only)`，且保留 `settings.json.bak`。**损坏**：写入无法解析的 JSON → 应用照常启动、日志 `corrupt=True`、备份保留 | `tools\upgrade-path-test.ps1`、`tools\corrupt-profile-test.ps1` |
 
 ## B. 仅代码级（**没有**在本机跑过）
 

@@ -88,6 +88,8 @@ powershell -ExecutionPolicy Bypass -File tools\self-check.ps1 -IncludeAppCycle
 | `tools\session-cycle.ps1` | 反复开始/停止只读会话并比较句柄/内存 |
 | `tools\app-cycle-test.ps1 -Cycles N` | 走应用自身的挂载/卸载路径（需要游戏），中断时也会还原设置并关闭游戏 |
 | `tools\log-rotation-test.ps1` | 把日志填到 2MB，验证轮转与文件数上限 |
+| `tools\upgrade-path-test.ps1` | 拿一份旧版配置实跑迁移（会临时替换配置文件，结束时还原） |
+| `tools\corrupt-profile-test.ps1` | 写入损坏配置，确认应用仍能启动并保留备份 |
 | `tools\backend-switch-test.ps1` | 测量切换后端造成的中断（从日志时间戳读，避免界面操作误差） |
 | `tools\rate-under-load.ps1` | 空闲 vs 游戏运行中对比每帧成本（会启动并关闭游戏） |
 | `... frame-pipeline regions` | 四组"区域 / 反转 / 旋转"组合的落点核对（期望值独立计算） |
