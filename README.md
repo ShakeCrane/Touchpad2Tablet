@@ -213,6 +213,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — 虚拟笔报告协议与实测结论
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — 虚拟数位板身份选择、驱动路线与参数映射
 - [docs/research/](docs/research/) — osu!lazer / osu!stable 输入链与 Windows 绝对笔注入调研
+- [docs/RELEASE-NOTES-v1.8.31.md](docs/RELEASE-NOTES-v1.8.31.md) — 切换后端的中断实测：切到数位板 0.37s（挂载成本），切回虚拟笔 0.05s
 - [docs/RELEASE-NOTES-v1.8.30.md](docs/RELEASE-NOTES-v1.8.30.md) — 游戏运行中的每帧成本实测：p95 22.2µs，仍有 360 倍余量
 - [docs/RELEASE-NOTES-v1.8.29.md](docs/RELEASE-NOTES-v1.8.29.md) — `frame-pipeline rate` 量出每帧成本 p95=16.6µs，是 125Hz 报告间隔的 482 倍余量
 - [docs/RELEASE-NOTES-v1.8.28.md](docs/RELEASE-NOTES-v1.8.28.md) — 报告自洽规则搬进 C# 并纳入 `dotnet test`（154 例）；脚本只是薄包装
