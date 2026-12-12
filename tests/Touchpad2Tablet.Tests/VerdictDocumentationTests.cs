@@ -35,11 +35,12 @@ public class VerdictDocumentationTests
             .ToList();
     }
 
-    [Fact]
-    public void EveryEmittedVerdictIsListedWithItsTrigger()
+    [Theory]
+    [InlineData("PROJECT-STATUS.md")]   // the table that names the counter behind each verdict
+    [InlineData("QUICK-VERIFY.md")]     // the table a player follows when something is wrong
+    public void EveryEmittedVerdictIsListedWithItsTrigger(string document)
     {
-        var documented = File.ReadAllText(
-            Path.Combine(RepositoryRoot(), "docs", "PROJECT-STATUS.md"));
+        var documented = File.ReadAllText(Path.Combine(RepositoryRoot(), "docs", document));
 
         var codes = EmittedCodes();
         Assert.NotEmpty(codes);
@@ -47,7 +48,7 @@ public class VerdictDocumentationTests
         var missing = codes.Where(code => !documented.Contains($"`{code}`", StringComparison.Ordinal)).ToList();
 
         Assert.True(missing.Count == 0,
-            "these verdicts are not listed in the PROJECT-STATUS table: " + string.Join(", ", missing));
+            $"these verdicts are not listed in {document}: " + string.Join(", ", missing));
     }
 
     [Fact]

@@ -161,14 +161,57 @@ deactivation latency: N ms (focus lost to pen released)
 
 ## 5. 出问题时（2 分钟）
 
-**最快的一条路**：首屏点「我摸了，但没反应」→ 30 秒后点「复制这段结论」→ 粘贴到 issue。
-这段只有五行，包含版本、后端与模式、设备、观察窗实测（帧数/帧形状/报告长度）和结论，
-**不含路径与坐标**。
+### 5a. 先拿到"一句话结论"
 
-**要完整数据**：「诊断」页 →「生成诊断报告」。报告开头就是自动结论（`verdict[]`），后面是完整原始数据。
-把它和日志一起发出来，绝大多数问题不必再问第二轮。
+两条路，选一条：
 
----
+| 做法 | 得到什么 | 适合 |
+|---|---|---|
+| 首屏点「我摸了，但没反应」→ 30 秒后点「复制这段结论」 | **五行**：版本 / 后端与模式 / 设备 / 观察窗实测（帧数·帧形状·报告长度）/ 结论 | 大多数情况，最省事 |
+| 「诊断」页 →「生成诊断报告」→「复制报告」 | **完整 JSON**：`status`、`verdict[]`、`counts`、`runtime`、`discovery` 等 | 需要贴给维护者看细节 |
+
+两者都**不含文件路径与坐标**。
+
+### 5b. 只看三个字段就知道卡在哪
+
+| 字段 | 在哪看 | 它的值说明什么 |
+|---|---|---|
+| `status` | 报告开头 | `problem` = 现在输出不了；`attention` = 能用但有事；`healthy` = 没发现问题 |
+| `verdict[]` 第一条 | 报告开头 | 就是首屏那句话；`code` 见 5c 表 |
+| `runtime.capturing` | `runtime` 段 | `false` = **软件没在采集**（模式/前台不匹配） |
+
+字段含义的完整清单见 [`PROJECT-STATUS.md`](PROJECT-STATUS.md) 的「4.5 报告字段速查」。
+
+### 5c. 按 `code` 找下一步
+
+| `code` | 现象 | 下一步 |
+|---|---|---|
+| `not-activated` | 软件没采集 | 切到游戏窗口；或把运行模式改成「始终开启」试一次 |
+| `no-touchpad` | 枚举不到设备 | 设备管理器确认触摸板存在且启用；「重新扫描设备」 |
+| `tablet-not-mounted` | 数位板没挂上 | 看是不是端口 3240 被占；先「切回虚拟笔」 |
+| `raw-input-registration-failed` | 注册失败（带 Win32 码） | 关掉可能独占触摸板的程序后重开本程序 |
+| `receiver-start-failed` / `input-error` | 读线程起不来 / 报错 | 把日志一起发出来（这两类多是环境问题） |
+| `no-raw-reports` | 测试期间一条报告都没收到 | 重新按一次，30 秒内持续画圈；仍为零则是设备没上报 |
+| `decode-failed` | 收到报告但解不出触点 | 附上报告里的 `firstRawReport`，这是解码兼容问题 |
+| `never-in-contact` | 有帧但全无触点 | 同上；报告里的 `framesWithNoContacts` 会等于 `frames` |
+| `no-mouse-filter` | 触摸板移动会和笔抢光标 | 高级设置里装一次鼠标过滤 |
+| `emergency-paused` | 被你按了紧急暂停 | `Ctrl+Alt+F12` 恢复，或托盘里恢复输入 |
+| `backend-fallback` | 实际后端与设置不同 | 信息项；配合 `tablet-not-mounted` 一起看 |
+| `healthy` | 没发现问题 | 问题在游戏侧：检查 lazer 的 Tablet 设置或 stable 的原始输入 |
+| `vmulti-backend` | 当前用虚拟笔输出 | 信息项：lazer 的 Tablet 设置不会生效，想用就切「虚拟数位板」 |
+| `count-mismatch` | 设备的接触计数与实测不符 | 信息项，属正常现象（本软件不依赖该计数） |
+| `stale-sample` | 报告里的样本来自已结束的会话 | 信息项：重新采集一次再看 |
+| `gate-unexplained` | 鼠标过滤拦下了来历不明的消息 | 需要维护者看：把报告与日志一起发出来 |
+
+### 5d. 交叉核对（想确认报告没说谎时）
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\verify-verdict.ps1 -FromClipboard
+```
+
+它会检查每条结论与它自己声称的数据是否一致（例如 `never-in-contact` 必须真的有 `framesWithNoContacts == frames`）。
+输出 `PASS` 才说明这份报告可以拿来判断问题。
+
 
 ## 附：工具清单（按用途分）
 

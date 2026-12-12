@@ -41,9 +41,12 @@ public class ChecklistButtonTests
                 .Select(match => match.Groups[1].Value))
             .ToHashSet();
 
+        // Button names are short, have no spaces and no digits; section titles such as 「4.5 报告字段速查」 do,
+        // and were being reported as invented buttons.
         var quoted = Regex.Matches(checklist, "「([^」]{2,12})」")
             .Select(match => match.Groups[1].Value)
             .Distinct()
+            .Where(name => !name.Any(char.IsDigit) && !name.Contains(' '))
             .Where(name => name.Contains("设备") || name.Contains("输入") || name.Contains("驱动")
                         || name.Contains("触点") || name.Contains("数位板") || name.Contains("结论")
                         || name.Contains("报告") || name.Contains("虚拟笔"))
