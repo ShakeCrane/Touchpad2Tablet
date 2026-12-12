@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| 版本 | **v1.14.5**（安装程序 + 虚拟数位板后端；详见发布页） |
+| 版本 | **v1.14.6**（安装程序 + 虚拟数位板后端；详见发布页） |
 | 平台 | Windows 10 / 11 x64（Windows 11 26200 实测） |
 | 运行方式 | 单文件自包含 exe，无需安装 .NET；日常使用不需要管理员权限 |
 | 许可 | **MIT**，免费开源；第三方组件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
@@ -325,6 +325,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 
 ## 发布说明（按版本）
 
+- [docs/RELEASE-NOTES-v1.14.6.md](docs/RELEASE-NOTES-v1.14.6.md) — 报告相关的 7 个类型拆成「模型 + 服务」两个文件
 - [docs/RELEASE-NOTES-v1.14.5.md](docs/RELEASE-NOTES-v1.14.5.md) — 修掉每 2 秒一次的多余显示器枚举；附可维护性评审结论
 - [docs/RELEASE-NOTES-v1.14.4.md](docs/RELEASE-NOTES-v1.14.4.md) — 全量自检 10 项 + 验收通过；报告体积纳入检查（≤32 KB）
 - [docs/RELEASE-NOTES-v1.14.3.md](docs/RELEASE-NOTES-v1.14.3.md) — 鼠标过滤只剩一个名字、一套说明（第六例）
