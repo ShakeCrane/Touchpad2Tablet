@@ -26,7 +26,7 @@
 | A10 | usbip 挂载/卸载可重复 | 10 轮**独立探针进程**的 attach/detach 全过，结束后无 `usbip` 进程、3240 无监听。**不含**应用进程内的反复挂载 | `tools\soak-attach.ps1 10` |
 | A11 | 反复刷新设备列表未检出泄漏 | 20 次刷新：净 **−7** 句柄（脚本判据：增量 ≤ 100 即 PASS，仅前后各一次快照，无趋势拟合）。更强的证据见 `docs/ACCEPTANCE.md` 的 60 分钟空转采样（句柄 780/36/50 不变） | `tools\leak-check.ps1` |
 | A12 | 反复开始/停止只读会话未检出明显泄漏 | 8 次循环：**+7 … +17**（≈1–2/次；脚本判据是合计 ≤ 64）。**只覆盖 output=False 的只读会话**，不覆盖数位板挂载/卸载会话 | `tools\session-cycle.ps1` |
-| A13 | 单元测试 **331** 例全通过 | `已通过! - 失败: 0，通过: 328`（2026-12-12，v1.8.52 树） | `tools\build-all.ps1` |
+| A13 | 单元测试 **335** 例全通过 | `已通过! - 失败: 0，通过: 328`（2026-12-12，v1.8.52 树） | `tools\build-all.ps1` |
 | A14 | 日志轮转真的生效，且文件数不超出上限 | 把当日日志填到 2,119,402 字节后触发一次写入：生成 1 个归档、当日文件重新从 998 字节开始，目录内 **5 个** `app-*.log` | `tools\log-rotation-test.ps1 [-Exe <path>]` |
 | A15 | 应用**自身**能反复挂载/卸载虚拟数位板 | **12 轮**"游戏获得焦点→挂载 / 切回→卸载"全部成功（12 attach / 12 detach），结束后无挂载设备、3240 无监听。句柄序列：挂载后 891→967（第 8 轮）后回落到 913，再 913→946；卸载后 835–969 之间往复。**有周期性回收、无单调增长**，但 N=12 只能说明"没有快速泄漏" | `tools\app-cycle-test.ps1 -Cycles 12` |
 | A16 | 一条命令跑完 10 项自检 | 8 个探针 + 2 项文档检查逐条 PASS，退出码 0 | `tools\self-check.ps1` |
@@ -104,6 +104,7 @@
 | A85 | 文档里的四个开关**真的按文档行为** | 写完文档后实测：`--minimized` 启动 6 秒后**进程存活且 MainWindowHandle=0**、`--trace-reports` 存活且日志出现 `launched with --trace-reports`、`--probe` **自行退出**（exit 0）。脚本 `tools\switches-check.ps1` 保留这三个断言。（第一次跑时脚本误报 `--trace-reports` 没写日志——原因是它按"行号偏移"读日志，而日志文件恰好在两次读取之间轮转了；改成读最新文件尾部后通过。） | `tools\switches-check.ps1` |
 | A86 | 6 分钟驻留窗口内没有增长趋势 | `tools\residency-sample.ps1` 按 pid 采样 13 次（60 s 间隔）：工作集 205.6 → 206.1 MB、私有 130.1 → 129.9 MB（平），句柄 792 → 784、线程 37 → 33（**下降**），CPU ≈ 0.1 % 单核。文档明确写"窗口内平，不作为长期结论"，并给出 1 小时采样命令 | `docs\TIMINGS.md` 3.45 节、`tools\residency-sample.ps1` |
 | A87 | 配置写坏时的自救路径真的走通了 | 把 `settings.json` 写成 `{ this is not json` 后启动：**程序正常打开**、首屏显示 `配置无法读取，已使用默认值；原文件保留为 settings.json.bak…`、且 `.bak` 确实存在。这条此前只在代码里"应该会这样"，没有实测 | `tools\corrupt-profile-check.ps1` |
+| A88 | 首屏不会把"已在白名单的程序"说成"不在白名单" | `FirstStep` 原来只看 `capturing`，没开始采集就断言"当前前台是 X，不在白名单里"——**这是猜测冒充事实**。现在多一个 `foregroundMatchesRules`（由 `ActivationPolicy.ShouldActivate` 判定）：真在白名单里时说"它已经在白名单里，但笔还没开始输出：切过去后要一两秒；如果一直不动，到「诊断」页看那一条结论"，并且**不给"添加"按钮**。4 个单测覆盖两种状态 | `dotnet test`（`FirstStepWhitelistTests`） |
 
 ## B. 仅代码级（**没有**在本机跑过）
 
