@@ -471,4 +471,36 @@ public class UsbIpServerTests
             server.DisposeAsync().AsTask().GetAwaiter().GetResult();
         }
     }
+
+    [Fact]
+    public async Task TheReportQueueIsBoundedAndKeepsTheNewest()
+    {
+        // A stalled reader must not make the queue grow all game long: the oldest samples are dropped so the pen
+        // stays as close to "now" as the queue allows.
+        Assert.Equal(16, VirtualTabletState.MaxPendingReports);
+
+        var state = new VirtualTabletState();
+        for (var i = 0; i < VirtualTabletState.MaxPendingReports + 10; i++)
+            state.PublishReport(new byte[] { 2, (byte)i });
+
+        var taken = 0;
+        byte last = 0;
+        while (true)
+        {
+            using var timeout = new CancellationTokenSource(50);
+            try
+            {
+                var report = await state.WaitForReportAsync(timeout.Token);
+                taken++;
+                last = report[1];
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
+        }
+
+        Assert.Equal(VirtualTabletState.MaxPendingReports, taken);
+        Assert.Equal(VirtualTabletState.MaxPendingReports + 9, last);
+    }
 }
