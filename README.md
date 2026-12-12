@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| 版本 | **v1.8.90**（安装程序 + 虚拟数位板后端；详见发布页） |
+| 版本 | **v1.8.91**（安装程序 + 虚拟数位板后端；详见发布页） |
 | 平台 | Windows 10 / 11 x64（Windows 11 26200 实测） |
 | 运行方式 | 单文件自包含 exe，无需安装 .NET；日常使用不需要管理员权限 |
 | 许可 | **MIT**，免费开源；第三方组件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
@@ -323,6 +323,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 
 ## 发布说明（按版本）
 
+- [docs/RELEASE-NOTES-v1.8.91.md](docs/RELEASE-NOTES-v1.8.91.md) — `B4`（多显示器）现在有一条可跑的脚本，单屏机器上会明确说"无法验证"
 - [docs/RELEASE-NOTES-v1.8.90.md](docs/RELEASE-NOTES-v1.8.90.md) — 修掉工具表 15 行错位/空描述、补 `tools/README.md`、清掉 `VERIFY.md` 里过期的单测数
 - [docs/RELEASE-NOTES-v1.8.89.md](docs/RELEASE-NOTES-v1.8.89.md) — 文档索引按"你是玩家 / 出问题的人 / 维护者 / 改代码的人"重排
 - [docs/RELEASE-NOTES-v1.8.88.md](docs/RELEASE-NOTES-v1.8.88.md) — 清单开头新增"能确认什么 / 不能确认什么"，并加测试防止文档里混入西里尔字母
