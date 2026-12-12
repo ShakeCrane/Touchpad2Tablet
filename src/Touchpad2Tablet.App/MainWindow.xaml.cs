@@ -3833,7 +3833,8 @@ public partial class MainWindow : Window
         deviceSelected: SelectedDevice is not null,
         enumerationRan: _devicesEnumerated,
         capturing: _serviceActive && _receiver is not null,
-        foregroundApplication: _foregroundApplication?.ProcessName);
+        foregroundApplication: _foregroundApplication?.ProcessName,
+        tipDownOnContact: _settings.TipDownOnContact);
 
     private void UpdateDriverPrompt()
     {
