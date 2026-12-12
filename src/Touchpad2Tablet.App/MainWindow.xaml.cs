@@ -1781,6 +1781,14 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>
+    /// One decoded frame to one pen position, with no smoothing, interpolation or prediction anywhere in the path.
+    ///
+    /// That is a design decision, not an omission: osu! judges aim by where the pen was, and any smoothing adds
+    /// latency plus a lag curve the player cannot compensate for. A dropped frame shows up as a straight-line jump
+    /// to the next position - predictable - instead of a curved approximation that overshoots on fast flicks.
+    /// The stale-contact watchdog (see <see cref="CheckStaleContact"/>) is the only timing rule on this path.
+    /// </summary>
     private void Receiver_FrameCore(TouchFrame frame)
     {
         Interlocked.Increment(ref _frameCount);

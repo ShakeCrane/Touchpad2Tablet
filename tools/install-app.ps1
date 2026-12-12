@@ -88,7 +88,19 @@ if ($Check) {
     return
 }
 
-if ($Uninstall) {
+if ($Uninstall)
+{
+    # If the setup-based installer owns this folder, deleting it by hand leaves an entry in "Apps & features"
+    # that can never be removed again (its unins000.exe would be gone). Hand over to it instead.
+    $uninstaller = Join-Path $InstallDir 'unins000.exe'
+    $registryEntry = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Touchpad2Tablet"
+    if ((Test-Path $uninstaller) -or (Test-Path $registryEntry))
+    {
+        Write-Host "这个目录是由安装包装的（发现 unins000.exe 或卸载注册表项）。"
+        Write-Host "请用「设置 → 应用 → Touchpad2Tablet → 卸载」，或运行："
+        Write-Host "  & `"$uninstaller`" /VERYSILENT"
+        exit 2
+    }
     Write-Host "$AppName uninstall" -ForegroundColor Cyan
 
     Get-RunningApp | ForEach-Object {
