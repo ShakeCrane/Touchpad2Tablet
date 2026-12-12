@@ -3577,62 +3577,54 @@ public partial class MainWindow : Window
         try
         {
             using var process = Process.GetCurrentProcess();
-            var runtime = new DiagnosticRuntime(
-                Capturing: _receiver is not null,
-                OutputBackend: _settings.OutputBackend,
-                VirtualTabletState: _tablet is { IsRunning: true } ? "running" : "not mounted",
-                SelectedDeviceName: SelectedDevice?.Name ?? "none",
-                DeviceCount: _devices.Count,
-                OutputConnected: _vmultiOutput is not null || _tablet is { IsRunning: true },
-                HotkeyAvailable: _receiver?.HotkeyRegistered ?? true,
-                // When this window is in front the live value is null; the window already falls back to the
-                // last external program, so the report has to do the same or it says "前台未知" next to a
-                // visible name.
-                ForegroundApplication: (_foregroundApplication ?? _lastExternalForegroundApplication)?.ProcessName,
-                MonitorCount: MonitorLists().Count,
-                DeviceRemoved: _deviceRemoved,
-                Frames: Interlocked.Read(ref _frameCount),
-                FramesWithNoContacts: Interlocked.Read(ref _emptyFrames),
-                CaptureSeconds: _captureStartedAtUtc is { } captureStarted
-                    ? Math.Max(0, (DateTimeOffset.UtcNow - captureStarted).TotalSeconds)
-                    : 0,
-                SingleFrames: Interlocked.Read(ref _singleFrames),
-                MultiFrames: Interlocked.Read(ref _multiFrames),
-                PenWrites: Interlocked.Read(ref _penWrites),
-                GateSuppressed: _mouseGate?.SuppressedCount ?? -1,
-                GatePassed: _mouseGate?.PassedCount ?? -1,
-                GatePromoted: _mouseGate?.PromotedCount ?? -1,
-                GateState: _mouseGate is null ? "not installed" : "installed",
-                LastInputError: _lastInputError,
-                CaptureStartedAtUtc: _captureStartedAtUtc,
-                ReceiverStartupError: _lastReceiverError,
-                // "capturing" alone cannot tell "not activated" from "start failed" from "paused by the user",
-                // and those are the three usual answers to "it does nothing".
-                ServiceActive: _serviceActive,
-                TestListening: _testListening,
-                EmergencyPaused: !TouchpadControl.Enabled,
-                ReceiverAlive: _receiver is not null,
-                Published: Volatile.Read(ref _lastPublished),
-                SessionGeneration: Volatile.Read(ref _publishedSessionId),
-                EffectiveBackend: EffectiveBackend,
-                GateAvailable: _mouseGate is not null,
-                GateAwayFromPen: _mouseGate?.SuppressedAwayFromPen ?? -1,
-                GatePromotedButtons: _mouseGate?.SuppressedPromotedButton ?? -1,
-                GateAtPen: _mouseGate?.PassedAtPenCount ?? -1,
-                ActivationLatencyMs: _activationLatencyMs,
-                DeactivationLatencyMs: _deactivationLatencyMs,
-                ProcessCpuMs: process.TotalProcessorTime.TotalMilliseconds,
-                SessionCpuMs: _captureStartedCpuMs is { } sessionStart
-                    ? Math.Max(0, process.TotalProcessorTime.TotalMilliseconds - sessionStart)
-                    : -1,
-                ThreadCount: process.Threads.Count,
-                HandleCount: process.HandleCount,
-                WorkingSetMb: Math.Round(process.WorkingSet64 / 1048576d, 1),
-                PrivateMb: Math.Round(process.PrivateMemorySize64 / 1048576d, 1))
-        {
-            LongestPenGapMs = _longestPenGapMs,
-            SlowPenWrites = Interlocked.Read(ref _slowPenWrites)
-        };
+
+            // The mapping lives in ReportRuntimeFactory so the two pieces of arithmetic in it (session seconds,
+            // session CPU) are testable. This method only gathers the numbers.
+            var snapshot = new RuntimeSnapshot
+            {
+                Capturing = _receiver is not null,
+                OutputBackend = _settings.OutputBackend,
+                TabletRunning = _tablet is { IsRunning: true },
+                SelectedDeviceName = SelectedDevice?.Name ?? "none",
+                DeviceCount = _devices.Count,
+                VMultiConnected = _vmultiOutput is not null,
+                HotkeyAvailable = _receiver?.HotkeyRegistered ?? true,
+                // When this window is in front the live value is null; the report has to fall back like the window
+                // does, or it says "前台未知" next to a visible name.
+                ForegroundApplication = (_foregroundApplication ?? _lastExternalForegroundApplication)?.ProcessName,
+                MonitorCount = MonitorLists().Count,
+                DeviceRemoved = _deviceRemoved,
+                Frames = Interlocked.Read(ref _frameCount),
+                FramesWithNoContacts = Interlocked.Read(ref _emptyFrames),
+                SingleFrames = Interlocked.Read(ref _singleFrames),
+                MultiFrames = Interlocked.Read(ref _multiFrames),
+                PenWrites = Interlocked.Read(ref _penWrites),
+                GateSuppressed = _mouseGate?.SuppressedCount ?? -1,
+                GatePassed = _mouseGate?.PassedCount ?? -1,
+                GatePromoted = _mouseGate?.PromotedCount ?? -1,
+                GateInstalled = _mouseGate is not null,
+                LastInputError = _lastInputError,
+                CaptureStartedAtUtc = _captureStartedAtUtc,
+                ReceiverStartupError = _lastReceiverError,
+                ServiceActive = _serviceActive,
+                TestListening = _testListening,
+                EmergencyPaused = !TouchpadControl.Enabled,
+                ReceiverAlive = _receiver is not null,
+                ActivationLatencyMs = _activationLatencyMs,
+                DeactivationLatencyMs = _deactivationLatencyMs,
+                SessionGeneration = Volatile.Read(ref _publishedSessionId),
+                EffectiveBackend = EffectiveBackend,
+                LongestPenGapMs = _longestPenGapMs,
+                SlowPenWrites = Interlocked.Read(ref _slowPenWrites),
+                ProcessCpuMs = process.TotalProcessorTime.TotalMilliseconds,
+                SessionStartCpuMs = _captureStartedCpuMs,
+                ThreadCount = process.Threads.Count,
+                HandleCount = process.HandleCount,
+                WorkingSetMb = Math.Round(process.WorkingSet64 / 1048576d, 1),
+                PrivateMb = Math.Round(process.PrivateMemorySize64 / 1048576d, 1)
+            };
+
+            var runtime = ReportRuntimeFactory.Build(snapshot, Volatile.Read(ref _lastPublished));
 
             var verdict = WithDiagnoseFinding(DiagnosticAnalyzer.Analyze(BuildLiveFacts(
                 sampleStale: runtime.Published is { } sample && sample.SessionGeneration != runtime.SessionGeneration)));
