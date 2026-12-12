@@ -44,7 +44,7 @@
 
 | 看到的 | 说明 | 下一步 |
 |---|---|---|
-| `1.8.89.0` 这类四段号 | 正常 | 继续第 2 步 |
+| `1.8.90.0` 这类四段号 | 正常 | 继续第 2 步 |
 | 报"找不到路径" | 用的是便携版，或装到了别处 | 用便携版：直接看 zip 里那个 exe 的属性；或搜 `Touchpad2Tablet.exe` |
 | 版本号比 Release 页旧 | 装的是旧包 | 重新下载最新 setup 覆盖安装（配置与日志会保留） |
 
@@ -262,50 +262,49 @@ powershell -ExecutionPolicy Bypass -File tools\verify-verdict.ps1 -FromClipboard
 
 ## 附：工具清单（按用途分）
 
+每个脚本一行；**C、D 两类会改变机器状态，跑之前先关掉应用**（运行中的实例退出时会把内存里的设置写回）。
+
 ### A. 日常验证 —— 安全，随时可跑
 
 | 工具 | 作用 |
 |---|---|
-| `tools\self-check.ps1` | 10 项自检（8 个探针 + 2 项文档检查；本清单第 2 步就是它） |
-| `... frame-pipeline` | 4 个绝对坐标用例：解码 → 映射 → 笔落点 |
-| `... frame-pipeline rate` | 计时扫描 2000 帧，给出每帧成本与余量 |
-| `... frame-pipeline regions` | 区域 / 反转 / 旋转四组组合的落点核对 |
-| `... tablet-visible` | 虚拟数位板对 Windows 是否可见、能否被以 OTD 的方式打开 |
-| `tools\OtdEnumProbe.exe --attach` | 用 HidSharpCore 枚举，回答"设备在系统里，为什么 osu! 找不到" |
-| `tools\verify-verdict.ps1 -FromClipboard` | 报告自洽检查（每条结论 vs 它声称的数据） |
+| `tools\self-check.ps1` | 10 项自检（8 探针 + 2 项文档检查）；`-SkipDevices` / `-SkipDocs` / `-IncludeLogRotation` / `-IncludeAppCycle` |
+| `tools\OtdEnumProbe.exe --attach` | 用 OTD 真正使用的 HidSharpCore 枚举，回答"设备在系统里，为什么 osu! 找不到" |
+| `tools\verify-verdict.ps1` | 报告自洽检查（每条结论 vs 它声称的数据） |
 | `tools\verify-gate-report.ps1` | 报告是否带齐鼠标过滤明细 |
 | `tools\artefact-consistency.ps1` | 复制的摘要与诊断报告在共享字段上是否一致 |
-| `tools\check-evidence-drift.ps1` |
-| `tools\check-doc-links.ps1 [-SelfTest]` |
+| `tools\check-evidence-drift.ps1` | 文档里的数字（schema / 单测数 / 结论代码）与代码是否一致 |
+| `tools\check-doc-links.ps1` | 文档本地链接是否有效、有无孤儿文档；`-SelfTest` 自检 |
 | `tools\acceptance-run.ps1` | 自动跑清单第 2/4/5 步并生成带时间戳的验收记录（会启动游戏） |
 
 ### B. 长时与资源 —— 会跑很多轮，但不改安装
 
 | 工具 | 作用 |
 |---|---|
-| `tools\soak-attach.ps1 [N]` | 连续挂载/卸载 N 次，检查残留进程与端口 |
+| `tools\soak-attach.ps1` | 连续挂载/卸载 N 次，检查残留进程与端口 |
 | `tools\leak-check.ps1` | 反复刷新设备列表，比较句柄/内存 |
 | `tools\session-cycle.ps1` | 反复开始/停止只读会话，比较句柄/内存 |
-| `tools\log-rotation-test.ps1` |
-| `tools\cross-day-trim-test.ps1` | 造多个历史日志文件，验证跨日修剪只留 5 个且先删最旧 | 把日志填到 2MB，验证轮转与文件数上限 |
+| `tools\log-rotation-test.ps1` | 把日志填到 2MB，验证轮转与文件数上限 |
+| `tools\cross-day-trim-test.ps1` | 造历史日期日志，验证跨日修剪只留 5 个且先删最旧 |
 
 ### C. 故障演练 —— 会改设置或启动游戏，结束时自会还原
 
 | 工具 | 作用 |
 |---|---|
-| `tools\app-cycle-test.ps1 -Cycles N` | 走应用自身的挂载/卸载路径（**需要游戏**） |
+| `tools\app-cycle-test.ps1` | 走应用自身的挂载/卸载路径（**需要游戏**） |
 | `tools\backend-switch-test.ps1` | 切换后端的中断时长（从日志时间戳读） |
 | `tools\fallback-loop-test.ps1` | 制造降级：界面、报告、设置三处是否一致 |
 | `tools\port-conflict-trace.ps1` | 占住 3240，看失败原因是否具体 |
 | `tools\crash-mount-test.ps1` | 挂载中强杀，确认没有幽灵虚拟设备 |
-| `tools\pause-hotkey-test.ps1` |
-| `tools\double-launch-test.ps1` |
-| `tools\tray-behaviour-test.ps1` |
-| `tools\autostart-test.ps1` |
-| `tools\uninstall-autostart-check.ps1` | 卸载后：自启项是否清掉、程序是否移除、用户数据是否保留 | 勾选/取消自启后注册表值是否正确、是否清干净 | 关闭窗口后进程是否仍在、再次启动能否恢复窗口 | 同时启动两个实例：第二个应退出，已开窗口应跳到前台 | 发 Ctrl+Alt+F12，验证紧急暂停与首屏 |
-| `tools\rate-under-load.ps1` |
-| `tools\size-and-startup.ps1 [-Exe path]` | 启动到窗口可见的耗时与内存（3 次取中位） | 空闲 vs 游戏运行中的每帧成本 |
+| `tools\pause-hotkey-test.ps1` | 发 Ctrl+Alt+F12，验证紧急暂停与首屏 |
+| `tools\double-launch-test.ps1` | 同时启动两个实例：第二个应退出、已开窗口跳到前台 |
+| `tools\tray-behaviour-test.ps1` | 关闭窗口后进程仍在，再次启动能恢复窗口 |
+| `tools\autostart-test.ps1` | 勾选/取消自启后注册表值是否正确、是否清干净 |
+| `tools\uninstall-autostart-check.ps1` | 卸载后：自启项清掉、程序移除、用户数据保留 |
+| `tools\rate-under-load.ps1` | 空闲 vs 游戏运行中的每帧成本（会启动并关闭游戏） |
+| `tools\size-and-startup.ps1` | 启动到窗口可见的耗时与内存（3 次取中位） |
 | `tools\diagnose-action-test.ps1` | 观察窗后首屏按钮是否变成"复制这段结论" |
+| `tools\switch-test.ps1` | 三个命令行开关（`--safe` / `--trace-reports` / `--probe`）是否按文档工作 |
 
 ### D. 安装与升级 —— 会改动本机安装
 
@@ -314,8 +313,8 @@ powershell -ExecutionPolicy Bypass -File tools\verify-verdict.ps1 -FromClipboard
 | `tools\upgrade-install-test.ps1` | 先装旧版再装当前版，比对安装目录（两次覆盖安装） |
 | `tools\uninstall-test.ps1` | 卸载后确认程序移除、配置与日志保留 |
 | `tools\upgrade-path-test.ps1` | 拿旧版配置实跑迁移（临时替换配置） |
-| `tools\corrupt-profile-test.ps1` |
-| `tools\partial-profile-test.ps1` | 配置文件的五种中间态损坏（截断/类型错/空/未知字段/被锁）逐个启动验证 | 写入损坏配置，确认仍能启动并保留备份 |
+| `tools\corrupt-profile-test.ps1` | 写入损坏配置，确认仍能启动并保留备份 |
+| `tools\partial-profile-test.ps1` | 五种中间态损坏（截断/类型错/空/未知字段/被锁）逐个启动验证 |
 
 ### E. 反向测试 —— 证明检查器不是橡皮图章
 
@@ -323,32 +322,20 @@ powershell -ExecutionPolicy Bypass -File tools\verify-verdict.ps1 -FromClipboard
 |---|---|
 | `tools\verify-verdict-negative.ps1` | 故意改坏一个事实，确认自洽检查会报错 |
 | `tools\hygiene-negative-test.ps1` | 故意写回被禁止的代码模式，确认源码卫生测试会失败 |
-| `tools\drift-negative-test.ps1` |
-| `tools\verdict-doc-negative.ps1` | 从文档里删掉一条结论代码，确认"结论必须被记录"的测试会失败 | 故意把文档里的数字改错，确认漂移检查会报出来 |
+| `tools\drift-negative-test.ps1` | 故意把文档里的数字改错，确认漂移检查会报出来 |
+| `tools\verdict-doc-negative.ps1` | 从文档删掉一条结论代码，确认"结论必须被记录"的测试会失败 |
 
 ### F. 构建与其它（不参与验证流程）
 
 | 工具 | 作用 |
 |---|---|
-| `tools\build-all.ps1` | 构建全部 6 个项目并跑单元测试（提交前必跑） |
+| `tools\build-all.ps1` | 构建全部 5 个项目并跑单元测试（仓库没有 .sln，所以逐个项目构建） |
 | `tools\install-app.ps1` | 命令行安装/卸载/清理本机副本 |
 | `tools\install-virtual-tablet.ps1` | 安装/卸载 USB/IP 客户端驱动（需一次管理员授权） |
 | `tools\check-ps-syntax.ps1` | 批量检查 PowerShell 脚本语法 |
-| `tools\artefact-consistency.ps1` | 见 A 表 |
 | `tools\kill-usbip-test.ps1` | 早期的"杀掉 usbip 客户端"演练；本机无该进程，保留作历史参考 |
-| `tools\ui-*.ps1`、`tools\gui-res.ps1` | 早期版本用来核对界面文案与布局的一次性脚本，保留仅供参考 |
 
-> C、D 两类会改变机器状态。**跑之前先关掉应用**：运行中的实例退出时会把内存里的设置写回，
-> 覆盖脚本刚写进去的内容。
+### G. 一次性脚本（仅供参考，不参与验证）
 
-**为什么需要交叉核对**：诊断报告既给结论（`verdict[]`）又给数据（`runtime` / `touchpads`）。
-若两者矛盾，整份报告都不可信。规则表在**产品代码里**（`Touchpad2Tablet.Core.Diagnostics.ReportSelfCheck`），
-`dotnet test` 一直在跑它；`verify-verdict.ps1` 只是交互包装（内部调用
-`Touchpad2Tablet.Diagnostics.exe verify-verdict <report.json>`），所以只有一份规则。每条结论与它依赖的字段比对——
-例如 `not-activated` 必须伴随 `capturing=false`、`never-in-contact` 必须伴随
-`framesDecoded > 0 且 framesWithNoContacts == framesDecoded`。
+`tools\ui-*.ps1`、`tools\gui-res.ps1`：早期版本核对界面文案与布局的脚本，保留作历史参考。
 
-如果反馈是"慢"而不是"不动"，先对照 [TIMINGS.md](TIMINGS.md) 的基线再判断是否异常。
-
-结论的证据等级（实测 / 仅代码级 / 已撤回）见 [EVIDENCE.md](EVIDENCE.md)；
-锁屏、拔插、多屏等**未人工确认**的条目见 [PROJECT-STATUS.md](PROJECT-STATUS.md)。
