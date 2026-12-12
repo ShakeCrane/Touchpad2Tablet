@@ -3042,6 +3042,12 @@ public partial class MainWindow : Window
     /// Renders the one-time note: a corrupt profile, a fresh install, or an install never proven to work.
     /// Re-run after a device refresh, so a first launch that found no touchpad still explains itself later.
     /// </summary>
+    /// <summary>
+    /// This note used to restate readiness ("已经准备好了：使用…，白名单里已有 osu!") next to the card at the top of
+    /// the page that already says what to do next. Two sentences saying almost the same thing is exactly what made
+    /// the first screen confusing, so the note now only appears for the two states the top card cannot express:
+    /// a profile that could not be read, and a forced safe mode.
+    /// </summary>
     private void UpdateFirstRunNote()
     {
         if (FirstRunText is null || _firstRunNoteDone)
@@ -3054,57 +3060,21 @@ public partial class MainWindow : Window
 
         if (SettingsStore.ProfileCorrupt)
         {
-            FirstRunText.Text = "配置无法读取，已使用默认值；原文件备份为 settings.json.bak。"
-                + "需要的话在「手感」页重新选一次触摸板。";
+            FirstRunText.Text = "配置无法读取，已使用默认值；原文件保留为 settings.json.bak。"
+                + "需要的话在「诊断」页重新选一次触摸板。";
             FirstRunText.Visibility = Visibility.Visible;
             return;
         }
 
-        if ((!_settings.WasCreated && _settings.FirstRunAcknowledged) || SettingsStore.ForceSafeMode)
-            return;
-
-        if (SelectedDevice is not { } device)
+        if (SettingsStore.ForceSafeMode)
         {
-            // Only say "nothing found" once an enumeration has actually run, otherwise every fresh install
-            // briefly shows it before the device list is ready.
-            if (!_devicesEnumerated)
-                return;
-
-            FirstRunText.Text = "还没发现 Precision Touchpad：确认触摸板在 Windows 设置里可用，"
-                + "或到「诊断」页生成报告看是哪一步被拒。";
+            FirstRunText.Text = "安全模式：忽略了已保存的映射与点击设置，其余设置照常。";
             FirstRunText.Visibility = Visibility.Visible;
             return;
         }
 
-        var identity = device.Width.HasValue && device.Height.HasValue
-            ? $"{device.Name} [{device.Vendor:X4}:{device.Product:X4}] · "
-              + $"{device.Width.Value:F0}×{device.Height.Value:F0} mm"
-            : $"{device.Name} [{device.Vendor:X4}:{device.Product:X4}]";
-
-        // What "ready" means depends on the activation mode and on the whitelist's actual contents: claiming
-        // "osu! is whitelisted" while the app is in blacklist or always-off mode was simply false.
-        var mode = ActivationPolicy.Normalize(_settings.ActivationMode);
-        var whitelistHasOsu = _settings.WhitelistApplications
-            .Any(app => app.Contains("osu", StringComparison.OrdinalIgnoreCase));
-
-        var modeNote = mode switch
-        {
-            ActivationPolicy.AlwaysOn => "当前是「总是开启」",
-            ActivationPolicy.Whitelist when whitelistHasOsu => "白名单里已有 osu!",
-            ActivationPolicy.Whitelist => "但白名单里还没有 osu!，在开始页添加后才会生效",
-            ActivationPolicy.Blacklist => "当前是黑名单模式（除黑名单外都会生效）",
-            ActivationPolicy.AlwaysOff => "当前是「始终关闭」，要在开始页切换模式才会生效",
-            _ => ""
-        };
-
-        var driverMissing = _settings.OutputBackend == "tablet" && VirtualTabletBackend.ClientPath is null;
-        FirstRunText.Text = driverMissing
-            ? $"已经认出「{identity}」，但还差一步：先按上面的提示安装虚拟数位板驱动，再打开游戏。"
-            : mode == ActivationPolicy.AlwaysOff
-                ? $"已经认出「{identity}」。{modeNote}。"
-                : $"已经准备好了：使用「{identity}」，{modeNote}，打开游戏就会生效。想改映射就在「手感」页调。";
-
-        FirstRunText.Visibility = Visibility.Visible;
+        if (FirstRunText.Visibility != Visibility.Collapsed)
+            FirstRunText.Visibility = Visibility.Collapsed;
     }
 
     /// <summary>
