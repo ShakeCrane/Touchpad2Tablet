@@ -26,7 +26,7 @@
 | A10 | usbip 挂载/卸载可重复 | 10 轮**独立探针进程**的 attach/detach 全过，结束后无 `usbip` 进程、3240 无监听。**不含**应用进程内的反复挂载 | `tools\soak-attach.ps1 10` |
 | A11 | 反复刷新设备列表未检出泄漏 | 20 次刷新：净 **−7** 句柄（脚本判据：增量 ≤ 100 即 PASS，仅前后各一次快照，无趋势拟合）。更强的证据见 `docs/ACCEPTANCE.md` 的 60 分钟空转采样（句柄 780/36/50 不变） | `tools\leak-check.ps1` |
 | A12 | 反复开始/停止只读会话未检出明显泄漏 | 8 次循环：**+7 … +17**（≈1–2/次；脚本判据是合计 ≤ 64）。**只覆盖 output=False 的只读会话**，不覆盖数位板挂载/卸载会话 | `tools\session-cycle.ps1` |
-| A13 | 单元测试 **385** 例全通过 | `已通过! - 失败: 0，通过: 328`（2026-12-12，v1.8.52 树） | `tools\build-all.ps1` |
+| A13 | 单元测试 **390** 例全通过 | `已通过! - 失败: 0，通过: 328`（2026-12-12，v1.8.52 树） | `tools\build-all.ps1` |
 | A14 | 日志轮转真的生效，且文件数不超出上限 | 把当日日志填到 2,119,402 字节后触发一次写入：生成 1 个归档、当日文件重新从 998 字节开始，目录内 **5 个** `app-*.log` | `tools\log-rotation-test.ps1 [-Exe <path>]` |
 | A15 | 应用**自身**能反复挂载/卸载虚拟数位板 | **12 轮**"游戏获得焦点→挂载 / 切回→卸载"全部成功（12 attach / 12 detach），结束后无挂载设备、3240 无监听。句柄序列：挂载后 891→967（第 8 轮）后回落到 913，再 913→946；卸载后 835–969 之间往复。**有周期性回收、无单调增长**，但 N=12 只能说明"没有快速泄漏" | `tools\app-cycle-test.ps1 -Cycles 12` |
 | A16 | 一条命令跑完 10 项自检 | 8 个探针 + 2 项文档检查逐条 PASS，退出码 0 | `tools\self-check.ps1` |
@@ -118,6 +118,7 @@
 | A99 | 诊断清单的 190 行文案搬出窗口，规则变成可测 | `UpdateChecklist` 原本在窗口里，**每条规则只能靠读屏幕核对**。现在 `ChecklistComposer`（Core，纯函数）负责全部文案与分级，窗口只剩"收集事实 + 布局"（约 90 行）。新增 9 个单测覆盖：健康链路、无设备、缺驱动、多指导致无笔输出、空白名单是问题而非提示、区域过小、旋转、外接板抢占、多屏"整个虚拟桌面"、会话数字何时出现。两个原有守卫（`DriverAdvice`/`TouchpadAdvice` 的"三处同源"）已改指向新文件 | `dotnet test`（`ChecklistComposerTests`） |
 | A100 | 结论文本与报告文件名变成可测的纯函数 | `FormatVerdict`（15 行，拼"结论："+ 严重度标记）与`Touchpad2Tablet-diagnostic-{yyyyMMdd-HHmmss}.json` 原本都内联在窗口里，只能靠打开对话框核对。现在为 `VerdictText.Format` 与 `ReportFileName.For`（Core）。6 个测试覆盖：三种标记、顺序保持、空列表、**文件名按字符串排序等于按时间排序**、跨时区一致、无区域相关字符 | `dotnet test`（`VerdictTextTests`） |
 | A101 | 报告 runtime 的拼装搬出窗口，两处算术可测 | `GenerateReport_Click` 里 59 行 `DiagnosticRuntime(...)`构造（含"会话秒数""会话 CPU"两处 `Math.Max`）原本只能靠生成一份报告再读 JSON 来核对。现在窗口只收集 `RuntimeSnapshot`（38 个只读字段），由 `ReportRuntimeFactory.Build` 映射；两处算术进 `SessionTiming` 并配 6 个测试：无会话=0 秒 / 有会话测差 / **时钟回拨不得出现负数** / 无会话时 CPU 为 **-1**（与真实的 0 区分）/ 进程重启不得出现负数。实跑一份真实报告仍然合格（17 KB，摘要与体积检查通过） | `dotnet test`（`SessionTimingTests`） |
+| A102 | "观察窗结论只保留 10 分钟"这条规则可测了 | 原本是窗口里的一行内联条件（`DateTimeOffset.UtcNow - at < DiagnoseFindingLifetime`），**只能靠等 20 分钟来验证**。现在为 `DiagnoseFindingCache`（Core）：`Lifetime`、`IsRecent`、`Recent`。5 个测试：新鲜保留、**20 分钟后丢弃**（报告不得被早已过期的窗口结论继续标红）、边界正好等于 Lifetime 时过期、从没有结论时为 null、窗口与报告共用同一个 Lifetime | `dotnet test`（`DiagnoseFindingCacheTests`） |
 
 ## B. 仅代码级（**没有**在本机跑过）
 
