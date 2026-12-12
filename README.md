@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| 版本 | **v1.8.98**（安装程序 + 虚拟数位板后端；详见发布页） |
+| 版本 | **v1.8.99**（安装程序 + 虚拟数位板后端；详见发布页） |
 | 平台 | Windows 10 / 11 x64（Windows 11 26200 实测） |
 | 运行方式 | 单文件自包含 exe，无需安装 .NET；日常使用不需要管理员权限 |
 | 许可 | **MIT**，免费开源；第三方组件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
@@ -323,6 +323,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 
 ## 发布说明（按版本）
 
+- [docs/RELEASE-NOTES-v1.8.99.md](docs/RELEASE-NOTES-v1.8.99.md) — 四个文档硬数字与代码常量互相核对，附反向验证
 - [docs/RELEASE-NOTES-v1.8.98.md](docs/RELEASE-NOTES-v1.8.98.md) — 没装驱动时报告会直说（`driver-missing`），干净机器不再"看起来没问题"
 - [docs/RELEASE-NOTES-v1.8.97.md](docs/RELEASE-NOTES-v1.8.97.md) — 把四类厂商差异写成测试：单指计数 0、计数重复、扫描拆两份、slot 不从 0 开始
 - [docs/RELEASE-NOTES-v1.8.96.md](docs/RELEASE-NOTES-v1.8.96.md) — 拔插自愈的规则抽出来可测，并让日志说出"还在重试"
