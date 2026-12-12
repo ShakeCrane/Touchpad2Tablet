@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| 版本 | **v1.12.7**（安装程序 + 虚拟数位板后端；详见发布页） |
+| 版本 | **v1.12.8**（安装程序 + 虚拟数位板后端；详见发布页） |
 | 平台 | Windows 10 / 11 x64（Windows 11 26200 实测） |
 | 运行方式 | 单文件自包含 exe，无需安装 .NET；日常使用不需要管理员权限 |
 | 许可 | **MIT**，免费开源；第三方组件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
@@ -325,6 +325,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 
 ## 发布说明（按版本）
 
+- [docs/RELEASE-NOTES-v1.12.8.md](docs/RELEASE-NOTES-v1.12.8.md) — 「最长间隔」有了可对照的基准（125 Hz → 8 ms）
 - [docs/RELEASE-NOTES-v1.12.7.md](docs/RELEASE-NOTES-v1.12.7.md) — 诊断页显示本次会话的帧数、写笔次数与最长间隔
 - [docs/RELEASE-NOTES-v1.12.6.md](docs/RELEASE-NOTES-v1.12.6.md) — 报告自带 10 条字段解释（schema 16）
 - [docs/RELEASE-NOTES-v1.12.5.md](docs/RELEASE-NOTES-v1.12.5.md) — 状态栏消息 8 秒后自动消失，不再跨页签挂着

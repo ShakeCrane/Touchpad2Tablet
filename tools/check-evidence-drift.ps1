@@ -86,6 +86,7 @@ $codeNumbers = @{
     LogMegabytes = [regex]::Match($appSource, 'MaxBytes\s*=\s*(\d+)\s*\*\s*1024\s*\*\s*1024').Groups[1].Value
     RetrySeconds = [regex]::Match($recoverySource, 'FromSeconds\((\d+)\)').Groups[1].Value
     DiagnoseMinutes = [regex]::Match($windowSource, 'DiagnoseFindingLifetime = TimeSpan\.FromMinutes\((\d+)\)').Groups[1].Value
+    SlowWriteMilliseconds = [regex]::Match($windowSource, 'SlowPenWriteMilliseconds = (\d+)').Groups[1].Value
 }
 
 $docsAll = ''
@@ -100,6 +101,7 @@ $docNumbers = @{
     LogMegabytes    = @{ Pattern = '填到\s*(\d+)\s*MB|(\d+)MB 后'; What = 'log size cap' }
     RetrySeconds    = @{ Pattern = '每\s*(\d+)\s*秒'; What = 'recovery interval' }
     DiagnoseMinutes = @{ Pattern = '(\d+)\s*分钟'; What = 'diagnose lifetime' }
+    SlowWriteMilliseconds = @{ Pattern = '超过\s*(\d+)\s*ms'; What = 'slow write threshold' }
 }
 
 $numberProblems = @()
