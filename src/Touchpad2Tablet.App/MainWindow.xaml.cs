@@ -51,6 +51,7 @@ public partial class MainWindow : Window
     /// <summary>Frames in the current session that decoded to no contact at all.</summary>
     private long _emptyFrames;
     private long _rawReportBase;
+    private long _declaredMismatchBase;
     private long _penWrites;
     private long _lastTracedReportTick;
     private readonly DispatcherTimer _statsTimer = new() { Interval = TimeSpan.FromSeconds(2) };
@@ -1583,6 +1584,7 @@ public partial class MainWindow : Window
         Interlocked.Exchange(ref _emptyFrames, 0);
         Interlocked.Exchange(ref _penWrites, 0);
         _rawReportBase = _receiver?.RawReportCount ?? 0;
+        _declaredMismatchBase = _devices.Sum(device => device.Frames.DeclaredCountMismatches);
         _lastStatsFrames = 0;
         _lastStatsPenWrites = 0;
         _statsTimer.Start();
@@ -2565,7 +2567,9 @@ public partial class MainWindow : Window
             NoMatchingSlots = devices.Sum(device => device.NoMatchingSlots),
             NoContactCountValue = devices.Sum(device => device.NoContactCountValue),
             SlotValueMissing = devices.Sum(device => device.SlotValueMissing),
-            DeclaredCountMismatches = devices.Sum(device => device.Frames.DeclaredCountMismatches),
+            // Session-scoped like the rest: a lifetime total would keep telling a new session about the past.
+            DeclaredCountMismatches = Math.Max(0,
+                devices.Sum(device => device.Frames.DeclaredCountMismatches) - _declaredMismatchBase),
             PenWrites = Interlocked.Read(ref _penWrites),
             HasConfidenceField = devices.Any(device =>
                 device.Fields.Any(field => field.Page == 0x0D && field.Usage == 0x47 && field.Button)),

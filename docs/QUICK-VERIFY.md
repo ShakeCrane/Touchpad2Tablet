@@ -153,7 +153,8 @@ powershell -ExecutionPolicy Bypass -File tools\self-check.ps1 -IncludeAppCycle
 |---|---|
 | `tools\verify-verdict-negative.ps1` | 故意改坏一个事实，确认自洽检查会报错 |
 | `tools\hygiene-negative-test.ps1` | 故意写回被禁止的代码模式，确认源码卫生测试会失败 |
-| `tools\drift-negative-test.ps1` | 故意把文档里的数字改错，确认漂移检查会报出来 |
+| `tools\drift-negative-test.ps1` |
+| `tools\verdict-doc-negative.ps1` | 从文档里删掉一条结论代码，确认"结论必须被记录"的测试会失败 | 故意把文档里的数字改错，确认漂移检查会报出来 |
 
 ### F. 构建与其它（不参与验证流程）
 

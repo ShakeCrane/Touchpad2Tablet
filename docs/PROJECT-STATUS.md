@@ -95,6 +95,34 @@ osu!lazer，也可用于任何接受 Windows HID 笔的程序。托盘常驻，�
 | `framesWithNoContacts == frames` 或出现 `never-in-contact` | **设备在报但没触点** → 触点解码 |
 | 以上都正常、游戏仍不动 | **游戏侧** → 后端 / lazer 的 Tablet 设置 / 原始输入 |
 
+## 4.6 结论代码与它的计数器
+
+每条结论都必须回答一个问题：**哪个计数器能让它亮？** 答不出来的规则就是"死规则"——
+它让人以为监控覆盖了某个场景，实际永远沉默（v1.8.67–v1.8.68 修掉过两条）。
+
+| 代码 | 级别 | 让它亮的数据 | 本机可达 |
+|---|---|---|---|
+| `raw-input-registration-failed` | high | `RegistrationAttempted && !RegistrationSucceeded` | 可达（注册失败时） |
+| `receiver-start-failed` | high | `ReceiverStartupError` 非空 | 可达（端口被占时） |
+| `input-error` | high | `LastInputError` 非空 | 可达 |
+| `no-touchpad` | high | `DevicesAccepted == 0` | 可达（禁用触摸板） |
+| `no-raw-reports` | high | 只读测试 + 采集 + `RawReports == 0` + ≥15 s | 可达（B8 同源） |
+| `decode-failed` | high | `RawReports > 0 && FramesDecoded == 0` | 需真设备解不出（B8） |
+| `never-in-contact` | high | 只读测试 + 帧 >0 且**全部无触点** + 无笔写入 + ≥15 s | 可达 |
+| `emergency-paused` | high | `EmergencyPaused && Capturing && !TestListening` | 可达（Ctrl+Alt+F12） |
+| `not-activated` | info / medium | 运行模式与前台匹配情况 | 一直可达 |
+| `count-mismatch` | info | 本会话声明计数与实测不符 > 0 且帧 > 0 | 可达 |
+| `vmulti-backend` | info | `OutputBackend == "vmulti"` | 一直可达 |
+| `tablet-not-mounted` | medium | 采集 + 服务在用 + 非只读 + 数位板后端 + 未挂载 | 可达（端口冲突降级） |
+| `no-mouse-filter` | medium | 无过滤 + 采集 + 非只读 + 数位板后端 | 可达（钩子装不上） |
+| `backend-fallback` | info | `EffectiveBackend` 与配置不符 | 可达（降级时） |
+| `gate-unexplained` | medium | 过滤拦下数 > 已知理由之和 | 需新增未计数路径（B9） |
+| `stale-sample` | medium | `SampleStale`（样本来自已结束会话） | 可达 |
+| `healthy` | info | 以上都不成立 | 一直可达 |
+
+**审这条表的方法**：新增一条结论时，先在"让它亮的数据"这一列写出来；
+如果写不出来（或那一列在 `BuildLiveFacts` 里没被赋值），这条结论不该存在。
+
 ## 5. 已知限制（不是 bug，是边界）
 
 - **没有真实压感**：触摸板只给坐标与接触状态，压力是数字常量（lazer 里可当"按下阈值"用，不是笔压）；
@@ -129,7 +157,7 @@ osu!lazer，也可用于任何接受 Windows HID 笔的程序。托盘常驻，�
 - **用户级安装器**（`tools/install-app.ps1`）：装到 `%LOCALAPPDATA%\Programs`、建开始菜单快捷方式、
   登记卸载条目；全程不需要管理员权限；
 - **可选驱动**（`tools/install-virtual-tablet.ps1`）：锁定版本 + SHA-256 + Authenticode 校验后安装；
-- **CI**：GitHub Actions `windows-latest` 上跑 203 个单测 → 自包含发布 → 打包，并由 tag 触发 Release；
+- **CI**：GitHub Actions `windows-latest` 上跑 205 个单测 → 自包含发布 → 打包，并由 tag 触发 Release；
 - 每个发布的 zip 都有 SHA-256（写在发布页正文末尾）。
 
 ## 8. 我们**不**声称
