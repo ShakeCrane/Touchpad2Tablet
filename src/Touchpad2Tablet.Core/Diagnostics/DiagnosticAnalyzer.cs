@@ -15,6 +15,9 @@ public sealed record DiagnosticFacts
     public int RegistrationWin32Error { get; init; }
 
     public bool Capturing { get; init; }
+
+    /// <summary>Configured activation mode ("AlwaysOn" / "Whitelist" / "Blacklist" / "AlwaysOff").</summary>
+    public string ActivationMode { get; init; } = "";
     public bool ServiceActive { get; init; }
     public bool TestListening { get; init; }
     public bool EmergencyPaused { get; init; }
@@ -120,9 +123,27 @@ public static class DiagnosticAnalyzer
 
         if (!facts.Capturing && !facts.ServiceActive && !facts.TestListening)
         {
-            findings.Add(new(Medium, "not-activated",
-                "当前没有在采集：前台程序不在白名单里。打开游戏就会生效；想先确认触点能不能进来，就点下面的按钮。",
-                Actions.StartTouchTest));
+            // The message used to explain every idle state as "the foreground is not whitelisted", which is wrong
+            // for "always off" (the user turned it off) and for a blacklist hit (the foreground is excluded).
+            var mode = facts.ActivationMode ?? "";
+            if (mode.Equals("AlwaysOff", StringComparison.OrdinalIgnoreCase))
+            {
+                findings.Add(new(Info, "not-activated",
+                    "当前是「始终关闭」：这是设置里的选择，所以不会采集。要生效请在开始页切到白名单或始终开启。"));
+            }
+            else if (mode.Equals("Blacklist", StringComparison.OrdinalIgnoreCase))
+            {
+                findings.Add(new(Medium, "not-activated",
+                    "当前没有在采集：前台程序在黑名单里。把它从黑名单移除就会生效；"
+                    + "想先确认触点能不能进来，就点下面的按钮。",
+                    Actions.StartTouchTest));
+            }
+            else
+            {
+                findings.Add(new(Medium, "not-activated",
+                    "当前没有在采集：前台程序不在白名单里。打开游戏就会生效；想先确认触点能不能进来，就点下面的按钮。",
+                    Actions.StartTouchTest));
+            }
         }
 
         if (facts.DevicesAccepted == 0)

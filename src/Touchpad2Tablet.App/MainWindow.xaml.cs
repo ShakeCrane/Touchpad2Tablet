@@ -2523,6 +2523,7 @@ public partial class MainWindow : Window
             RegistrationWin32Error = TouchpadReceiver.LastRegistration.Win32Error,
 
             Capturing = _receiver is not null,
+            ActivationMode = _settings.ActivationMode,
             ServiceActive = _serviceActive,
             TestListening = _testListening,
             EmergencyPaused = !TouchpadControl.Enabled,
