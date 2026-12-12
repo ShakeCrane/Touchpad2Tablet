@@ -80,6 +80,15 @@ public partial class MainWindow : Window
 
     /// <summary>Set by a multi-touch frame: the next press must come from a clean single finger.</summary>
     private bool _penAwaitCleanContact;
+
+    /// <summary>
+    /// Tick when the current lift was deferred, or <see cref="long.MinValue"/>. Touch-clicks mode waits a moment
+    /// before lifting so that one stray empty frame in the middle of a stroke does not become a click.
+    /// </summary>
+    private long _liftDeferredAtTick = long.MinValue;
+
+    /// <summary>Fires when a deferred lift is confirmed; created on demand and stopped after each use.</summary>
+    private DispatcherTimer? _liftTimer;
     /// <summary>Set when the touchpad reported its own removal; cleared by a device refresh.</summary>
     private bool _deviceRemoved;
     private string? _lastInputError;
@@ -1795,6 +1804,65 @@ public partial class MainWindow : Window
     /// to the next position - predictable - instead of a curved approximation that overshoots on fast flicks.
     /// The stale-contact watchdog (see <see cref="CheckStaleContact"/>) is the only timing rule on this path.
     /// </summary>
+    /// <summary>
+    /// Holds the lift back for one frame's worth of time. Returns true when the lift was deferred, in which case the
+    /// caller must not release anything yet; the timer releases the pen if no contact returns.
+    /// </summary>
+    private bool TryDeferLift()
+    {
+        // Nothing is pressed, or the compatibility pen was already released by the stale-contact watchdog:
+        // there is no lift to defer.
+        if (_liftDeferredAtTick != long.MinValue || _penHeldStale)
+            return false;
+
+        if (Interlocked.Read(ref _penWrites) == 0)
+            return false;
+
+        _liftDeferredAtTick = Environment.TickCount64;
+
+        _liftTimer ??= CreateLiftTimer();
+        _liftTimer.Stop();
+        _liftTimer.Start();
+        return true;
+    }
+
+    private DispatcherTimer CreateLiftTimer()
+    {
+        var timer = new DispatcherTimer(DispatcherPriority.Send)
+        {
+            Interval = TimeSpan.FromMilliseconds(LiftDebounce.ConfirmationMilliseconds)
+        };
+
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            if (!LiftDebounce.Confirmed(_liftDeferredAtTick, Environment.TickCount64))
+                return;
+
+            _liftDeferredAtTick = long.MinValue;
+            ApplyLift();
+        };
+
+        return timer;
+    }
+
+    /// <summary>Whatever "lift" means for the current backend, in one place.</summary>
+    private void ApplyLift()
+    {
+        if (_tablet is { IsRunning: true } tabletOnLift && _tabletHasPosition)
+            tabletOnLift.Hover(_tabletX, _tabletY);
+        else
+        {
+            _tablet?.Release();
+            if (SettingsStore.TraceReports)
+                AppLog.Write("tablet report: out of range");
+        }
+
+        _vmultiOutput?.Release();
+        _mouseGate?.ReleasePen();
+        _penClicks.TryEndContact(out _, out _);
+    }
+
     private void Receiver_FrameCore(TouchFrame frame)
     {
         Interlocked.Increment(ref _frameCount);
@@ -1825,6 +1893,9 @@ public partial class MainWindow : Window
                 {
                     _penContactId = points[0].Id;
                     _penAwaitCleanContact = false;
+                    // The contact came back before the lift was confirmed: nothing was ever released, so a
+                    // stroke that flickers through an empty frame stays one stroke.
+                    _liftDeferredAtTick = long.MinValue;
                     var mapped = CoordinateMapper.Map(points[0], _settings);
                     var tipDown = _penClicks.OnFrame(mapped.X, mapped.Y);
 
@@ -1889,6 +1960,9 @@ public partial class MainWindow : Window
                 }
                 else
                 {
+                    if (LiftDebounce.Applies(_settings.TipDownOnContact) && TryDeferLift())
+                        return;
+
                     // A pen that is not pressing must not keep a finger bound: the next press has to be a clean one.
                     if (points.Length > 1)
                         _penAwaitCleanContact = true;
