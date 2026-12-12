@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| 版本 | **v1.10.1**（安装程序 + 虚拟数位板后端；详见发布页） |
+| 版本 | **v1.10.2**（安装程序 + 虚拟数位板后端；详见发布页） |
 | 平台 | Windows 10 / 11 x64（Windows 11 26200 实测） |
 | 运行方式 | 单文件自包含 exe，无需安装 .NET；日常使用不需要管理员权限 |
 | 许可 | **MIT**，免费开源；第三方组件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
@@ -324,6 +324,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 
 ## 发布说明（按版本）
 
+- [docs/RELEASE-NOTES-v1.10.2.md](docs/RELEASE-NOTES-v1.10.2.md) — 切区域预设时不再可能出现一帧"新左边界 + 旧宽度"的瞬移
 - [docs/RELEASE-NOTES-v1.10.1.md](docs/RELEASE-NOTES-v1.10.1.md) — 手指静止不再被当成掉帧：一秒只记日志、三十秒才抬笔
 - [docs/RELEASE-NOTES-v1.10.0.md](docs/RELEASE-NOTES-v1.10.0.md) — 笔画中间的空帧不再把一笔切成两段（接触即点击不再多一次点击）
 - [docs/RELEASE-NOTES-v1.9.9.md](docs/RELEASE-NOTES-v1.9.9.md) — 笔会记住按在哪根手指上：多指擦过之后不再误按到剩下的手指

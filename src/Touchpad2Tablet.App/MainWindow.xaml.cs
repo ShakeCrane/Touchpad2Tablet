@@ -75,6 +75,12 @@ public partial class MainWindow : Window
     private long _lastPenWriteTick;
     private bool _penHeldStale;
 
+    /// <summary>
+    /// The area and transforms the frame path maps with, replaced as a whole on every change.
+    /// Reading the four settings fields individually raced the UI thread; this does not.
+    /// </summary>
+    private AreaSnapshot _areaSnapshot;
+
     /// <summary>The contact the pen is currently pressing on; null means "no finger bound".</summary>
     private uint? _penContactId;
 
@@ -347,6 +353,9 @@ public partial class MainWindow : Window
 
     private void LoadSettings()
     {
+        // Published before anything can produce a frame: an update happens on every SaveSettings too, but the
+        // first frame must never map against an empty area.
+
         _loading = true;
         StartupCheckBox.IsChecked = StartupManager.IsEnabled();
         _settings.StartWithWindows = StartupCheckBox.IsChecked == true;
@@ -383,6 +392,9 @@ public partial class MainWindow : Window
         UpdateAreaPreview();
         UpdateBackendDetail();
         _loading = false;
+
+        // Seeded before any frame can arrive, and refreshed on every SaveSettings.
+        _areaSnapshot = CoordinateMapper.Snapshot(_settings);
     }
 
     private void MainWindow_Loaded(object sender, RoutedEventArgs e)
@@ -1465,6 +1477,9 @@ public partial class MainWindow : Window
     {
         _settingsDirty = true;
 
+        // One write of one immutable value: the frame thread either sees the old area or the new one.
+        _areaSnapshot = CoordinateMapper.Snapshot(_settings);
+
         // Coalesce bursts: dragging a slider fires ValueChanged dozens of times per second, and a save is a
         // directory check, a backup copy, a write and a move - tens of milliseconds of synchronous disk work
         // on the UI thread. The in-memory settings are always current; only the file lags, and Closing
@@ -1899,7 +1914,7 @@ public partial class MainWindow : Window
                     // The contact came back before the lift was confirmed: nothing was ever released, so a
                     // stroke that flickers through an empty frame stays one stroke.
                     _liftDeferredAtTick = long.MinValue;
-                    var mapped = CoordinateMapper.Map(points[0], _settings);
+                    var mapped = CoordinateMapper.Map(points[0], _areaSnapshot);
                     var tipDown = _penClicks.OnFrame(mapped.X, mapped.Y);
 
                     // VMulti/OS absolute input spans the whole virtual desktop, so restricting the pen to
