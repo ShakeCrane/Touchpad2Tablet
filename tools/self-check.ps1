@@ -15,6 +15,9 @@
 param(
     # Skip the probes that need a virtual device to be attached (useful on a locked-down machine).
     [switch]$SkipDevices,
+    # Opt-in stages: they change machine state (a log file, the app settings), so they are not in the default run.
+    [switch]$IncludeLogRotation,
+    [switch]$IncludeAppCycle,
     # Reuse the probes already in bin\Release instead of rebuilding them.
     [switch]$SkipBuild
 )
@@ -88,6 +91,33 @@ foreach ($check in $checks)
 }
 
 $results | Format-Table -AutoSize -Wrap
+
+# Optional stages the probe binaries cannot cover.
+if ($IncludeLogRotation)
+{
+    Write-Host 'running: log rotation...'
+    $rotationOutput = & (Join-Path $PSScriptRoot 'log-rotation-test.ps1') 2>&1 | Out-String
+    $rotationOk = $LASTEXITCODE -eq 0
+    $rotationLine = ($rotationOutput -split "`r?`n" | Where-Object { $_ -match 'rotation verified' } | Select-Object -Last 1)
+    $results += [pscustomobject]@{
+        Check  = 'log rotation'
+        Result = if ($rotationOk) { 'PASS' } else { 'FAIL' }
+        Detail = ("$rotationLine").Trim()
+    }
+}
+
+if ($IncludeAppCycle)
+{
+    Write-Host 'running: app attach cycles...'
+    $cycleOutput = & (Join-Path $PSScriptRoot 'app-cycle-test.ps1') -Cycles 4 2>&1 | Out-String
+    $cycleOk = $LASTEXITCODE -eq 0
+    $cycleLine = ($cycleOutput -split "`r?`n" | Where-Object { $_ -match 'cycles:' } | Select-Object -Last 1)
+    $results += [pscustomobject]@{
+        Check  = 'app attach cycles'
+        Result = if ($cycleOk) { 'PASS' } else { 'FAIL' }
+        Detail = ("$cycleLine").Trim()
+    }
+}
 
 if ($results.Count -eq 0)
 {
