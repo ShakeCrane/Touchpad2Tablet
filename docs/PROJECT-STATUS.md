@@ -206,7 +206,7 @@ osu!lazer，也可用于任何接受 Windows HID 笔的程序。托盘常驻，�
 - **用户级安装器**（`tools/install-app.ps1`）：装到 `%LOCALAPPDATA%\Programs`、建开始菜单快捷方式、
   登记卸载条目；全程不需要管理员权限；
 - **可选驱动**（`tools/install-virtual-tablet.ps1`）：锁定版本 + SHA-256 + Authenticode 校验后安装；
-- **CI**：GitHub Actions `windows-latest` 上跑 217 个单测 → 自包含发布 → 打包，并由 tag 触发 Release；
+- **CI**：GitHub Actions `windows-latest` 上跑 218 个单测 → 自包含发布 → 打包，并由 tag 触发 Release；
 - 每个发布的 zip 都有 SHA-256（写在发布页正文末尾）。
 
 ## 8. 我们**不**声称
