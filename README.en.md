@@ -52,6 +52,13 @@ Activation rules (always on / whitelist / blacklist / always off)
 |---|---|---|---|
 | **VMulti pen** | no USB/IP driver, but a signed `vmulti` driver is still needed once (one admin prompt) | Absolute pen input; osu!stable and lazer both receive it; no drag in menus | lazer's Tablet settings stay empty (it only accepts devices from its embedded OTD list) |
 | **Virtual tablet** (USB/IP, default) | per-area mapping, rotation and pressure thresholds in lazer | lazer detects it as `Waltop Slim Tablet 5.8"` and its Tablet page works | signed USB/IP driver plus one admin prompt |
+  **This is not an anti-cheat bypass**: the app only reads HID reports from your touchpad and emits
+  standard pen input; it does not read game memory, inject into processes, or modify game files.
+
+**Do I need to install a driver?** Yes, once: the default backend (virtual tablet) needs a signed
+driver, and so does the pen backend. If it is missing, the first page shows an orange note with an
+"install driver" button - one UAC prompt, no reboot. Without either driver the app still reads the
+touchpad and shows contacts; it just cannot output a pen.
 
 Only one backend runs at a time, and only while the app is active: deactivation lifts the pen and
 unmounts the virtual device immediately.
@@ -234,6 +241,7 @@ listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md): touchpad parsing reu
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — pen report protocol and measurements
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — identity choice, driver route, parameter mapping
 - [docs/research/](docs/research/) — osu!/Windows input-chain research
+- [docs/RELEASE-NOTES-v1.8.36.md](docs/RELEASE-NOTES-v1.8.36.md) - fixed a note that landed inside a code block, answered "do I need a driver", and addressed the anti-cheat question
 - [docs/RELEASE-NOTES-v1.8.35.md](docs/RELEASE-NOTES-v1.8.35.md) - the build section moved to the tail and the three terms are explained where they first appear
 - [docs/RELEASE-NOTES-v1.8.34.md](docs/RELEASE-NOTES-v1.8.34.md) - fixed a factual error about the VMulti driver, added licence and device scope, moved the known limits up
 - [docs/RELEASE-NOTES-v1.8.33.md](docs/RELEASE-NOTES-v1.8.33.md) - a temporary failure no longer rewrites the chosen backend, and the README version cannot drift again
