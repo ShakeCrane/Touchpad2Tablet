@@ -113,7 +113,8 @@ powershell -ExecutionPolicy Bypass -File tools\self-check.ps1 -IncludeAppCycle
 | `tools\verify-gate-report.ps1` | 报告是否带齐鼠标过滤明细 |
 | `tools\artefact-consistency.ps1` | 复制的摘要与诊断报告在共享字段上是否一致 |
 | `tools\check-evidence-drift.ps1` |
-| `tools\check-doc-links.ps1 [-SelfTest]` | 文档里的本地链接是否都还存在；顺带列出没人引用的文档 | 文档里写的数字（报告 schema、单测数）与代码/实测是否一致 |
+| `tools\check-doc-links.ps1 [-SelfTest]` |
+| `tools\acceptance-run.ps1` | 自动跑清单第 2/4/5 步并生成带时间戳的验收记录（会启动游戏） | 文档里的本地链接是否都还存在；顺带列出没人引用的文档 | 文档里写的数字（报告 schema、单测数）与代码/实测是否一致 |
 
 ### B. 长时与资源 —— 会跑很多轮，但不改安装
 
