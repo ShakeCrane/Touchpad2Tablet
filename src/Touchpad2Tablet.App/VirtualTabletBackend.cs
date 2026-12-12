@@ -174,6 +174,11 @@ internal sealed class VirtualTabletBackend : IDisposable
             catch
             {
                 serverBound = false;
+
+                // Start() can fail halfway (the port is taken by a half-dead listener, for example). The instance
+                // then owns a cancellation source and a listening socket that nobody would ever release.
+                try { server.DisposeAsync().AsTask().GetAwaiter().GetResult(); } catch { }
+
                 throw;
             }
 

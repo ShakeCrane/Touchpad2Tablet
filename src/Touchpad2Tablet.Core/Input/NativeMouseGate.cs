@@ -17,6 +17,13 @@ namespace Touchpad2Tablet.Core.Input;
 /// </summary>
 public sealed class NativeMouseGate : IDisposable
 {
+    /// <summary>
+    /// Where the gate's warnings go. Wired to the application log at startup: a leaked global hook is invisible
+    /// until input starts behaving oddly, so the one message about it has to survive a release build.
+    /// </summary>
+    public static Action<string>? Log;
+
+
     private const int WhMouseLl = 14;
     private const uint WmMouseMove = 0x0200;
     private const uint WmLButtonDown = 0x0201;
@@ -296,7 +303,7 @@ public sealed class NativeMouseGate : IDisposable
             {
                 // The hook is still installed and will keep filtering every mouse message. Say so instead of
                 // silently forgetting it - a leaked global hook is invisible until input behaves oddly.
-                Debug.WriteLine($"NativeMouseGate: hook thread did not stop; hook={_hook} still installed");
+                Log?.Invoke($"NativeMouseGate: hook thread did not stop; hook={_hook} still installed");
             }
         }
 
@@ -305,7 +312,7 @@ public sealed class NativeMouseGate : IDisposable
         // Deliberately not disposed: a hook thread that lost the Join race would hit Set() on a
         // disposed event and take the process down. The handle is released with the process.
         // (_ready is a ManualResetEventSlim; leaving it to the GC is the safe choice here.)
-        Debug.WriteLine($"NativeMouseGate disposed: suppressed={SuppressedCount} passed={PassedCount}");
+        Log?.Invoke($"NativeMouseGate disposed: suppressed={SuppressedCount} passed={PassedCount}");;
     }
 
     private delegate IntPtr HookDelegate(int code, IntPtr wParam, IntPtr lParam);
