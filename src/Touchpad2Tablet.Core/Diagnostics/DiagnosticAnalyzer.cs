@@ -54,6 +54,12 @@ public sealed record DiagnosticFacts
 
     /// <summary>Filter counters. Every suppression should be attributable to a reason; a rule below checks it.</summary>
     public long GateSuppressed { get; init; }
+
+    /// <summary>
+    /// Whether the device list has been produced at all. Without this, "no touchpad" also fired during shutdown,
+    /// when the list is empty simply because it was cleared - and sent people hunting the wrong problem.
+    /// </summary>
+    public bool EnumerationRan { get; init; }
     public long GateAwayFromPen { get; init; }
     public long GatePromotedButtons { get; init; }
     public long GateAtPen { get; init; }
@@ -176,7 +182,7 @@ public static class DiagnosticAnalyzer
             }
         }
 
-        if (facts.DevicesAccepted == 0)
+        if (facts.EnumerationRan && facts.DevicesAccepted == 0)
         {
             var reason = string.IsNullOrEmpty(facts.FirstRejectionReason)
                 ? "没有找到任何 Precision Touchpad（0x0D/0x05）设备。"
