@@ -138,6 +138,10 @@ public static class ReportSelfCheck
                         && string.Equals(ReadString(settings, "outputBackend"), "tablet", StringComparison.OrdinalIgnoreCase),
                     $"gateAvailable={ReadBool(runtime, "gateAvailable")} backend={ReadString(settings, "outputBackend")}");
 
+            case "device-disappeared":
+                return (ReadBool(runtime, "deviceRemoved"),
+                    $"deviceRemoved={ReadBool(runtime, "deviceRemoved")}");
+
             case "output-not-connected":
                 return (!ReadBool(runtime, "outputConnected") && ReadBool(runtime, "capturing"),
                     $"outputConnected={ReadBool(runtime, "outputConnected")} capturing={ReadBool(runtime, "capturing")}");
