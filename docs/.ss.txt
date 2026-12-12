@@ -1,0 +1,24 @@
+private void MainWindow_SessionSwitch(object sender, SessionSwitchEventArgs e)
+    {
+        // SystemEvents raises these on a worker thread; every path below touches the window.
+        var reason = e.Reason;
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            switch (reason)
+            {
+                case SessionSwitchReason.SessionLock:
+                case SessionSwitchReason.RemoteDisconnect:
+                case SessionSwitchReason.ConsoleDisconnect:
+                    SuspendForSession(reason.ToString());
+                    break;
+
+                case SessionSwitchReason.SessionUnlock:
+                case SessionSwitchReason.RemoteConnect:
+                case SessionSwitchReason.ConsoleConnect:
+                    ResumeFromSession(reason.ToString());
+                    break;
+            }
+        }));
+    }
+
+    private void MainWindow_PowerModeChange

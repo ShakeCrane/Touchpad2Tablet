@@ -44,7 +44,7 @@
 
 | 看到的 | 说明 | 下一步 |
 |---|---|---|
-| `1.8.94.0` 这类四段号 | 正常 | 继续第 2 步 |
+| `1.8.95.0` 这类四段号 | 正常 | 继续第 2 步 |
 | 报"找不到路径" | 用的是便携版，或装到了别处 | 用便携版：直接看 zip 里那个 exe 的属性；或搜 `Touchpad2Tablet.exe` |
 | 版本号比 Release 页旧 | 装的是旧包 | 重新下载最新 setup 覆盖安装（配置与日志会保留） |
 
@@ -305,7 +305,8 @@ powershell -ExecutionPolicy Bypass -File tools\verify-verdict.ps1 -FromClipboard
 | `tools\multi-monitor-check.ps1` | 打印显示器布局与当前落点；多屏/混合 DPI 验证的准备步骤 |
 | `tools\size-and-startup.ps1` | 启动到窗口可见的耗时与内存（3 次取中位） |
 | `tools\diagnose-action-test.ps1` | 观察窗后首屏按钮是否变成"复制这段结论" |
-| `tools\switch-test.ps1` | 三个命令行开关（`--safe` / `--trace-reports` / `--probe`）是否按文档工作 |
+| `tools\switch-test.ps1` |
+| `tools\lock-unlock-check.ps1 -Mark / -Check` | 锁屏前后取证：进程是否存活、日志有无异常；未锁屏时返回 INCONCLUSIVE | 三个命令行开关（`--safe` / `--trace-reports` / `--probe`）是否按文档工作 |
 
 ### D. 安装与升级 —— 会改动本机安装
 
