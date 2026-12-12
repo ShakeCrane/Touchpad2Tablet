@@ -250,6 +250,11 @@
                                         <TextBlock x:Name="DiagnoseResultText" Margin="0,8,0,0" Visibility="Collapsed"
                                                    TextWrapping="Wrap" FontSize="12"
                                                    Foreground="{StaticResource InkSoft}"/>
+                                        <Button x:Name="DiagnoseCopyButton" Margin="0,6,0,0" Visibility="Collapsed"
+                                                HorizontalAlignment="Left" Style="{StaticResource BaseButton}"
+                                                Height="26" Padding="12,0" FontSize="11.5"
+                                                Content="复制这段结论"
+                                                Click="DiagnoseCopy_Click"/>
                                     </StackPanel>
                                 </Border>
                             </Grid>

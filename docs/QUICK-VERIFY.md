@@ -67,9 +67,13 @@ powershell -ExecutionPolicy Bypass -File tools\self-check.ps1 -IncludeAppCycle
 日志位置：`%LOCALAPPDATA%\Touchpad2Tablet\logs\app-YYYYMMDD.log`
 关键行：`environment:`（环境摘要）、`capture start` / `capture stop`、`activation latency: N ms`、`verdict …`。
 
-## 5. 出问题时生成报告（2 分钟）
+## 5. 出问题时（2 分钟）
 
-「诊断」页 →「生成诊断报告」。报告开头就是**自动结论**（`verdict[]`），后面是完整原始数据。
+**最快的一条路**：首屏点「我摸了，但没反应」→ 30 秒后点「复制这段结论」→ 粘贴到 issue。
+这段只有五行，包含版本、后端与模式、设备、观察窗实测（帧数/帧形状/报告长度）和结论，
+**不含路径与坐标**。
+
+**要完整数据**：「诊断」页 →「生成诊断报告」。报告开头就是自动结论（`verdict[]`），后面是完整原始数据。
 把它和日志一起发出来，绝大多数问题不必再问第二轮。
 
 ---

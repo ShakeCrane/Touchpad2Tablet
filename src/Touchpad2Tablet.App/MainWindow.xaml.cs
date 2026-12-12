@@ -109,6 +109,9 @@ public partial class MainWindow : Window
     private long _diagSingleFrames;
     private long _diagMultiFrames;
 
+    /// <summary>Last observation-window conclusion, ready to paste into an issue.</summary>
+    private string? _diagnoseSummary;
+
     /// <summary>False until the first device enumeration finished; the first-run note waits for it.</summary>
     private bool _devicesEnumerated;
     private string? _liveHintAction;
@@ -2793,6 +2796,9 @@ public partial class MainWindow : Window
 
         DiagnoseResultText.Text = prefix + verdict;
         DiagnoseResultText.Visibility = Visibility.Visible;
+        _diagnoseSummary = BuildDiagnoseSummary(verdict, frames, withContact, shape, reportLength);
+        DiagnoseCopyButton.Visibility = Visibility.Visible;
+        DiagnoseCopyButton.Content = "复制这段结论";
         AppLog.Write($"diagnose window result: frames={frames} framesWithContact={withContact} {shape} "
             + $"reportLength={reportLength?.ToString() ?? "n/a"}");
 
@@ -2804,6 +2810,46 @@ public partial class MainWindow : Window
             if (!_serviceActive)
                 StopCapture();
             _diagnoseStartedSession = false;
+        }
+    }
+
+    /// <summary>
+    /// A few lines a user can paste into an issue without exporting anything: version, backend, mode, device,
+    /// what the window measured, and the conclusion. No coordinates and no paths, like the rest of the app.
+    /// </summary>
+    private string BuildDiagnoseSummary(string verdict, long frames, long withContact, string shape, int? reportLength)
+    {
+        // Same identity the first page shows; the physical size lives in the descriptor string the app formats.
+        var device = SelectedDevice is { } selected
+            ? $"{selected.Name} [{selected.Vendor:X4}:{selected.Product:X4}]"
+            : "no device selected";
+
+        return string.Join(Environment.NewLine, new[]
+        {
+            $"Touchpad2Tablet {typeof(App).Assembly.GetName().Version?.ToString(3)}",
+            $"backend={_settings.OutputBackend} mode={_settings.ActivationMode} suspended={_sessionSuspended}",
+            $"device={device}",
+            $"30s window: frames={frames} framesWithContact={withContact} {shape} reportLength={reportLength?.ToString() ?? "n/a"}",
+            $"verdict={verdict}"
+        });
+    }
+
+    private void DiagnoseCopy_Click(object sender, RoutedEventArgs e)
+    {
+        if (_diagnoseSummary is null)
+            return;
+
+        try
+        {
+            System.Windows.Clipboard.SetText(_diagnoseSummary);
+            DiagnoseCopyButton.Content = "已复制";
+            AppLog.Write("diagnose window summary copied to the clipboard");
+        }
+        catch (Exception ex)
+        {
+            // The clipboard can be locked by another process; say so instead of pretending it worked.
+            DiagnoseCopyButton.Content = "复制失败，请稍后再试";
+            AppLog.Write("diagnose window summary copy failed: " + ex.Message);
         }
     }
 
