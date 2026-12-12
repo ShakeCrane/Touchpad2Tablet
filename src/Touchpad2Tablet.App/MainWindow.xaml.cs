@@ -90,6 +90,12 @@ public partial class MainWindow : Window
     /// <summary>True once the "resting finger" case has been logged, so it appears once per silence.</summary>
     private bool _staleContactNoted;
 
+    /// <summary>A pen write slower than this is worth a log line; anything below is normal device latency.</summary>
+    private const double SlowPenWriteMilliseconds = 4;
+
+    /// <summary>Tick of the last slow-write line, so a stuck device cannot fill the log.</summary>
+    private long _lastSlowWriteLogTick;
+
     /// <summary>
     /// Tick when the current lift was deferred, or <see cref="long.MinValue"/>. Touch-clicks mode waits a moment
     /// before lifting so that one stray empty frame in the middle of a stroke does not become a click.
@@ -1864,6 +1870,25 @@ public partial class MainWindow : Window
         return timer;
     }
 
+    /// <summary>
+    /// A pen write is a synchronous device call on the raw-input thread, so a slow one delays every frame behind it.
+    /// The tablet backend already bounds that with a 16-report queue that drops the oldest; the virtual pen path has
+    /// no queue at all, so a blocked write is only visible if it is said out loud. Rate limited to once a second.
+    /// </summary>
+    private void NoteSlowPenWrite(long elapsedTicks)
+    {
+        var elapsedMs = elapsedTicks * 1000d / Stopwatch.Frequency;
+        if (elapsedMs < SlowPenWriteMilliseconds)
+            return;
+
+        var now = Environment.TickCount64;
+        if (now - _lastSlowWriteLogTick < 1000)
+            return;
+
+        _lastSlowWriteLogTick = now;
+        AppLog.Write($"slow pen write: {elapsedMs:F1} ms (threshold {SlowPenWriteMilliseconds} ms)");
+    }
+
     /// <summary>Whatever "lift" means for the current backend, in one place.</summary>
     private void ApplyLift()
     {
@@ -1943,6 +1968,8 @@ public partial class MainWindow : Window
 
                     if (!_captureStopping && Volatile.Read(ref _publishedSessionId) == sampleGeneration)
                         Volatile.Write(ref _lastPublished, sample);
+                    var writeStarted = Stopwatch.GetTimestamp();
+
                     if (_tablet is { IsRunning: true } tablet)
                     {
                         // The stored pressure is 15-bit (the VMulti pen's range). The tablet report is
@@ -1969,6 +1996,8 @@ public partial class MainWindow : Window
                         var outY = (ushort)Math.Round(Math.Clamp(mappedForOutput.Y, 0d, 1d) * 32767d);
                         output!.SendPen(outX, outY, tipDown, tipDown ? (ushort)_settings.PenPressure : (ushort)0);
                     }
+                    NoteSlowPenWrite(Stopwatch.GetTimestamp() - writeStarted);
+
                     TouchpadControl.NotifyAbsoluteOutput();
                     UpdateGate(gateMapped);
                     _lastPenWriteTick = Environment.TickCount64;
