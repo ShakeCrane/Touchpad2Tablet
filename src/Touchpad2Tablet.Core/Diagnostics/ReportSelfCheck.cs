@@ -102,6 +102,15 @@ public static class ReportSelfCheck
                 return (ReadBool(runtime, "emergencyPaused") && ReadBool(runtime, "capturing"),
                     $"emergencyPaused={ReadBool(runtime, "emergencyPaused")} capturing={ReadBool(runtime, "capturing")}");
 
+            case "backend-fallback":
+            {
+                var effective = runtime.TryGetProperty("effectiveBackend", out var eff) ? eff.GetString() ?? "" : "";
+                var configured = ReadString(settings, "outputBackend");
+                return (!string.IsNullOrEmpty(effective)
+                        && !string.Equals(effective, configured, StringComparison.OrdinalIgnoreCase),
+                    $"configured={configured} effective={effective}");
+            }
+
             case "vmulti-backend":
                 return (string.Equals(ReadString(settings, "outputBackend"), "vmulti", StringComparison.OrdinalIgnoreCase),
                     $"outputBackend={ReadString(settings, "outputBackend")}");

@@ -2532,6 +2532,7 @@ public partial class MainWindow : Window
                 device.Fields.Any(field => field.Page == 0x0D && field.Usage == 0x47 && field.Button)),
 
             SampleStale = sampleStale,
+            EffectiveBackend = EffectiveBackend,
             GateAvailable = _mouseGate is not null,
             GateAwayFromPen = _mouseGate?.SuppressedAwayFromPen ?? -1,
             GatePromotedButtons = _mouseGate?.SuppressedPromotedButton ?? -1,
@@ -3179,6 +3180,7 @@ public partial class MainWindow : Window
                 ReceiverAlive: _receiver is not null,
                 Published: Volatile.Read(ref _lastPublished),
                 SessionGeneration: Volatile.Read(ref _publishedSessionId),
+                EffectiveBackend: EffectiveBackend,
                 GateAvailable: _mouseGate is not null,
                 GateAwayFromPen: _mouseGate?.SuppressedAwayFromPen ?? -1,
                 GatePromotedButtons: _mouseGate?.SuppressedPromotedButton ?? -1,
@@ -4075,6 +4077,8 @@ internal sealed record DiagnosticRuntime(
     bool ReceiverAlive,
     PublishedSample? Published,
     int SessionGeneration,
+    /// <summary>The backend actually in use; differs from the configured one during a temporary fallback.</summary>
+    string EffectiveBackend,
     bool GateAvailable,
     long GateAwayFromPen,
     long GatePromotedButtons,
@@ -4101,7 +4105,7 @@ internal static class DiagnosticReportService
         var version = Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "0.1.0";
         var report = new
         {
-            schemaVersion = 6,
+            schemaVersion = 7,
             generatedAtUtc = DateTimeOffset.UtcNow,
             application = new { name = "Touchpad2Tablet", version },
             system = new
@@ -4273,6 +4277,7 @@ internal static class DiagnosticReportService
                 gateSuppressed = runtime.GateSuppressed,
                 gatePassed = runtime.GatePassed,
                 gatePromoted = runtime.GatePromoted,
+                effectiveBackend = runtime.EffectiveBackend,
                 gateAvailable = runtime.GateAvailable,
                 // Every suppression should be attributable; a report where the parts do not add up means the
                 // filter has a path nobody documented.

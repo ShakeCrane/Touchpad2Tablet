@@ -44,6 +44,9 @@ public sealed record DiagnosticFacts
     public bool HasConfidenceField { get; init; }
 
     public bool SampleStale { get; init; }
+    /// <summary>Backend actually in use; empty means "same as the configured one".</summary>
+    public string EffectiveBackend { get; init; } = "";
+
     public bool GateAvailable { get; init; }
 
     /// <summary>Filter counters. Every suppression should be attributable to a reason; a rule below checks it.</summary>
@@ -213,6 +216,16 @@ public static class DiagnosticAnalyzer
         {
             findings.Add(new(Medium, "no-mouse-filter",
                 "鼠标过滤没有安装：虚拟数位板后端下触摸板自身的相对移动会与绝对笔抢光标。"));
+        }
+
+        // A configured backend that is not the one in use must say so, or the report contradicts the profile and
+        // the first page stays silent about a fallback that changes how input is delivered.
+        if (!string.IsNullOrEmpty(facts.EffectiveBackend)
+            && !string.Equals(facts.EffectiveBackend, facts.OutputBackend, StringComparison.OrdinalIgnoreCase))
+        {
+            findings.Add(new(Info, "backend-fallback",
+                $"配置的后端是「{facts.OutputBackend}」，当前实际使用「{facts.EffectiveBackend}」"
+                + "（临时降级，配置未被改写；恢复后会自动切回）。"));
         }
 
         // Integrity check on the filter's own bookkeeping: every suppression has a reason, so the reasons must add

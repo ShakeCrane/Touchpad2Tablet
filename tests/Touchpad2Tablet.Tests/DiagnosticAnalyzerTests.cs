@@ -271,6 +271,29 @@ public class DiagnosticAnalyzerTests
     }
 
     [Fact]
+    public void ABackendInUseThatDiffersFromTheProfileIsCalledOut()
+    {
+        var fallback = DiagnosticAnalyzer.Analyze(Healthy() with
+        {
+            OutputBackend = "tablet",
+            EffectiveBackend = "vmulti"
+        });
+        Assert.Contains(fallback, f => f.Code == "backend-fallback");
+
+        // Same backend: nothing to say.
+        var matching = DiagnosticAnalyzer.Analyze(Healthy() with
+        {
+            OutputBackend = "tablet",
+            EffectiveBackend = "tablet"
+        });
+        Assert.DoesNotContain(matching, f => f.Code == "backend-fallback");
+
+        // Not reported at all (older producer): stay quiet rather than guess.
+        var unknown = DiagnosticAnalyzer.Analyze(Healthy() with { OutputBackend = "tablet" });
+        Assert.DoesNotContain(unknown, f => f.Code == "backend-fallback");
+    }
+
+    [Fact]
     public void TheFirstPageLineIsAlwaysOneOfTheReportedFindings()
     {
         // The window shows TopForHint(...) and the report keeps the whole list, so the invariant a reader relies

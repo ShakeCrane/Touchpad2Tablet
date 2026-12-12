@@ -22,6 +22,7 @@ public class ReportSelfCheckTests
             "emergencyPaused": EMERGENCY,
             "virtualTabletRunning": TABLET,
             "gateAvailable": GATE,
+            "effectiveBackend": "EFFECTIVE",
             "gateSuppressed": SUPPRESSED,
             "gateAwayFromPen": AWAY,
             "gatePromotedButtons": BUTTONS,
@@ -40,6 +41,7 @@ public class ReportSelfCheckTests
     private static string Build(
         string verdicts,
         string backend = "vmulti",
+        string effective = "vmulti",
         bool capturing = false,
         bool service = false,
         bool test = false,
@@ -61,6 +63,7 @@ public class ReportSelfCheckTests
         return Template
             .Replace("VERDICTS", verdicts)
             .Replace("BACKEND", backend)
+            .Replace("EFFECTIVE", effective)
             .Replace("CAPTURING", capturing ? "true" : "false")
             .Replace("SERVICE", service ? "true" : "false")
             .Replace("TEST", test ? "true" : "false")
@@ -134,6 +137,16 @@ public class ReportSelfCheckTests
     {
         var both = Build(Verdict("info", "healthy") + "," + Verdict("high", "no-touchpad"), pads: "");
         Assert.Single(ReportSelfCheck.Verify(both), p => p.Code == "healthy");
+    }
+
+    [Fact]
+    public void ABackendFallbackVerdictNeedsTheTwoBackendsToDiffer()
+    {
+        var truthful = Build(Verdict("info", "backend-fallback"), backend: "tablet", effective: "vmulti");
+        Assert.Empty(ReportSelfCheck.Verify(truthful));
+
+        var wrong = Build(Verdict("info", "backend-fallback"), backend: "tablet", effective: "tablet");
+        Assert.Single(ReportSelfCheck.Verify(wrong), p => p.Code == "backend-fallback");
     }
 
     [Fact]

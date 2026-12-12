@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| 版本 | **v1.8.36**（安装程序 + 虚拟数位板后端；详见发布页） |
+| 版本 | **v1.8.37**（安装程序 + 虚拟数位板后端；详见发布页） |
 | 平台 | Windows 10 / 11 x64（Windows 11 26200 实测） |
 | 运行方式 | 单文件自包含 exe，无需安装 .NET；日常使用不需要管理员权限 |
 | 许可 | **MIT**，免费开源；第三方组件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
@@ -234,6 +234,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — 虚拟笔报告协议与实测结论
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — 虚拟数位板身份选择、驱动路线与参数映射
 - [docs/research/](docs/research/) — osu!lazer / osu!stable 输入链与 Windows 绝对笔注入调研
+- [docs/RELEASE-NOTES-v1.8.37.md](docs/RELEASE-NOTES-v1.8.37.md) — 报告升到 schema 7：`runtime.effectiveBackend` 说明实际生效的后端，并新增 `backend-fallback` 结论
 - [docs/RELEASE-NOTES-v1.8.36.md](docs/RELEASE-NOTES-v1.8.36.md) — 修"术语解释落进代码块"；直接回答"要不要装驱动"；补"借用型号标识不等于绕过反作弊"
 - [docs/RELEASE-NOTES-v1.8.35.md](docs/RELEASE-NOTES-v1.8.35.md) — 「从源码构建」移到文末；绝对坐标 / OTD / USB-IP 在首次出现处加了白话解释
 - [docs/RELEASE-NOTES-v1.8.34.md](docs/RELEASE-NOTES-v1.8.34.md) — 修 README 事实错误（VMulti 也要装驱动）、补许可与设备范围、把已知边界提到前面
