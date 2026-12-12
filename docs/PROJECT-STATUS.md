@@ -82,6 +82,9 @@ osu!lazer，也可用于任何接受 Windows HID 笔的程序。托盘常驻，�
 | `runtime.framesWithNoContacts` | 其中**没有触点**的帧数 | 远小于 `frames` |
 | `runtime.captureSeconds` | 本会话已运行秒数 | 一直在增长 |
 | `runtime.mouseFilter` | 鼠标过滤状态 | 已安装/已启用 |
+| `runtime.foregroundApplication` | 取报告时前台程序的进程名（本程序时为 `null`） | 游戏在前台时应是 `osu!.exe` |
+| `settings.whitelist` / `whitelistCount` | 白名单内容与条数 | 至少 1 条，且含你的游戏 exe |
+| `settings.monitorCount` | 输出要横跨几块屏 | 单屏为 1 |
 | `inputRegistration` | Raw Input 注册是否成功、Win32 错误码 | `succeeded: true` |
 | `discovery` | 枚举到的设备数与被丢弃的理由 | `accepted` ≥ 1 |
 | `diagnose` | 最近一次观察窗的实测数字与结论（若用过） | 可缺省 |
