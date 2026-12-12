@@ -49,11 +49,12 @@ public class TouchpadAdviceTests
             "FirstStep.cs"));
         var analyzer = File.ReadAllText(Path.Combine(Root(), "src", "Touchpad2Tablet.Core", "Diagnostics",
             "DiagnosticAnalyzer.cs"));
-        var window = File.ReadAllText(Path.Combine(Root(), "src", "Touchpad2Tablet.App", "MainWindow.xaml.cs"));
+        var checklist = File.ReadAllText(Path.Combine(Root(), "src", "Touchpad2Tablet.Core", "Diagnostics",
+            "ChecklistComposer.cs"));
 
         Assert.Contains("TouchpadAdvice.", firstStep, StringComparison.Ordinal);
         Assert.Contains("TouchpadAdvice.", analyzer, StringComparison.Ordinal);
-        Assert.Contains("TouchpadAdvice.", window, StringComparison.Ordinal);
+        Assert.Contains("TouchpadAdvice.", checklist, StringComparison.Ordinal);
     }
 
     [Fact]

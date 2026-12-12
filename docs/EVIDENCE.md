@@ -26,7 +26,7 @@
 | A10 | usbip 挂载/卸载可重复 | 10 轮**独立探针进程**的 attach/detach 全过，结束后无 `usbip` 进程、3240 无监听。**不含**应用进程内的反复挂载 | `tools\soak-attach.ps1 10` |
 | A11 | 反复刷新设备列表未检出泄漏 | 20 次刷新：净 **−7** 句柄（脚本判据：增量 ≤ 100 即 PASS，仅前后各一次快照，无趋势拟合）。更强的证据见 `docs/ACCEPTANCE.md` 的 60 分钟空转采样（句柄 780/36/50 不变） | `tools\leak-check.ps1` |
 | A12 | 反复开始/停止只读会话未检出明显泄漏 | 8 次循环：**+7 … +17**（≈1–2/次；脚本判据是合计 ≤ 64）。**只覆盖 output=False 的只读会话**，不覆盖数位板挂载/卸载会话 | `tools\session-cycle.ps1` |
-| A13 | 单元测试 **364** 例全通过 | `已通过! - 失败: 0，通过: 328`（2026-12-12，v1.8.52 树） | `tools\build-all.ps1` |
+| A13 | 单元测试 **373** 例全通过 | `已通过! - 失败: 0，通过: 328`（2026-12-12，v1.8.52 树） | `tools\build-all.ps1` |
 | A14 | 日志轮转真的生效，且文件数不超出上限 | 把当日日志填到 2,119,402 字节后触发一次写入：生成 1 个归档、当日文件重新从 998 字节开始，目录内 **5 个** `app-*.log` | `tools\log-rotation-test.ps1 [-Exe <path>]` |
 | A15 | 应用**自身**能反复挂载/卸载虚拟数位板 | **12 轮**"游戏获得焦点→挂载 / 切回→卸载"全部成功（12 attach / 12 detach），结束后无挂载设备、3240 无监听。句柄序列：挂载后 891→967（第 8 轮）后回落到 913，再 913→946；卸载后 835–969 之间往复。**有周期性回收、无单调增长**，但 N=12 只能说明"没有快速泄漏" | `tools\app-cycle-test.ps1 -Cycles 12` |
 | A16 | 一条命令跑完 10 项自检 | 8 个探针 + 2 项文档检查逐条 PASS，退出码 0 | `tools\self-check.ps1` |
@@ -115,6 +115,7 @@
 | A96 | 报告与界面的关键概念一一对应，且体积仍可附件提交 | 用一份真实报告核对：界面"输出后端/前台程序/鼠标过滤/区域/点击语义"分别对应 `runtime.effectiveBackend`、`runtime.foregroundApplication`、`runtime.gateAvailable`、`settings.areaWidth`、`settings.tipDownOnContact`，全部存在；`notes` 已覆盖 12 个不易看懂的字段。报告体积 **17.1 KB**，脚本现在断言 **≤ 32 KB**（GitHub 附件上限 64 KB 的一半，留出截图空间） | `tools\report-summary-check.ps1` |
 | A97 | 显示列表只有一个入口（每 2 秒的热点不再枚举显示器） | 子代理的可维护性评审发现：`BuildLiveFacts` 与`GenerateReport_Click` 直接调 `MonitorTargets.Enumerate()`，绕过同文件的 `_monitorLists` 缓存——而 `BuildLiveFacts` 由 `UpdateLiveHint` **每 2 秒**调用一次。已全部改为 `MonitorLists()`；测试断言全仓**直接枚举只允许出现 1 次**（即在缓存函数自身里） | `dotnet test`（`MonitorCacheTests`） |
 | A98 | 一个文件一件事：报告相关的 7 个类型拆成模型 + 服务 | `ReportServices.cs` 原本 **7 个类型**（5 个数据模型 + 2 个服务，525 行）。已拆为 `ReportModels.cs`（142 行，5 个模型）与 `ReportServices.cs`（400 行，2 个服务）；原有守卫（`RuntimeFieldDocumentationTests` 等）读的是**序列化区块**，不受影响，全部通过。3 个新测试守住这个形状（模型不得搬回去、两个文件不得长回原大小） | `dotnet test`（`ReportFileShapeTests`） |
+| A99 | 诊断清单的 190 行文案搬出窗口，规则变成可测 | `UpdateChecklist` 原本在窗口里，**每条规则只能靠读屏幕核对**。现在 `ChecklistComposer`（Core，纯函数）负责全部文案与分级，窗口只剩"收集事实 + 布局"（约 90 行）。新增 9 个单测覆盖：健康链路、无设备、缺驱动、多指导致无笔输出、空白名单是问题而非提示、区域过小、旋转、外接板抢占、多屏"整个虚拟桌面"、会话数字何时出现。两个原有守卫（`DriverAdvice`/`TouchpadAdvice` 的"三处同源"）已改指向新文件 | `dotnet test`（`ChecklistComposerTests`） |
 
 ## B. 仅代码级（**没有**在本机跑过）
 
