@@ -44,7 +44,7 @@
 
 | 看到的 | 说明 | 下一步 |
 |---|---|---|
-| `1.9.5.0` 这类四段号 | 正常 | 继续第 2 步 |
+| `1.9.6.0` 这类四段号 | 正常 | 继续第 2 步 |
 | 报"找不到路径" | 用的是便携版，或装到了别处 | 用便携版：直接看 zip 里那个 exe 的属性；或搜 `Touchpad2Tablet.exe` |
 | 版本号比 Release 页旧 | 装的是旧包 | 重新下载最新 setup 覆盖安装（配置与日志会保留） |
 
@@ -330,7 +330,8 @@ powershell -ExecutionPolicy Bypass -File tools\verify-verdict.ps1 -FromClipboard
 | `tools\drift-negative-test.ps1` |
 | `tools\number-drift-negative.ps1` |
 | `tools\count-drift-negative.ps1` |
-| `tools\reader-policy-negative.ps1` | 把热键失败改回致命，确认"哪些失败该致命"的守卫会失败 | 把文档里的"29 项"改成别的数字，确认检查会报出来 | 改掉一个代码常量，确认"文档数字 vs 代码常量"的检查会报出来 | 故意把文档里的数字改错，确认漂移检查会报出来 |
+| `tools\reader-policy-negative.ps1` |
+| `tools\async-handler-negative.ps1` | 去掉 async void 处理器的约定注释，确认"异步处理器必须兜底"的测试会失败 | 把热键失败改回致命，确认"哪些失败该致命"的守卫会失败 | 把文档里的"29 项"改成别的数字，确认检查会报出来 | 改掉一个代码常量，确认"文档数字 vs 代码常量"的检查会报出来 | 故意把文档里的数字改错，确认漂移检查会报出来 |
 | `tools\verdict-doc-negative.ps1` |
 | `tools\gate-accounting-negative.ps1` | 临时加一条无计数的抑制理由，确认"每条抑制都要有计数"的测试会失败 | 从文档删掉一条结论代码，确认"结论必须被记录"的测试会失败 |
 
