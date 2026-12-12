@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| 版本 | **v1.8.80**（安装程序 + 虚拟数位板后端；详见发布页） |
+| 版本 | **v1.8.81**（安装程序 + 虚拟数位板后端；详见发布页） |
 | 平台 | Windows 10 / 11 x64（Windows 11 26200 实测） |
 | 运行方式 | 单文件自包含 exe，无需安装 .NET；日常使用不需要管理员权限 |
 | 许可 | **MIT**，免费开源；第三方组件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
@@ -247,6 +247,7 @@ powershell -ExecutionPolicy Bypass -File tools\install-virtual-tablet.ps1
 | lazer Tablet 设置里没有设备 | 后端是否切到"虚拟数位板"；驱动是否安装（`usbip.exe port` 能运行）；`%APPDATA%\osu\logs\*.input.log` 应出现 `Found tablet` |
 | 桌面光标被虚拟笔带动 | 说明处于"总是开启"或"虚拟数位板 + 总是开启"；改成程序白名单 |
 | 想立刻停 | `Ctrl+Alt+F12`，或托盘 → 总是关闭 / 退出 |
+| **关了窗口鼠标还是被接管** | 默认"关闭到托盘"：窗口关了但**程序还在跑**。再双击图标打开窗口，或右键托盘图标 → 退出 |
 
 诊断报告：「设备测试」→「生成诊断报告」。报告只含型号、VID/PID、轴范围与当前设置，不含路径、序列号、用户名与触摸轨迹。
 
@@ -282,6 +283,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — 虚拟笔报告协议与实测结论
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — 虚拟数位板身份选择、驱动路线与参数映射
 - [docs/research/](docs/research/) — osu!lazer / osu!stable 输入链与 Windows 绝对笔注入调研
+- [docs/RELEASE-NOTES-v1.8.81.md](docs/RELEASE-NOTES-v1.8.81.md) — 实测"关闭窗口=收进托盘"，排查表写明怎么真正退出
 - [docs/RELEASE-NOTES-v1.8.80.md](docs/RELEASE-NOTES-v1.8.80.md) — 三个命令行开关实测按文档工作；README 补上开关表
 - [docs/RELEASE-NOTES-v1.8.79.md](docs/RELEASE-NOTES-v1.8.79.md) — 实测"连点两次图标"：第二个实例退出、已开窗口跳到前台
 - [docs/RELEASE-NOTES-v1.8.78.md](docs/RELEASE-NOTES-v1.8.78.md) — 实测配置文件的五种中间态损坏：全部能启动，损坏内容保存在 `.bak`
