@@ -45,6 +45,7 @@
 > 某个设计为什么是这样、踩过哪些坑，见 [HISTORY.md](HISTORY.md)。
 | A26 | 鼠标过滤"拦下的每一条都有理由" | 策略只对 `AwayFromPen` / `PromotedButton` 返回抑制，两者各有独立计数；`Suppressed = 两者之和`，所以 `gate-unexplained` 只在新增未计数路径时才可能触发（v1.8.68 接线） | `dotnet test`（`InputPolicyTests` / `DiagnosticAnalyzerTests`） |
 | A27 | 体积与内存的构成，以及 R2R 是否值得 | 单文件 exe **165.8 MB**、zip ~68.7 MB、安装包 ~49.8 MB；启动到窗口 **688–765 ms**（中位 736）；工作集 ~210 MB / 私有 ~139 MB。`PublishReadyToRun=true` 实测 exe 183.7 MB、启动 622–765 ms、内存 203–215 MB——**更大且无收益**，不采用 | `tools\size-and-startup.ps1 [-Exe <path>]` |
+| A28 | 配置文件的**中间态损坏**不会让程序倒下，且原文件可找回 | 五种情况各启动一次：截断的 JSON、字段类型错、空文件、含未知字段、文件被独占锁定——**全部正常启动到窗口可见**；前三种在日志里写了`settings could not be read`，未知字段不误报；损坏内容被完整保存在 `settings.json.bak` | `tools\partial-profile-test.ps1` |
 
 ## B. 仅代码级（**没有**在本机跑过）
 

@@ -274,7 +274,8 @@ powershell -ExecutionPolicy Bypass -File tools\verify-verdict.ps1 -FromClipboard
 | `tools\upgrade-install-test.ps1` | 先装旧版再装当前版，比对安装目录（两次覆盖安装） |
 | `tools\uninstall-test.ps1` | 卸载后确认程序移除、配置与日志保留 |
 | `tools\upgrade-path-test.ps1` | 拿旧版配置实跑迁移（临时替换配置） |
-| `tools\corrupt-profile-test.ps1` | 写入损坏配置，确认仍能启动并保留备份 |
+| `tools\corrupt-profile-test.ps1` |
+| `tools\partial-profile-test.ps1` | 配置文件的五种中间态损坏（截断/类型错/空/未知字段/被锁）逐个启动验证 | 写入损坏配置，确认仍能启动并保留备份 |
 
 ### E. 反向测试 —— 证明检查器不是橡皮图章
 

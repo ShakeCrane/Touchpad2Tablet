@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| 版本 | **v1.8.77**（安装程序 + 虚拟数位板后端；详见发布页） |
+| 版本 | **v1.8.78**（安装程序 + 虚拟数位板后端；详见发布页） |
 | 平台 | Windows 10 / 11 x64（Windows 11 26200 实测） |
 | 运行方式 | 单文件自包含 exe，无需安装 .NET；日常使用不需要管理员权限 |
 | 许可 | **MIT**，免费开源；第三方组件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
@@ -269,6 +269,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — 虚拟笔报告协议与实测结论
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — 虚拟数位板身份选择、驱动路线与参数映射
 - [docs/research/](docs/research/) — osu!lazer / osu!stable 输入链与 Windows 绝对笔注入调研
+- [docs/RELEASE-NOTES-v1.8.78.md](docs/RELEASE-NOTES-v1.8.78.md) — 实测配置文件的五种中间态损坏：全部能启动，损坏内容保存在 `.bak`
 - [docs/RELEASE-NOTES-v1.8.77.md](docs/RELEASE-NOTES-v1.8.77.md) — 报告的 34 个运行时字段全部写成文档：哪些是结论依据、哪些只是测量值
 - [docs/RELEASE-NOTES-v1.8.76.md](docs/RELEASE-NOTES-v1.8.76.md) — 量清体积与内存构成；实测 R2R 更大且无收益，不采用
 - [docs/RELEASE-NOTES-v1.8.75.md](docs/RELEASE-NOTES-v1.8.75.md) — 报告补上白名单内容、前台程序与显示器数
