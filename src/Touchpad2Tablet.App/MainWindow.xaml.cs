@@ -353,6 +353,21 @@ public partial class MainWindow : Window
         return System.Drawing.SystemIcons.Application;
     }
 
+    private void UpdateTrayTooltip()
+    {
+        if (_tray is null)
+            return;
+
+        var text = TrayTooltip.Build(
+            capturing: _serviceActive,
+            emergencyPaused: !TouchpadControl.Enabled,
+            outputConnected: _tablet is { IsRunning: true } || _vmultiOutput is not null,
+            foreground: _foregroundApplication?.ProcessName);
+
+        if (_tray.Text != text)
+            _tray.Text = text;
+    }
+
     /// <summary>The same flag the hotkey flips, reachable without the hotkey.</summary>
     private void ToggleEmergencyPause()
     {
@@ -669,6 +684,7 @@ public partial class MainWindow : Window
         StatusDot.Fill = _serviceActive && !mappingPaused && hasOutput ? OkDotBrush : PauseDotBrush;
         HeaderReasonText.Text = DescribeActivationReason();
         UpdateTrayPauseItem();
+        UpdateTrayTooltip();
 
         ActivationModeSummary.Text = $"当前模式：{mode}";
         ActivationStateText.Text = !_serviceActive
