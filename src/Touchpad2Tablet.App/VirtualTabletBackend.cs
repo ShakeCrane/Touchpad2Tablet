@@ -156,6 +156,9 @@ internal sealed class VirtualTabletBackend : IDisposable
             if (_server is { } stale)
             {
                 // A previous attempt left a listener behind; drop it before binding again.
+                // Blocking here is deliberate: StartCore always runs on the pool (the app logs "starting on a
+                // background thread"), so there is no UI thread to deadlock, and returning before the old
+                // listener is released would let two servers race over the fixed port.
                 try { stale.StopAsync().GetAwaiter().GetResult(); } catch { }
                 try { stale.DisposeAsync().AsTask().GetAwaiter().GetResult(); } catch { }
                 _server = null;

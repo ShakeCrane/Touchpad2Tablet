@@ -3040,69 +3040,79 @@ public partial class MainWindow : Window
 
     private async void InstallVMulti_Click(object sender, RoutedEventArgs e)
     {
-        var status = VMultiDriverManager.GetStatus();
-        var allowServiceConflict = false;
-
-        if (status.HasServiceConflict)
-        {
-            var answer = System.Windows.MessageBox.Show(
-                this,
-                status.Detail + Environment.NewLine + Environment.NewLine
-                + "继续安装可能替换现有 vmulti.sys，并影响该厂商的数位板或其他输入设备。"
-                + Environment.NewLine + "只有在你确认可以承担此影响时才继续。",
-                "VMulti 驱动冲突确认",
-                MessageBoxButton.YesNo,
-                MessageBoxImage.Warning);
-
-            if (answer != MessageBoxResult.Yes)
-                return;
-
-            allowServiceConflict = true;
-        }
-
-        InstallVMultiButton.IsEnabled = false;
-        RefreshVMultiButton.IsEnabled = false;
-        VMultiStatusText.Text = "正在准备 VMulti 驱动…";
-        VMultiDetailText.Text = "正在下载官方驱动包、校验 SHA-256 和 Microsoft 驱动目录签名。";
-        FooterStatus.Text = "正在准备 VMulti 驱动安装。";
-
         try
         {
-            var result = await VMultiDriverManager.DownloadAndInstallAsync(allowServiceConflict);
-            _vmultiReconnectRequired = false;
-            VMultiStatusText.Text = result.IsReady ? "兼容 VMulti 已就绪" : "驱动已安装，等待 Windows 重新枚举";
-            VMultiDetailText.Text = result.Message;
+            var status = VMultiDriverManager.GetStatus();
+            var allowServiceConflict = false;
 
-            if (result.RequiresReboot)
+            if (status.HasServiceConflict)
             {
-                System.Windows.MessageBox.Show(this, result.Message, "VMulti 驱动安装", MessageBoxButton.OK, MessageBoxImage.Information);
-            }
-            else if (_serviceActive)
-            {
-                StopCapture();
-                _receiverStartFailed = false;
-                StartBackgroundCapture();
+                var answer = System.Windows.MessageBox.Show(
+                    this,
+                    status.Detail + Environment.NewLine + Environment.NewLine
+                    + "继续安装可能替换现有 vmulti.sys，并影响该厂商的数位板或其他输入设备。"
+                    + Environment.NewLine + "只有在你确认可以承担此影响时才继续。",
+                    "VMulti 驱动冲突确认",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Warning);
+
+                if (answer != MessageBoxResult.Yes)
+                    return;
+
+                allowServiceConflict = true;
             }
 
-            FooterStatus.Text = result.Message;
-        }
-        catch (OperationCanceledException ex)
-        {
-            VMultiStatusText.Text = "已取消驱动安装";
-            VMultiDetailText.Text = ex.Message;
-            FooterStatus.Text = ex.Message;
+            InstallVMultiButton.IsEnabled = false;
+            RefreshVMultiButton.IsEnabled = false;
+            VMultiStatusText.Text = "正在准备 VMulti 驱动…";
+            VMultiDetailText.Text = "正在下载官方驱动包、校验 SHA-256 和 Microsoft 驱动目录签名。";
+            FooterStatus.Text = "正在准备 VMulti 驱动安装。";
+
+            try
+            {
+                var result = await VMultiDriverManager.DownloadAndInstallAsync(allowServiceConflict);
+                _vmultiReconnectRequired = false;
+                VMultiStatusText.Text = result.IsReady ? "兼容 VMulti 已就绪" : "驱动已安装，等待 Windows 重新枚举";
+                VMultiDetailText.Text = result.Message;
+
+                if (result.RequiresReboot)
+                {
+                    System.Windows.MessageBox.Show(this, result.Message, "VMulti 驱动安装", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+                else if (_serviceActive)
+                {
+                    StopCapture();
+                    _receiverStartFailed = false;
+                    StartBackgroundCapture();
+                }
+
+                FooterStatus.Text = result.Message;
+            }
+            catch (OperationCanceledException ex)
+            {
+                VMultiStatusText.Text = "已取消驱动安装";
+                VMultiDetailText.Text = ex.Message;
+                FooterStatus.Text = ex.Message;
+            }
+            catch (Exception ex)
+            {
+                VMultiStatusText.Text = "VMulti 驱动安装失败";
+                VMultiDetailText.Text = ex.Message;
+                FooterStatus.Text = "VMulti 驱动安装失败：" + ex.Message;
+            }
+            finally
+            {
+                RefreshVMultiStatus();
+                InstallVMultiButton.IsEnabled = !VMultiDriverManager.GetStatus().IsInstalled;
+                RefreshVMultiButton.IsEnabled = true;
+            }
         }
         catch (Exception ex)
         {
-            VMultiStatusText.Text = "VMulti 驱动安装失败";
-            VMultiDetailText.Text = ex.Message;
-            FooterStatus.Text = "VMulti 驱动安装失败：" + ex.Message;
-        }
-        finally
-        {
-            RefreshVMultiStatus();
-            InstallVMultiButton.IsEnabled = !VMultiDriverManager.GetStatus().IsInstalled;
-            RefreshVMultiButton.IsEnabled = true;
+            // async void means there is no caller to observe the fault: an unhandled exception here would
+            // take the whole process down mid-install. Report it instead.
+            AppLog.Write("InstallVMulti_Click failed: " + ex);
+            FooterStatus.Text = $"安装出错：{ex.GetType().Name}: {ex.Message}";
         }
     }
 
@@ -3391,55 +3401,65 @@ public partial class MainWindow : Window
     /// </summary>
     private async void InstallDriver_Click(object sender, RoutedEventArgs e)
     {
-        var script = Path.Combine(AppContext.BaseDirectory, "tools", "install-virtual-tablet.ps1");
-        if (!File.Exists(script))
-        {
-            FooterStatus.Text = @"找不到驱动安装脚本（tools\install-virtual-tablet.ps1），请重新解压发布包。";
-            return;
-        }
-
-        InstallDriverButton.IsEnabled = false;
-        InstallDriverButton.Content = "正在安装…";
         try
         {
-            // RunAs is what makes Windows show the UAC prompt: driver installation always needs an
-            // administrator, and the app itself must not be running elevated.
-            var startInfo = new ProcessStartInfo("powershell.exe",
-                $"-NoProfile -ExecutionPolicy Bypass -File \"{script}\"")
+            var script = Path.Combine(AppContext.BaseDirectory, "tools", "install-virtual-tablet.ps1");
+            if (!File.Exists(script))
             {
-                UseShellExecute = true,
-                Verb = "runas"
-            };
+                FooterStatus.Text = @"找不到驱动安装脚本（tools\install-virtual-tablet.ps1），请重新解压发布包。";
+                return;
+            }
 
-            AppLog.Write("driver install started: " + script);
-            using var process = Process.Start(startInfo);
-            if (process is not null)
-                await Task.Run(() => process.WaitForExit(240_000));
+            InstallDriverButton.IsEnabled = false;
+            InstallDriverButton.Content = "正在安装…";
+            try
+            {
+                // RunAs is what makes Windows show the UAC prompt: driver installation always needs an
+                // administrator, and the app itself must not be running elevated.
+                var startInfo = new ProcessStartInfo("powershell.exe",
+                    $"-NoProfile -ExecutionPolicy Bypass -File \"{script}\"")
+                {
+                    UseShellExecute = true,
+                    Verb = "runas"
+                };
 
-            var installed = VirtualTabletBackend.ClientPath is not null;
-            FooterStatus.Text = installed
-                ? "驱动已安装。重新插拔一次游戏窗口（或重启软件）后虚拟数位板就能挂载。"
-                : "驱动安装未完成，可以重试，或先用 VMulti 后端。";
-            AppLog.Write(installed
-                ? "driver install finished: usbip client found"
-                : "driver install finished but the usbip client is still missing");
+                AppLog.Write("driver install started: " + script);
+                using var process = Process.Start(startInfo);
+                if (process is not null)
+                    await Task.Run(() => process.WaitForExit(240_000));
 
-            UpdateDriverPrompt();
-            UpdateChecklist(force: true);
-            UpdateActivationStatus();
+                var installed = VirtualTabletBackend.ClientPath is not null;
+                FooterStatus.Text = installed
+                    ? "驱动已安装。重新插拔一次游戏窗口（或重启软件）后虚拟数位板就能挂载。"
+                    : "驱动安装未完成，可以重试，或先用 VMulti 后端。";
+                AppLog.Write(installed
+                    ? "driver install finished: usbip client found"
+                    : "driver install finished but the usbip client is still missing");
+
+                UpdateDriverPrompt();
+                UpdateChecklist(force: true);
+                UpdateActivationStatus();
+            }
+            catch (Exception ex)
+            {
+                // 1223 is the user pressing "No" on the UAC prompt: not an error worth shouting about.
+                FooterStatus.Text = ex.HResult == 1223
+                    ? "已取消安装（需要管理员授权才能装驱动）。"
+                    : "安装驱动失败：" + ex.Message;
+                AppLog.Write("driver install failed: " + ex);
+            }
+            finally
+            {
+                InstallDriverButton.IsEnabled = true;
+                InstallDriverButton.Content = "安装驱动";
+            }
         }
         catch (Exception ex)
         {
-            // 1223 is the user pressing "No" on the UAC prompt: not an error worth shouting about.
-            FooterStatus.Text = ex.HResult == 1223
-                ? "已取消安装（需要管理员授权才能装驱动）。"
-                : "安装驱动失败：" + ex.Message;
-            AppLog.Write("driver install failed: " + ex);
-        }
-        finally
-        {
-            InstallDriverButton.IsEnabled = true;
-            InstallDriverButton.Content = "安装驱动";
+            // async void means there is no caller to observe the fault: an unhandled exception here would
+            // take the whole process down mid-install. Report it instead.
+            AppLog.Write("InstallDriver_Click failed: " + ex);
+            FooterStatus.Text = $"安装出错：{ex.GetType().Name}: {ex.Message}";
         }
     }
 
