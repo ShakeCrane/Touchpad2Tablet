@@ -16,13 +16,27 @@
 
 | | |
 |---|---|
-| 版本 | **v1.8.33**（安装程序 + 虚拟数位板后端；详见发布页） |
+| 版本 | **v1.8.34**（安装程序 + 虚拟数位板后端；详见发布页） |
 | 平台 | Windows 10 / 11 x64（Windows 11 26200 实测） |
 | 运行方式 | 单文件自包含 exe，无需安装 .NET；日常使用不需要管理员权限 |
+| 许可 | **MIT**，免费开源；第三方组件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
+| 设备范围 | 任意 **Windows Precision Touchpad**；实机只验证过 Goodix `27C6:0F9A` 一颗（其它厂商属"应当可用但未验证"） |
 | 可选驱动 | 虚拟数位板后端需要已签名的 USB/IP 客户端驱动（见下） |
 | 实测环境 | 3072×1920 @200% 屏幕、Goodix TOPS010 触摸板（27C6:0F9A）、osu!lazer 2026.1117.0、osu!stable 1.3.3.8 |
 
 逐项验收结果（含 NOT TESTED 项与证据）见 [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md)。
+
+**先说边界**（省得读到后面才发现）：
+
+## 已知边界
+
+- **没有真实压感**：触摸板只提供坐标与接触状态，压力是数字常量（在 lazer 里可当"按下阈值"用，但不是笔压）。
+- **倾斜恒为 0**，无笔侧键、无橡皮擦。
+- **虚拟数位板使用"兼容性身份"**：stock lazer 只接受其内置 OTD 列表里的设备，因此借用已停产厂商 Waltop 的机型标识；产品字符串明确写为虚拟设备。详见 [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md)。
+- **独占全屏**：尚未逐态实测（见验收表）；窗口/无边框路径已有证据。
+- **多指接触**：为避免把两个接触 ID 混成一支笔，立即释放笔尖。
+- **单显示器实测**：多显示器与混合 DPI 组合未验证。
+
 
 ## 它做什么
 
@@ -43,15 +57,22 @@ Precision Touchpad（Raw Input 触点）
 
 | 后端 | 适用 | 你能得到 | 代价 |
 |---|---|---|---|
-| **VMulti 虚拟笔** | 免驱动、最省事 | 绝对坐标笔；osu!stable 与 lazer 都能收到，菜单里不会拖拽 | lazer 的 Tablet 设置不会出现（它只认内置 OTD 的数位板） |
-| **虚拟数位板**（USB/IP，默认） | 想在 lazer 里用区域 / 旋转 / 压力阈值 | lazer 会把它识别为 `Waltop Slim Tablet 5.8"`（`GeniusReportParserV2`），Tablet 设置真正生效 | 需要已签名驱动 + 一次管理员操作 |
+| **VMulti 虚拟笔** | 不需要 USB/IP 驱动，但仍要装一次签名 `vmulti` 驱动（一次管理员授权） | 绝对坐标笔；osu!stable 与 lazer 都能收到，菜单里不会拖拽 | lazer 的 Tablet 设置不会出现（它只认内置 OTD 的数位板） |
+| **虚拟数位板**（USB/IP，默认） | 想在 lazer 里用区域 / 旋转 / 笔压阈值 | lazer 会把它识别为 `Waltop Slim Tablet 5.8"`（`GeniusReportParserV2`），Tablet 设置真正生效 | 需要已签名 USB/IP 驱动（一次管理员授权） |
 
 同一时刻只启用一个后端。两个后端都只在"工作状态"下存在：失活立刻释放笔尖、卸载虚拟设备。
+
+**该选哪个？**
+
+- 只玩 osu!stable、或不想让软件碰驱动层 → **VMulti 虚拟笔**（少一层驱动，少一处可能出问题）；
+- 要用 lazer 的 Tablet 设置（区域 / 旋转 / 笔压阈值），或希望游戏把设备当成"数位板" → **虚拟数位板**。
+
+两者都需要**一次**管理员授权来装各自的内核驱动；装过 OpenTabletDriver / 数位板厂商驱动的机器通常已经满足其一。
 
 ## 功能
 
 - **设备识别**：通过 Raw Input 枚举 Precision Touchpad，读取 VID/PID、HID 轴范围、报告长度、物理尺寸。
-- **绝对坐标输出**：单指触点映射为绝对坐标笔；实测落点误差 ≤ 1.4px，压力值被系统接收（0–1023）。
+- **绝对坐标输出**：单指触点映射为绝对坐标笔；实测落点误差 ≤ 1.4px。压力为**固定值**（0–1023，可在设置里调整），触摸板本身没有真实压感。
 - **两种点击语义**：`仅移动`（默认，用键盘击打、菜单不误拖）与 `接触即点击`（数位板式点按）。
 - **区域映射**：左/上边界 + 宽/高百分比、X/Y 反转、±45° 旋转，带**实时预览**（物理尺寸 + 实时落点）。
 - **一键对齐**：铺满 / 16:9 / 4:3 / 1:1 / 按当前输出显示器的宽高比——按目标形状在触摸板上取一块居中区域。
@@ -100,7 +121,7 @@ powershell -ExecutionPolicy Bypass -File tools\install-app.ps1 -Uninstall # 卸�
 powershell -ExecutionPolicy Bypass -File tools\install-app.ps1 -Purge     # 连设置与日志一起删
 ```
 
-两种方式都只动当前用户：安装目录 + 开始菜单快捷方式 + `HKCU\...\Uninstall` 条目，**不写 `HKLM`**。
+两种方式都只动当前用户：安装目录 + 开始菜单快捷方式 + `HKCU\...\Uninstall` 条目，**不写 `HKLM`**（可选的内核驱动除外：安装驱动会用到内核级组件，需要一次管理员授权）。
 
 ### 第一次打开会看到什么
 
@@ -186,15 +207,6 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 
 诊断报告：「设备测试」→「生成诊断报告」。报告只含型号、VID/PID、轴范围与当前设置，不含路径、序列号、用户名与触摸轨迹。
 
-## 已知边界
-
-- **没有真实压感**：触摸板只提供坐标与接触状态，压力是数字常量（在 lazer 里可当"按下阈值"用，但不是笔压）。
-- **倾斜恒为 0**，无笔侧键、无橡皮擦。
-- **虚拟数位板使用"兼容性身份"**：stock lazer 只接受其内置 OTD 列表里的设备，因此借用已停产厂商 Waltop 的机型标识；产品字符串明确写为虚拟设备。详见 [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md)。
-- **独占全屏**：尚未逐态实测（见验收表）；窗口/无边框路径已有证据。
-- **多指接触**：为避免把两个接触 ID 混成一支笔，立即释放笔尖。
-- **单显示器实测**：多显示器与混合 DPI 组合未验证。
-
 ## 隐私
 
 不联网、不上传、不读取谱面或游戏内存。详见 [docs/PRIVACY.md](docs/PRIVACY.md)。
@@ -215,6 +227,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — 虚拟笔报告协议与实测结论
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — 虚拟数位板身份选择、驱动路线与参数映射
 - [docs/research/](docs/research/) — osu!lazer / osu!stable 输入链与 Windows 绝对笔注入调研
+- [docs/RELEASE-NOTES-v1.8.34.md](docs/RELEASE-NOTES-v1.8.34.md) — 修 README 事实错误（VMulti 也要装驱动）、补许可与设备范围、把已知边界提到前面
 - [docs/RELEASE-NOTES-v1.8.33.md](docs/RELEASE-NOTES-v1.8.33.md) — 修"临时失败永久改掉后端选择"；README 版本行不再漂移（新增单测）
 - [docs/RELEASE-NOTES-v1.8.32.md](docs/RELEASE-NOTES-v1.8.32.md) — 新增 `docs/TIMINGS.md`：把激活/挂载/切换/每帧成本集中成基线表，附异常判读
 - [docs/RELEASE-NOTES-v1.8.31.md](docs/RELEASE-NOTES-v1.8.31.md) — 切换后端的中断实测：切到数位板 0.37s（挂载成本），切回虚拟笔 0.05s
