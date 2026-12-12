@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| 版本 | **v1.8.89**（安装程序 + 虚拟数位板后端；详见发布页） |
+| 版本 | **v1.8.90**（安装程序 + 虚拟数位板后端；详见发布页） |
 | 平台 | Windows 10 / 11 x64（Windows 11 26200 实测） |
 | 运行方式 | 单文件自包含 exe，无需安装 .NET；日常使用不需要管理员权限 |
 | 许可 | **MIT**，免费开源；第三方组件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
@@ -262,6 +262,14 @@ powershell -ExecutionPolicy Bypass -File tools\install-virtual-tablet.ps1
 
 ## 从源码构建
 
+**一条命令**（构建 6 个项目 + 跑全部单测）：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\build-all.ps1
+```
+
+手动分步（等价）：
+
 ```powershell
 dotnet build src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release
 dotnet test  tests\Touchpad2Tablet.Tests\Touchpad2Tablet.Tests.csproj -c Release
@@ -269,11 +277,15 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
   --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o staging
 ```
 
+构建完想做一次完整自我检查（10 项，含文档一致性）：`tools\self-check.ps1`（见 [QUICK-VERIFY](docs/QUICK-VERIFY.md) 第 2 步）。
+
+**注意**：仓库里没有 `.sln`；用上面的脚本或显式指定 `.csproj`，不要指望 `dotnet build` 在根目录直接可用。
+
 ## 文档（按你是谁排）
 
 ### 我是玩家
 
-只需要 [README](README.md) 本身：装好就能用；出问题看首屏那句话与下面的「排查」。
+只需要 [README](README.md) 本身：装好就能用；出问题先看首屏那句话，再对照 README 里的[「排查」表](README.md#排查)（五个常见现象各一句话）。
 
 ### 我出问题了，想要一份能贴出去的证据
 
@@ -299,8 +311,8 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 
 | 文档 | 用途 |
 |---|---|
-| [`tools/QUICK-VERIFY` 第 2 步](docs/QUICK-VERIFY.md) | 一条命令跑完 10 项自检（含文档一致性检查） |
-| [`tools/`](tools/) | 30 多个脚本，按用途分六类（清单末尾有表） |
+| [QUICK-VERIFY 第 2 步](docs/QUICK-VERIFY.md) | 一条命令跑完 10 项自检（含文档一致性检查） |
+| [`tools/`](tools/README.md) | 40 多个验证脚本；按用途分六类，每类的作用与副作用在 [QUICK-VERIFY 附录](docs/QUICK-VERIFY.md#附工具清单按用途分) |
 | [docs/UPSTREAM-NOTES.md](docs/UPSTREAM-NOTES.md) | 从 osu!framework 源码读到的上游行为 |
 | [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) · [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) | 两条输出后端的协议与身份选择 |
 | [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) · [docs/ACCEPTANCE-RC.md](docs/ACCEPTANCE-RC.md) | 逐项验收表；一次完整跑清单的原始记录 |
@@ -311,6 +323,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 
 ## 发布说明（按版本）
 
+- [docs/RELEASE-NOTES-v1.8.90.md](docs/RELEASE-NOTES-v1.8.90.md) — 修掉工具表 15 行错位/空描述、补 `tools/README.md`、清掉 `VERIFY.md` 里过期的单测数
 - [docs/RELEASE-NOTES-v1.8.89.md](docs/RELEASE-NOTES-v1.8.89.md) — 文档索引按"你是玩家 / 出问题的人 / 维护者 / 改代码的人"重排
 - [docs/RELEASE-NOTES-v1.8.88.md](docs/RELEASE-NOTES-v1.8.88.md) — 清单开头新增"能确认什么 / 不能确认什么"，并加测试防止文档里混入西里尔字母
 - [docs/RELEASE-NOTES-v1.8.87.md](docs/RELEASE-NOTES-v1.8.87.md) — 清单第 1 步改成"两种装法 + 版本号该怎么读"的表，并加测试盯住示例版本

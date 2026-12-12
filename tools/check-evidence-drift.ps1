@@ -50,6 +50,30 @@ if (-not $actual) { $actual = [regex]::Match($output, '通过:\s*(\d+)').Groups[
 
 Compare-Number 'unit test count' $claimed $actual 'docs/EVIDENCE.md'
 
+# ---- 2b. any *other* doc that quotes a hard test count must quote the right one
+$stale = @()
+$countPattern = '(\d+)\s*(?:通过|例)'
+foreach ($doc in (Get-ChildItem (Join-Path $root 'docs') -Filter '*.md' -File))
+{
+    if ($doc.Name -eq 'EVIDENCE.md' -or $doc.Name -like 'RELEASE-NOTES-*' -or $doc.Name -like 'ACCEPTANCE-RC-*') { continue }
+    $text = [System.IO.File]::ReadAllText($doc.FullName, $utf8)
+    foreach ($m in [regex]::Matches($text, '\*\*' + $countPattern + '\*\*'))
+    {
+        if ($m.Groups[1].Value -ne $actual) { $stale += ($doc.Name + ': ' + $m.Value) }
+    }
+}
+
+$checks++
+if ($stale.Count -eq 0)
+{
+    Write-Host ("OK   {0,-28} {1}" -f 'other docs quote the count', $actual)
+}
+else
+{
+    $problems++
+    Write-Host ("DIFF {0,-28} {1}" -f 'other docs quote the count', ($stale -join '; '))
+}
+
 # ---- 3. every verdict code the analyser can emit should be mentioned somewhere in the docs
 $analyzer = [System.IO.File]::ReadAllText((Join-Path $root 'src\Touchpad2Tablet.Core\Diagnostics\DiagnosticAnalyzer.cs'), $utf8)
 $codes = [regex]::Matches($analyzer, 'new\((?:High|Medium|Info),\s*"([a-z0-9\-]+)"') |

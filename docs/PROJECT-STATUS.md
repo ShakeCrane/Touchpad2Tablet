@@ -56,6 +56,10 @@ osu!lazer，也可用于任何接受 Windows HID 笔的程序。托盘常驻，�
 
 **每条缺什么条件、换台机器怎么补，见 [`EVIDENCE.md`](EVIDENCE.md) 的「B 栏是怎么关掉的」一节。**
 
+> **以 `EVIDENCE.md` 的 B 栏为唯一清单**：本节的表只挑"用户最可能在意"的几项，完整的 8 条、每条缺什么条件、换机器怎么补，都记在 [`EVIDENCE.md`](EVIDENCE.md) 的「B 栏是怎么关掉的」。
+> 两边条目不一致时，先修 `EVIDENCE.md`，再回来同步这里。
+
+
 每条的**证据等级**（实测 / 仅代码级 / 已撤回）与重跑命令统一记录在 [EVIDENCE.md](EVIDENCE.md)。
 
 
