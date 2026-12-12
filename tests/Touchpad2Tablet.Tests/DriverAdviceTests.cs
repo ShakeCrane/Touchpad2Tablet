@@ -53,11 +53,13 @@ public class DriverAdviceTests
             "FirstStep.cs"));
         var analyzer = File.ReadAllText(Path.Combine(Root(), "src", "Touchpad2Tablet.Core", "Diagnostics",
             "DiagnosticAnalyzer.cs"));
-        var window = File.ReadAllText(Path.Combine(Root(), "src", "Touchpad2Tablet.App", "MainWindow.xaml.cs"));
+        // the checklist text moved into Core, so the third surface is the composer rather than the window
+        var checklist = File.ReadAllText(Path.Combine(Root(), "src", "Touchpad2Tablet.Core", "Diagnostics",
+            "ChecklistComposer.cs"));
 
         Assert.Contains("DriverAdvice.Install", firstStep, StringComparison.Ordinal);
         Assert.Contains("DriverAdvice.Install", analyzer, StringComparison.Ordinal);
-        Assert.Contains("DriverAdvice.Install", window, StringComparison.Ordinal);
+        Assert.Contains("DriverAdvice.Install", checklist, StringComparison.Ordinal);
     }
 
     [Fact]
