@@ -206,6 +206,12 @@ public sealed class TouchpadReceiver : IDisposable
     bool disposed;
     public event Action<byte[], List<TouchPoint>>? Report;
     /// <summary>First raw input report seen, kept for the diagnostic report.</summary>
+    /// <summary>False when another program already owns the emergency hotkey; input still works.</summary>
+    public bool HotkeyRegistered { get; private set; } = true;
+
+    /// <summary>Win32 error from the failed hotkey registration, or 0.</summary>
+    public int HotkeyError { get; private set; }
+
     public byte[]? FirstRawReport => Volatile.Read(ref firstRawReport);
 
     /// <summary>
@@ -284,8 +290,17 @@ public sealed class TouchpadReceiver : IDisposable
                         throw new Win32Exception();
                 }
 
+                // Another program may already own Ctrl+Alt+F12. Losing the shortcut is annoying; losing the
+                // pen entirely because of it is not acceptable, so this failure is recorded and survived.
                 if (!RegisterHotKey(window, 1, 0x4003, 0x7B))
-                    throw new Win32Exception();
+                {
+                    HotkeyRegistered = false;
+                    HotkeyError = Marshal.GetLastWin32Error();
+                }
+                else
+                {
+                    HotkeyRegistered = true;
+                }
             }
 
             ready.Set();

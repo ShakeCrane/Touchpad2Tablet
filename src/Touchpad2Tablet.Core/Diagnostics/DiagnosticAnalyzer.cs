@@ -70,6 +70,12 @@ public sealed record DiagnosticFacts
     /// <summary>The program in the foreground, so "the whitelist did not match" can name it.</summary>
     public string? ForegroundApplication { get; init; }
 
+    /// <summary>False when another program already owns the emergency hotkey; input still works without it.</summary>
+    public bool HotkeyAvailable { get; init; } = true;
+
+    /// <summary>Win32 error from the failed hotkey registration, or 0.</summary>
+    public int HotkeyError { get; init; }
+
     /// <summary>Displays the output has to span.</summary>
     public int MonitorCount { get; init; }
 
@@ -299,6 +305,15 @@ public static class DiagnosticAnalyzer
         {
             findings.Add(new(Medium, "device-disappeared",
                 "触摸板报告自己被拔掉/禁用了：输出已暂停，每 2 秒尝试重连。插回或重新启用后会自行恢复。"));
+        }
+
+        // A taken shortcut must be stated, otherwise the user presses F12 and nothing happens with no explanation.
+        if (!facts.HotkeyAvailable)
+        {
+            findings.Add(new(Medium, "hotkey-unavailable",
+                $"紧急暂停热键 Ctrl+Alt+F12 被别的程序占用了（Win32 错误 {facts.HotkeyError}）：笔输入照常工作，"
+                + "但热键按不动。可以在托盘菜单里暂停，或关掉占用它的程序后重启本程序。",
+                Actions.OpenReport));
         }
 
         if (facts.SampleStale)
