@@ -3769,9 +3769,23 @@ public partial class MainWindow : Window
 
     private void ExitApplication()
     {
+        // Only ask while it would actually cost the player something: quitting during play ends the pen
+        // mid-song, and the menu item is one small click away from "打开".
+        if (_serviceActive && !ConfirmQuitWhileCapturing())
+            return;
+
         _allowExit = true;
         Close();
     }
+
+    private bool ConfirmQuitWhileCapturing() =>
+        System.Windows.MessageBox.Show(
+            this,
+            "现在正在输出笔输入。退出后触摸板会恢复系统原生行为，游戏中会立刻失去笔。\n\n确定退出？",
+            "Touchpad2Tablet",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning,
+            MessageBoxResult.No) == MessageBoxResult.Yes;
 
     /// <summary>
     /// A plugged, unplugged or rearranged display invalidates the cached monitor list and the picker,
