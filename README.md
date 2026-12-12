@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| 版本 | **v1.8.51**（安装程序 + 虚拟数位板后端；详见发布页） |
+| 版本 | **v1.8.52**（安装程序 + 虚拟数位板后端；详见发布页） |
 | 平台 | Windows 10 / 11 x64（Windows 11 26200 实测） |
 | 运行方式 | 单文件自包含 exe，无需安装 .NET；日常使用不需要管理员权限 |
 | 许可 | **MIT**，免费开源；第三方组件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
@@ -234,6 +234,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — 虚拟笔报告协议与实测结论
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — 虚拟数位板身份选择、驱动路线与参数映射
 - [docs/research/](docs/research/) — osu!lazer / osu!stable 输入链与 Windows 绝对笔注入调研
+- [docs/RELEASE-NOTES-v1.8.52.md](docs/RELEASE-NOTES-v1.8.52.md) — 证据清单 A 栏 24 条逐条复核，更正测试数与每帧成本两处
 - [docs/RELEASE-NOTES-v1.8.51.md](docs/RELEASE-NOTES-v1.8.51.md) — `QUICK-VERIFY` 的工具清单按用途分成六类，并核对了"文档提到的脚本都存在、磁盘上的脚本都有说明"
 - [docs/RELEASE-NOTES-v1.8.50.md](docs/RELEASE-NOTES-v1.8.50.md) — 挂载中强杀不留幽灵虚拟设备（实测 1→0），重启后自动重挂
 - [docs/RELEASE-NOTES-v1.8.49.md](docs/RELEASE-NOTES-v1.8.49.md) — 覆盖安装 0 残留、卸载不动用户数据（两项实测）
