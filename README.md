@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| 版本 | **v1.8.88**（安装程序 + 虚拟数位板后端；详见发布页） |
+| 版本 | **v1.8.89**（安装程序 + 虚拟数位板后端；详见发布页） |
 | 平台 | Windows 10 / 11 x64（Windows 11 26200 实测） |
 | 运行方式 | 单文件自包含 exe，无需安装 .NET；日常使用不需要管理员权限 |
 | 许可 | **MIT**，免费开源；第三方组件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
@@ -269,20 +269,49 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
   --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o staging
 ```
 
-## 开发文档
+## 文档（按你是谁排）
 
-- [docs/UI-DELEGATION-BRIEF.md](docs/UI-DELEGATION-BRIEF.md) — （历史）界面设计委托说明：状态可见优先、深色 slate 配色、每页一眼看清
-- [docs/HISTORY.md](docs/HISTORY.md) — **项目史**：按主题归并 64 个版本的"问题 → 修法 → 证据"，含我自己踩过的坑
-- [docs/TIMINGS.md](docs/TIMINGS.md) — 时序基线：激活 / 挂载 / 切换 / 每帧成本，含条件与异常判读
-- [docs/QUICK-VERIFY.md](docs/QUICK-VERIFY.md) — 拿到新机器 15 分钟清单
-- [docs/VERIFY.md](docs/VERIFY.md) — 自己复核每一条验收（命令 + 期望输出）
-- [docs/PROJECT-STATUS.md](docs/PROJECT-STATUS.md) — 支持边界与未验证项（给接手的人看）
-- [docs/UPSTREAM-NOTES.md](docs/UPSTREAM-NOTES.md) — 读 osu!framework 源码得到的上游行为（设备选择、无静默超时、压力滞回、区域默认值）
-- [docs/ACCEPTANCE-RC.md](docs/ACCEPTANCE-RC.md) — **发布候选验收记录**：按 15 分钟清单完整走一遍的原始结果
-- [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) — 逐项验收记录（PASS / NOT TESTED / 证据）
-- [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — 虚拟笔报告协议与实测结论
-- [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — 虚拟数位板身份选择、驱动路线与参数映射
-- [docs/research/](docs/research/) — osu!lazer / osu!stable 输入链与 Windows 绝对笔注入调研
+### 我是玩家
+
+只需要 [README](README.md) 本身：装好就能用；出问题看首屏那句话与下面的「排查」。
+
+### 我出问题了，想要一份能贴出去的证据
+
+| 文档 | 用途 |
+|---|---|
+| [docs/QUICK-VERIFY.md](docs/QUICK-VERIFY.md) | **15 分钟清单**：自检、读首屏、进游戏、出问题时怎么办（第 3 与第 5 步就是给你准备的） |
+| [docs/PROJECT-STATUS.md](docs/PROJECT-STATUS.md) | 报告的 34 个字段与 19 条结论各是什么意思（4.5 / 4.6 两节） |
+| [docs/PRIVACY.md](docs/PRIVACY.md) | 报告里有什么、没有什么 |
+
+### 我是维护者 / 要接手这个项目
+
+先看这份顺序，从"它现在是否可信"读起：
+
+| 顺序 | 文档 | 为什么 |
+|---|---|---|
+| 1 | [docs/PROJECT-STATUS.md](docs/PROJECT-STATUS.md) | 声称支持什么、实测过什么、明确不支持什么、还差什么 |
+| 2 | [docs/EVIDENCE.md](docs/EVIDENCE.md) | 每条结论的证据等级（实测 / 仅代码级 / 已撤回）＋ 复现命令 |
+| 3 | [docs/VERIFY.md](docs/VERIFY.md) | 自己复核每一条验收 |
+| 4 | [docs/TIMINGS.md](docs/TIMINGS.md) | 时序与体积基线，含"什么算异常" |
+| 5 | [docs/HISTORY.md](docs/HISTORY.md) | **为什么代码长这样**：按主题归并的"问题 → 修法"，含我踩过的坑 |
+
+### 我要改代码
+
+| 文档 | 用途 |
+|---|---|
+| [`tools/QUICK-VERIFY` 第 2 步](docs/QUICK-VERIFY.md) | 一条命令跑完 10 项自检（含文档一致性检查） |
+| [`tools/`](tools/) | 30 多个脚本，按用途分六类（清单末尾有表） |
+| [docs/UPSTREAM-NOTES.md](docs/UPSTREAM-NOTES.md) | 从 osu!framework 源码读到的上游行为 |
+| [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) · [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) | 两条输出后端的协议与身份选择 |
+| [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) · [docs/ACCEPTANCE-RC.md](docs/ACCEPTANCE-RC.md) | 逐项验收表；一次完整跑清单的原始记录 |
+| [docs/research/](docs/research/) | osu!lazer / stable 输入链与绝对笔注入的调研 |
+| [docs/UI-DELEGATION-BRIEF.md](docs/UI-DELEGATION-BRIEF.md) | （历史）界面设计约束：状态可见优先、深色 slate 配色 |
+
+---
+
+## 发布说明（按版本）
+
+- [docs/RELEASE-NOTES-v1.8.89.md](docs/RELEASE-NOTES-v1.8.89.md) — 文档索引按"你是玩家 / 出问题的人 / 维护者 / 改代码的人"重排
 - [docs/RELEASE-NOTES-v1.8.88.md](docs/RELEASE-NOTES-v1.8.88.md) — 清单开头新增"能确认什么 / 不能确认什么"，并加测试防止文档里混入西里尔字母
 - [docs/RELEASE-NOTES-v1.8.87.md](docs/RELEASE-NOTES-v1.8.87.md) — 清单第 1 步改成"两种装法 + 版本号该怎么读"的表，并加测试盯住示例版本
 - [docs/RELEASE-NOTES-v1.8.86.md](docs/RELEASE-NOTES-v1.8.86.md) — 把 8 条"未验证"逐条写清：缺什么条件、换机器怎么补、关掉后应看到什么
