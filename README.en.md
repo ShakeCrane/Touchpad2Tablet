@@ -241,6 +241,7 @@ listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md): touchpad parsing reu
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — pen report protocol and measurements
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — identity choice, driver route, parameter mapping
 - [docs/research/](docs/research/) — osu!/Windows input-chain research
+- [docs/RELEASE-NOTES-v1.8.38.md](docs/RELEASE-NOTES-v1.8.38.md) - a port conflict no longer surfaces as a NullReferenceException, and the fallback is consistent everywhere
 - [docs/RELEASE-NOTES-v1.8.37.md](docs/RELEASE-NOTES-v1.8.37.md) - report schema 7 records the backend actually in use and a backend-fallback verdict
 - [docs/RELEASE-NOTES-v1.8.36.md](docs/RELEASE-NOTES-v1.8.36.md) - fixed a note that landed inside a code block, answered "do I need a driver", and addressed the anti-cheat question
 - [docs/RELEASE-NOTES-v1.8.35.md](docs/RELEASE-NOTES-v1.8.35.md) - the build section moved to the tail and the three terms are explained where they first appear

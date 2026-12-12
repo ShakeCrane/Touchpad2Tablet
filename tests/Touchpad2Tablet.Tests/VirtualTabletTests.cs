@@ -449,4 +449,26 @@ public class UsbIpServerTests
             await server.DisposeAsync();
         }
     }
+
+    [Fact]
+    public void StartingOnAnOccupiedPortFailsCleanlyInsteadOfNullReference()
+    {
+        // Regression: the retry log called the nullable Trace delegate without ?.Invoke, so a port conflict
+        // surfaced as NullReferenceException and hid the real reason.
+        using var blocker = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        blocker.Start();
+        var port = ((System.Net.IPEndPoint)blocker.LocalEndpoint).Port;
+
+        var server = new Touchpad2Tablet.VirtualTablet.UsbIpServer(port);
+        try
+        {
+            var threw = Record.Exception(() => server.Start());
+            Assert.NotNull(threw);
+            Assert.IsNotType<NullReferenceException>(threw);
+        }
+        finally
+        {
+            server.DisposeAsync().AsTask().GetAwaiter().GetResult();
+        }
+    }
 }

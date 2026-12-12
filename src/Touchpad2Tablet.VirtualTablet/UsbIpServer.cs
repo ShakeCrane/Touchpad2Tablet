@@ -140,14 +140,14 @@ public sealed class UsbIpServer : IAsyncDisposable
                                                  && ex.SocketErrorCode is SocketError.AddressAlreadyInUse
                                                      or SocketError.AccessDenied)
                 {
-                    Trace($"bind attempt {attempt} failed on port {_port}: {ex.SocketErrorCode}");
+                    Trace?.Invoke($"bind attempt {attempt} failed on port {_port}: {ex.SocketErrorCode}");
                     // Waiting on the shutdown token means a stop request interrupts the retry instead of
                     // blocking it for the whole budget.
                     _shutdown.Token.WaitHandle.WaitOne(200);
                 }
                 catch (SocketException ex)
                 {
-                    Trace($"bind failed on port {_port} after {attempt + 1} attempt(s): {ex.SocketErrorCode}");
+                    Trace?.Invoke($"bind failed on port {_port} after {attempt + 1} attempt(s): {ex.SocketErrorCode}");
                     throw;
                 }
             }

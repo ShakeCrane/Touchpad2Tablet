@@ -116,7 +116,9 @@ public partial class MainWindow : Window
     /// Set when the configured backend cannot be used right now (e.g. the tablet driver is busy). It is a session
     /// override only: the profile keeps the user's choice, and clearing it restores the configured backend.
     /// </summary>
-    private string? _effectiveBackendOverride;
+    // Written by the backend worker thread and read by the UI thread; without volatile the header could keep
+    // reading a stale null and claim the configured backend while the pen is in use.
+    private volatile string? _effectiveBackendOverride;
 
     /// <summary>The backend actually in use: the configured one unless a temporary override is in effect.</summary>
     private string EffectiveBackend => _effectiveBackendOverride ?? _settings.OutputBackend;
@@ -162,7 +164,7 @@ public partial class MainWindow : Window
     private bool _testListening;
     private string? _checklistSignature;
     /// <summary>Snapshot of everything <see cref="UpdateActivationStatus"/> renders.</summary>
-    private (bool Active, bool MappingEnabled, int Output, string Mode, uint ForegroundPid, bool DeviceRemoved) _renderedStatus;
+    private (bool Active, bool MappingEnabled, int Output, string Mode, uint ForegroundPid, bool DeviceRemoved, string BackendOverride) _renderedStatus;
     private (long AtTicks, string? Summary)? _externalTabletCache;
     /// <summary>Last position published to the virtual tablet, in device units.</summary>
     private ushort _tabletX;
@@ -530,7 +532,10 @@ public partial class MainWindow : Window
             outputKind,
             _settings.ActivationMode ?? string.Empty,
             _foregroundApplication?.ProcessId ?? 0,
-            _deviceRemoved);
+            _deviceRemoved,
+            // A temporary fallback changes what the header should say, so it has to be part of the change check;
+            // without it the header kept claiming the configured backend after a fallback.
+            _effectiveBackendOverride ?? string.Empty);
 
         if (current == _renderedStatus && SelectedDevice is not null)
             return;
@@ -1213,6 +1218,18 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Explains what the chosen output backend will actually do on this machine.</summary>
+    /// <summary>
+    /// Refreshes the header after a temporary fallback starts or ends. The event that causes it runs on a
+    /// worker thread, so this marshals; without it the header kept naming the configured backend.
+    /// </summary>
+    private void NotifyBackendOverrideChanged()
+    {
+        if (Dispatcher.CheckAccess())
+            UpdateBackendDetail();
+        else
+            Dispatcher.BeginInvoke(new Action(UpdateBackendDetail));
+    }
+
     private void UpdateBackendDetail()
     {
         if (BackendDetailText is null)
@@ -1505,13 +1522,26 @@ public partial class MainWindow : Window
                     _tabletRetryAttempts = 0;
                     _tabletReattachAttempts = 0;
                     _lastTabletStartFailure = null;
+                    if (_effectiveBackendOverride is not null)
+                    {
+                        _effectiveBackendOverride = null;
+                        NotifyBackendOverrideChanged();
+                        AppLog.Write("tablet backend is back: the configured backend is in use again");
+                    }
+
                     AppLog.Write("tablet backend: ready (" + detail + ")");
                 }
                 else
                 {
                     _lastTabletStartFailure = detail;
                     try { backend.Dispose(); } catch { }
-                    AppLog.Write("tablet backend unavailable: " + detail + "; falling back to VMulti");
+                    // Say it and mean it: the session really runs on the pen until a retry succeeds, so the
+                    // header and the report must be able to show that instead of claiming the configured backend.
+                    if (!string.Equals(_settings.OutputBackend, "vmulti", StringComparison.OrdinalIgnoreCase))
+                        _effectiveBackendOverride = "vmulti";
+                        NotifyBackendOverrideChanged();
+
+                    AppLog.Write("tablet backend unavailable: " + detail + "; using the virtual pen meanwhile");
 
                     if (_tabletRetryAttempts < 3)
                     {
@@ -2300,11 +2330,7 @@ public partial class MainWindow : Window
         if (_tabletRetryAtUtc != DateTime.MinValue && DateTime.UtcNow >= _tabletRetryAtUtc)
         {
             _tabletRetryAtUtc = DateTime.MinValue;
-            if (_effectiveBackendOverride is not null)
-            {
-                _effectiveBackendOverride = null;
-                AppLog.Write("retry: restoring the configured backend");
-            }
+            
 
             AppLog.Write("retrying the virtual tablet backend");
             StopCapture();
