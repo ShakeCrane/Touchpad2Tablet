@@ -2577,6 +2577,7 @@ public partial class MainWindow : Window
             return;
 
         var findings = DiagnosticAnalyzer.Analyze(BuildLiveFacts());
+        UpdateHeaderStatus(DiagnosticAnalyzer.OverallStatus(findings));
         var top = DiagnosticAnalyzer.TopForHint(findings);
 
         if (top is null)
@@ -2820,6 +2821,30 @@ public partial class MainWindow : Window
             : "正在观察 30 秒：请用手指在触摸板上画几圈，别抬起。";
         DiagnoseResultText.Visibility = Visibility.Visible;
         AppLog.Write($"diagnose window started (30s), listening={_receiver is not null}");
+    }
+
+    /// <summary>
+    /// The header used to show only what was wrong, so "everything is fine" had to be inferred from silence. This
+    /// puts the same verdict the report carries into one word.
+    /// </summary>
+    private void UpdateHeaderStatus(string status)
+    {
+        if (HeaderStatusText is null)
+            return;
+
+        var (text, brushKey) = status switch
+        {
+            "problem" => ("● 有问题", "Accent"),
+            "attention" => ("● 需注意", "PauseInk"),
+            _ => ("● 正常", "StatusOkDot")
+        };
+
+        if (HeaderStatusText.Text == text)
+            return;
+
+        HeaderStatusText.Text = text;
+        if (TryFindResource(brushKey) is System.Windows.Media.Brush brush)
+            HeaderStatusText.Foreground = brush;
     }
 
     private void CompleteDiagnoseWindow(string prefix = "")
