@@ -53,6 +53,9 @@ osu!lazer，也可用于任何接受 Windows HID 笔的程序。托盘常驻，�
 - 延迟：VMulti 写入 p50 **3.7µs** / p95 **11.4µs**（工具 `vmulti-latency`，v1.8.52 复核）；应用日志里有每 2 秒一行的`latency: frame p50=…us p95=…us`（帧到达窗口 → 报告交出，真人使用时才有数据）。
 
 ## 4. 未验证 / 待人工确认（必须诚实列出）
+
+**每条缺什么条件、换台机器怎么补，见 [`EVIDENCE.md`](EVIDENCE.md) 的「B 栏是怎么关掉的」一节。**
+
 每条的**证据等级**（实测 / 仅代码级 / 已撤回）与重跑命令统一记录在 [EVIDENCE.md](EVIDENCE.md)。
 
 
