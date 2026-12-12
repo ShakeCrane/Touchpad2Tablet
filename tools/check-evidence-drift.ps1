@@ -74,6 +74,65 @@ else
     Write-Host ("DIFF {0,-28} {1}" -f 'other docs quote the count', ($stale -join '; '))
 }
 
+# ---- 2c. numbers that also live in code constants must match the docs
+# Each entry pulls the number out of the *docs* and compares it with the constant in the code, so changing the
+# constant without touching the docs (or the other way round) shows up here.
+$appSource = [System.IO.File]::ReadAllText((Join-Path $root 'src\Touchpad2Tablet.App\AppLog.cs'), $utf8)
+$windowSource = [System.IO.File]::ReadAllText((Join-Path $root 'src\Touchpad2Tablet.App\MainWindow.xaml.cs'), $utf8)
+$recoverySource = [System.IO.File]::ReadAllText((Join-Path $root 'src\Touchpad2Tablet.Core\Input\DeviceRecovery.cs'), $utf8)
+
+$codeNumbers = @{
+    LogFiles   = [regex]::Match($appSource, 'MaxFiles\s*=\s*(\d+)').Groups[1].Value
+    LogMegabytes = [regex]::Match($appSource, 'MaxBytes\s*=\s*(\d+)\s*\*\s*1024\s*\*\s*1024').Groups[1].Value
+    RetrySeconds = [regex]::Match($recoverySource, 'FromSeconds\((\d+)\)').Groups[1].Value
+    DiagnoseMinutes = [regex]::Match($windowSource, 'DiagnoseFindingLifetime = TimeSpan\.FromMinutes\((\d+)\)').Groups[1].Value
+}
+
+$docsAll = ''
+foreach ($doc in (@('README.md') + (Get-ChildItem (Join-Path $root 'docs') -Filter '*.md' -File | ForEach-Object { 'docs\' + $_.Name })))
+{
+    $path = Join-Path $root $doc
+    if (Test-Path $path) { $docsAll += [System.IO.File]::ReadAllText($path, $utf8) }
+}
+
+$docNumbers = @{
+    LogFiles        = @{ Pattern = '最多\s*(\d+)\s*个|只留\s*(\d+)\s*个|留\s*(\d+)\s*个'; What = 'log file cap' }
+    LogMegabytes    = @{ Pattern = '填到\s*(\d+)\s*MB|(\d+)MB 后'; What = 'log size cap' }
+    RetrySeconds    = @{ Pattern = '每\s*(\d+)\s*秒'; What = 'recovery interval' }
+    DiagnoseMinutes = @{ Pattern = '(\d+)\s*分钟'; What = 'diagnose lifetime' }
+}
+
+$numberProblems = @()
+foreach ($key in $codeNumbers.Keys)
+{
+    $codeValue = $codeNumbers[$key]
+    if (-not $codeValue) { $numberProblems += ("$key" + ': code constant not found'); continue }
+
+    $matches = [regex]::Matches($docsAll, $docNumbers[$key].Pattern)
+    if ($matches.Count -eq 0)
+    {
+        $numberProblems += ($docNumbers[$key].What + ': docs never state it')
+        continue
+    }
+
+    $stated = $matches | ForEach-Object { ($_.Groups | Select-Object -Skip 1 | Where-Object { $_.Value } | ForEach-Object { $_.Value }) } | Sort-Object -Unique
+    if ($stated -notcontains $codeValue)
+    {
+        $numberProblems += ($docNumbers[$key].What + ": code says $codeValue, docs say " + ($stated -join '/'))
+    }
+}
+
+$checks++
+if ($numberProblems.Count -eq 0)
+{
+    Write-Host ("OK   {0,-28} {1} constants" -f 'numbers in the docs', $codeNumbers.Count)
+}
+else
+{
+    $problems++
+    Write-Host ("DIFF {0,-28} {1}" -f 'numbers in the docs', ($numberProblems -join '; '))
+}
+
 # ---- 3. every verdict code the analyser can emit should be mentioned somewhere in the docs
 $analyzer = [System.IO.File]::ReadAllText((Join-Path $root 'src\Touchpad2Tablet.Core\Diagnostics\DiagnosticAnalyzer.cs'), $utf8)
 $codes = [regex]::Matches($analyzer, 'new\((?:High|Medium|Info),\s*"([a-z0-9\-]+)"') |
