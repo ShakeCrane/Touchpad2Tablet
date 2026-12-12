@@ -72,6 +72,12 @@ public sealed record DiagnosticFacts
 
     /// <summary>Displays the output has to span.</summary>
     public int MonitorCount { get; init; }
+
+    /// <summary>
+    /// The touchpad reported its own removal. The window already said so; the report could not, so a hot-plug
+    /// problem looked like an unexplained silence.
+    /// </summary>
+    public bool DeviceRemoved { get; init; }
     public long GateAwayFromPen { get; init; }
     public long GatePromotedButtons { get; init; }
     public long GateAtPen { get; init; }
@@ -276,6 +282,13 @@ public static class DiagnosticAnalyzer
         {
             findings.Add(new(Medium, "output-not-connected",
                 "在采集，但输出没有连上：笔不会动。点「刷新并重连」，或改用另一个后端。"));
+        }
+
+        // A device that vanished mid-session is a different problem from a device that never existed.
+        if (facts.DeviceRemoved)
+        {
+            findings.Add(new(Medium, "device-disappeared",
+                "触摸板报告自己被拔掉/禁用了：输出已暂停，每 2 秒尝试重连。插回或重新启用后会自行恢复。"));
         }
 
         if (facts.SampleStale)

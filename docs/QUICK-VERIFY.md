@@ -205,6 +205,7 @@ deactivation latency: N ms (focus lost to pen released)
 | `no-raw-reports` | 测试期间一条报告都没收到 | 重新按一次，30 秒内持续画圈；仍为零则是设备没上报 |
 | `decode-failed` | 收到报告但解不出触点 | 附上报告里的 `firstRawReport`，这是解码兼容问题 |
 | `never-in-contact` | 有帧但全无触点 | 同上；报告里的 `framesWithNoContacts` 会等于 `frames` |
+| `device-disappeared` | 触摸板被拔掉或禁用 | 插回 / 重新启用；程序每 2 秒自动重连 |
 | `output-not-connected` | 在采集但笔没连上 | 点「刷新并重连」；或换个后端 |
 | `no-mouse-filter` | 触摸板移动会和笔抢光标 | 高级设置里装一次鼠标过滤 |
 | `emergency-paused` | 被你按了紧急暂停 | `Ctrl+Alt+F12` 恢复，或托盘里恢复输入 |

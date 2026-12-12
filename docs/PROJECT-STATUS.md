@@ -39,7 +39,7 @@ osu!lazer，也可用于任何接受 Windows HID 笔的程序。托盘常驻，�
 - **stable 窗口与独占全屏**：笔点击精确命中 UI 元素（15.1% / 93.1% 画面变化，按钮进入悬停态）；
 - 前台切换（Alt+Tab）启停采集、运行模式卡片实时生效、外部卸载后自动重挂载、崩溃无残留；
 - **触点解码兼容性**：帧装配改为"以真正在接触的槽位为准"（`ContactCount` 只在多指时填、少报、混合模式三种情况都不再丢触点），并有 9 个单元测试固定行为；
-- **诊断报告 schema 11**（`runtime` 的 `framesWithNoContacts` / `captureSeconds` 让"没有帧""从不接触"两条结论能用自己的数据核对；另含 `status` / `counts` / `diagnose` / `effectiveBackend`）：原始输入注册结果（含 Win32 错误码）、被丢弃设备及理由、首末报告时间、原始坐标样本、软件自身 CPU/内存；
+- **诊断报告 schema 12**（`runtime` 的 `framesWithNoContacts` / `captureSeconds` 让"没有帧""从不接触"两条结论能用自己的数据核对；另含 `status` / `counts` / `diagnose` / `effectiveBackend`）：原始输入注册结果（含 Win32 错误码）、被丢弃设备及理由、首末报告时间、原始坐标样本、软件自身 CPU/内存；
 - **游戏时零绘制**：白名单程序在前台时预览完全不渲染（日志可证），只在切回窗口时恢复；
 - **独立触点测试**：设备测试页可单独开启"只读触点"的会话（`output=False`、不装鼠标过滤、与运行模式无关），真激活会自动抢占它；
 - **区域对齐预设**：铺满 / 16:9 / 4:3 / 1:1 / 按当前输出显示器（124×80mm 面板上点 16:9 → 保留 100%×87%）；
@@ -66,7 +66,7 @@ osu!lazer，也可用于任何接受 Windows HID 笔的程序。托盘常驻，�
 | **干净机运行**（无既有 VMulti/驱动） | 未验 | 无第二台机器；CI 只覆盖"干净机构建" |
 | 其他 PTP 芯片 | 未验 | 只有本机 Goodix TOPS010 一台 |
 
-## 4.5 报告字段速查（schema 11）
+## 4.5 报告字段速查（schema 12）
 
 报告是一份 JSON，但只有少数几个字段值得先看。**按下表从上往下读**，读完就能判断"卡在哪一步"。
 
@@ -94,6 +94,7 @@ osu!lazer，也可用于任何接受 Windows HID 笔的程序。托盘常驻，�
 | `runtime.outputBackend` | 配置的后端（结论依据） |
 | `runtime.virtualTablet` | 数位板状态文本，未挂载时是 "not mounted" |
 | `runtime.outputConnected` | 后端是否真的连上输出（结论依据） |
+| `runtime.deviceRemoved` | 触摸板是否报告自己被拔掉/禁用（结论依据） | 正常为 `false` |
 | `runtime.foregroundApplication` | 前台程序名，本程序为 null |
 | `runtime.selectedDevice` | 选中的设备名 |
 | `runtime.deviceCount` | 枚举到的设备数 |
@@ -157,6 +158,7 @@ osu!lazer，也可用于任何接受 Windows HID 笔的程序。托盘常驻，�
 | `count-mismatch` | info | 本会话声明计数与实测不符 > 0 且帧 > 0 | 可达 |
 | `vmulti-backend` | info | `OutputBackend == "vmulti"` | 一直可达 |
 | `tablet-not-mounted` | medium | 采集 + 服务在用 + 非只读 + 数位板后端 + 未挂载 | 可达（端口冲突降级） |
+| `device-disappeared` | medium | 触摸板报告自己被拔掉/禁用（`deviceRemoved`） | 可达（拔插或禁用触摸板） |
 | `output-not-connected` | medium | 采集在跑（`capturing`）但后端没有活的输出（`outputConnected == false`） | 可达（VMulti 未连上 / 数位板未挂载） |
 | `no-mouse-filter` | medium | 无过滤 + 采集 + 非只读 + 数位板后端 | 可达（钩子装不上） |
 | `backend-fallback` | info | `EffectiveBackend` 与配置不符 | 可达（降级时） |
@@ -201,7 +203,7 @@ osu!lazer，也可用于任何接受 Windows HID 笔的程序。托盘常驻，�
 - **用户级安装器**（`tools/install-app.ps1`）：装到 `%LOCALAPPDATA%\Programs`、建开始菜单快捷方式、
   登记卸载条目；全程不需要管理员权限；
 - **可选驱动**（`tools/install-virtual-tablet.ps1`）：锁定版本 + SHA-256 + Authenticode 校验后安装；
-- **CI**：GitHub Actions `windows-latest` 上跑 214 个单测 → 自包含发布 → 打包，并由 tag 触发 Release；
+- **CI**：GitHub Actions `windows-latest` 上跑 216 个单测 → 自包含发布 → 打包，并由 tag 触发 Release；
 - 每个发布的 zip 都有 SHA-256（写在发布页正文末尾）。
 
 ## 8. 我们**不**声称

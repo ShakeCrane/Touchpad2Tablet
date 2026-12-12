@@ -97,6 +97,9 @@ internal sealed record DiagnosticRuntime(
 
     /// <summary>How many displays the output has to span; the page warns above one.</summary>
     int MonitorCount,
+
+    /// <summary>The touchpad reported its own removal and is being re-acquired.</summary>
+    bool DeviceRemoved,
     long SingleFrames,
     long MultiFrames,
     long PenWrites,
@@ -144,7 +147,7 @@ internal static class DiagnosticReportService
         var version = Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "0.1.0";
         var report = new
         {
-            schemaVersion = 11,
+            schemaVersion = 12,
             generatedAtUtc = DateTimeOffset.UtcNow,
             application = new { name = "Touchpad2Tablet", version },
             system = new
@@ -339,6 +342,7 @@ internal static class DiagnosticReportService
                 virtualTablet = runtime.VirtualTabletState,
                 outputConnected = runtime.OutputConnected,
                 foregroundApplication = runtime.ForegroundApplication,
+                deviceRemoved = runtime.DeviceRemoved,
                 selectedDevice = runtime.SelectedDeviceName,
                 deviceCount = runtime.DeviceCount,
                 mouseFilter = runtime.GateState,

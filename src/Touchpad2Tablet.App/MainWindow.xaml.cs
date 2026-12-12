@@ -2545,6 +2545,7 @@ public partial class MainWindow : Window
             DevicesAccepted = devices.Count,
 
             EnumerationRan = TouchpadDiscovery.DiscoveredAtUtc is not null,
+            DeviceRemoved = _deviceRemoved,
             OutputConnected = _vmultiOutput is not null || _tablet is { IsRunning: true },
             ForegroundApplication = _foregroundApplication?.ProcessName,
             MonitorCount = MonitorTargets.Enumerate().Count,
@@ -3298,6 +3299,7 @@ public partial class MainWindow : Window
                 OutputConnected: _vmultiOutput is not null || _tablet is { IsRunning: true },
                 ForegroundApplication: _foregroundApplication?.ProcessName,
                 MonitorCount: MonitorTargets.Enumerate().Count,
+                DeviceRemoved: _deviceRemoved,
                 Frames: Interlocked.Read(ref _frameCount),
                 FramesWithNoContacts: Interlocked.Read(ref _emptyFrames),
                 CaptureSeconds: _captureStartedAtUtc is { } captureStarted
