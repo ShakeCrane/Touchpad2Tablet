@@ -1441,7 +1441,7 @@ public partial class MainWindow : Window
         if (MonitorCombo is null)
             return;
 
-        var monitors = MonitorTargets.Enumerate();
+        var monitors = MonitorLists();
         MonitorCombo.Items.Clear();
         MonitorCombo.Items.Add(new ComboBoxItem { Content = "整个虚拟桌面（多屏时横跨全部）", Tag = "all" });
 
@@ -2933,7 +2933,9 @@ public partial class MainWindow : Window
             HotkeyAvailable = _receiver?.HotkeyRegistered ?? true,
             HotkeyError = _receiver?.HotkeyError ?? 0,
             ForegroundApplication = _foregroundApplication?.ProcessName,
-            MonitorCount = MonitorTargets.Enumerate().Count,
+            // Through the cache: this runs every two seconds via UpdateLiveHint, and a full display enumeration
+            // each time is a Win32 call nobody asked for.
+            MonitorCount = MonitorLists().Count,
             DevicesRejected = (int)(TouchpadDiscovery.HidDevices - TouchpadDiscovery.Accepted),
             // Prefer a device that got past the usage-page check: those are digitizers that failed later,
             // which is far more informative than a mouse being rejected for not being a touchpad.
@@ -3699,7 +3701,7 @@ public partial class MainWindow : Window
                 // last external program, so the report has to do the same or it says "前台未知" next to a
                 // visible name.
                 ForegroundApplication: (_foregroundApplication ?? _lastExternalForegroundApplication)?.ProcessName,
-                MonitorCount: MonitorTargets.Enumerate().Count,
+                MonitorCount: MonitorLists().Count,
                 DeviceRemoved: _deviceRemoved,
                 Frames: Interlocked.Read(ref _frameCount),
                 FramesWithNoContacts: Interlocked.Read(ref _emptyFrames),
