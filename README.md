@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| 版本 | **v1.8.44**（安装程序 + 虚拟数位板后端；详见发布页） |
+| 版本 | **v1.8.45**（安装程序 + 虚拟数位板后端；详见发布页） |
 | 平台 | Windows 10 / 11 x64（Windows 11 26200 实测） |
 | 运行方式 | 单文件自包含 exe，无需安装 .NET；日常使用不需要管理员权限 |
 | 许可 | **MIT**，免费开源；第三方组件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
@@ -234,6 +234,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — 虚拟笔报告协议与实测结论
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — 虚拟数位板身份选择、驱动路线与参数映射
 - [docs/research/](docs/research/) — osu!lazer / osu!stable 输入链与 Windows 绝对笔注入调研
+- [docs/RELEASE-NOTES-v1.8.45.md](docs/RELEASE-NOTES-v1.8.45.md) — 首屏新增状态徽标（正常/需注意/有问题），与报告 `status` 同源
 - [docs/RELEASE-NOTES-v1.8.44.md](docs/RELEASE-NOTES-v1.8.44.md) — 报告升到 schema 8：顶层 `status` + `counts`，一眼可见"正常/需注意/有问题"
 - [docs/RELEASE-NOTES-v1.8.43.md](docs/RELEASE-NOTES-v1.8.43.md) — 紧急暂停只在真正抑制输出时才报；6 种组合矩阵 + 真实热键实测
 - [docs/RELEASE-NOTES-v1.8.42.md](docs/RELEASE-NOTES-v1.8.42.md) — 组合矩阵纳入"测试会话"（6 种）；钉住"不把用户的选择说成故障"

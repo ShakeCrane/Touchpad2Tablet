@@ -87,6 +87,8 @@
                                        Foreground="{StaticResource OnDarkFaint}"/>
                             <TextBlock x:Name="HeaderBackendText" Text="VMulti 虚拟笔" Margin="0,3,0,0"
                                        FontSize="12" Foreground="{StaticResource OnDark}"/>
+                            <TextBlock x:Name="HeaderStatusText" Text="● 正常" Margin="0,2,0,0"
+                                                FontSize="11" Foreground="{StaticResource OnDarkFaint}"/>
                         </StackPanel>
 
                         <Border Grid.Column="3" Width="1" Background="{StaticResource DarkLine}"
