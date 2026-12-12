@@ -131,6 +131,7 @@ public partial class App : System.Windows.Application
         if (_ownsMutex)
         {
             try { _instanceMutex?.ReleaseMutex(); }
+            // Thrown when this thread no longer owns the mutex, which is exactly the case we are unwinding.
             catch (ApplicationException) { }
         }
 
