@@ -40,6 +40,21 @@ public readonly record struct MouseGateInput(
 ///   * only a pen-promoted button may be swallowed, and only in pen-only mode;
 ///   * movement at the pen's own position always passes, otherwise the cursor would freeze.
 /// </summary>
+/// <summary>Why the filter suppressed (or passed) one message.</summary>
+public enum MouseGateReason
+{
+    Ignored,
+    Injected,
+    PenIdle,
+    AtPen,
+    AwayFromPen,
+    PromotedButton,
+    RealButton
+}
+
+/// <summary>One decision, with the reason kept for counting.</summary>
+public readonly record struct MouseGateDecision(bool Suppress, MouseGateReason Reason);
+
 public static class MouseGatePolicy
 {
     /// <summary>
@@ -51,10 +66,23 @@ public static class MouseGatePolicy
     public static bool IsPromotedPointer(long extraInfo) =>
         (extraInfo & 0xFFFFFF00L) == PointerPromotionSignature;
 
-    public static bool ShouldSuppress(in MouseGateInput input)
+    public static bool ShouldSuppress(in MouseGateInput input) => Decide(input).Suppress;
+
+    /// <summary>
+    /// Same decision as <see cref="ShouldSuppress"/>, but says *why*. The filter used to report only totals,
+    /// which cannot answer "did it swallow a real mouse movement" - the one thing that would make a game feel
+    /// broken and is impossible to see from a count.
+    /// </summary>
+    public static MouseGateDecision Decide(in MouseGateInput input)
     {
-        if (input.Injected || !input.PenActive || input.Message == MouseGateMessage.Other)
-            return false;
+        if (input.Message == MouseGateMessage.Other)
+            return new(false, MouseGateReason.Ignored);
+
+        if (input.Injected)
+            return new(false, MouseGateReason.Injected);
+
+        if (!input.PenActive)
+            return new(false, MouseGateReason.PenIdle);
 
         var atPen = Math.Abs(input.X - input.PenX) <= input.PositionTolerance
             && Math.Abs(input.Y - input.PenY) <= input.PositionTolerance;
@@ -62,14 +90,18 @@ public static class MouseGatePolicy
         return input.Message switch
         {
             // The pen's own promoted movement lands exactly on the pen position: always pass it.
-            MouseGateMessage.Move => !atPen,
+            MouseGateMessage.Move => atPen
+                ? new(false, MouseGateReason.AtPen)
+                : new(true, MouseGateReason.AwayFromPen),
 
             // A promoted button is what a legacy application (osu!stable) uses as its click, so it
             // is only filtered for applications that already consume the pen stream themselves.
             MouseGateMessage.LeftButtonDown or MouseGateMessage.LeftButtonUp =>
-                input.PenOnlyMode && atPen && IsPromotedPointer(input.ExtraInfo),
+                input.PenOnlyMode && atPen && IsPromotedPointer(input.ExtraInfo)
+                    ? new(true, MouseGateReason.PromotedButton)
+                    : new(false, MouseGateReason.RealButton),
 
-            _ => false
+            _ => new(false, MouseGateReason.Ignored)
         };
     }
 }

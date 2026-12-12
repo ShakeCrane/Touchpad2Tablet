@@ -2303,7 +2303,7 @@ public partial class MainWindow : Window
         AppLog.Write($"latency: frame p50={FrameLatencyPercentile(0.50)}us p95={FrameLatencyPercentile(0.95)}us");
         AppLog.Write($"stats: frames={frames} single={Interlocked.Read(ref _singleFrames)} "
             + $"multi={Interlocked.Read(ref _multiFrames)} penWrites={penWrites} "
-            + $"gateSuppressed={GateCount(_mouseGate?.SuppressedCount)} gatePassed={GateCount(_mouseGate?.PassedCount)} gatePromoted={GateCount(_mouseGate?.PromotedCount)}");
+            + $"gateSuppressed={GateCount(_mouseGate?.SuppressedCount)} gatePassed={GateCount(_mouseGate?.PassedCount)} gatePromoted={GateCount(_mouseGate?.PromotedCount)} gateAwayFromPen={GateCount(_mouseGate?.SuppressedAwayFromPen)} gatePromotedButtons={GateCount(_mouseGate?.SuppressedPromotedButton)} gateAtPen={GateCount(_mouseGate?.PassedAtPenCount)}");
     }
 
     /// <summary>How long a held pen may go without a frame before it is lifted defensively.</summary>
@@ -2906,7 +2906,7 @@ public partial class MainWindow : Window
         var sessionSummary = $"capture stop: frames={Interlocked.Read(ref _frameCount)} "
             + $"single={Interlocked.Read(ref _singleFrames)} multi={Interlocked.Read(ref _multiFrames)} "
             + $"penWrites={Interlocked.Read(ref _penWrites)} "
-            + $"gateSuppressed={GateCount(_mouseGate?.SuppressedCount)} gatePassed={GateCount(_mouseGate?.PassedCount)} gatePromoted={GateCount(_mouseGate?.PromotedCount)}";
+            + $"gateSuppressed={GateCount(_mouseGate?.SuppressedCount)} gatePassed={GateCount(_mouseGate?.PassedCount)} gatePromoted={GateCount(_mouseGate?.PromotedCount)} gateAwayFromPen={GateCount(_mouseGate?.SuppressedAwayFromPen)} gatePromotedButtons={GateCount(_mouseGate?.SuppressedPromotedButton)} gateAtPen={GateCount(_mouseGate?.PassedAtPenCount)}";
         // A stop ends the session: leaving the start marker (or the last published point) in place made a
         // finished session read as live.
         _captureStartedAtUtc = null;

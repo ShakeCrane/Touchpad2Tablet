@@ -4,14 +4,15 @@
 
 param(
     [int]$Cycles = 5,
-    [string]$GameProcess = 'osu!'
+    [string]$GameProcess = 'osu!',
+    # Which build to exercise; defaults to the installed one.
+    [string]$Exe = (Join-Path $env:LOCALAPPDATA 'Programs\Touchpad2Tablet\Touchpad2Tablet.exe')
 )
 
 $ErrorActionPreference = 'Continue'
 $data = Join-Path $env:LOCALAPPDATA 'Touchpad2Tablet'
 $settings = Join-Path $data 'settings.json'
 $log = Join-Path $data ("logs\app-" + (Get-Date -Format 'yyyyMMdd') + ".log")
-$app = Join-Path $env:LOCALAPPDATA 'Programs\Touchpad2Tablet\Touchpad2Tablet.exe'
 
 Add-Type -TypeDefinition @'
 using System;using System.Runtime.InteropServices;
@@ -55,7 +56,7 @@ if (-not $game)
 
 if (-not $game) { Write-Host 'game did not start'; exit 1 }
 
-Start-Process $app
+Start-Process $Exe
 Start-Sleep -Seconds 8
 $appProcess = Get-Process -Name Touchpad2Tablet | Select-Object -First 1
 
