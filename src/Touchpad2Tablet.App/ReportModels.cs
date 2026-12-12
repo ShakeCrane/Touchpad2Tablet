@@ -135,7 +135,7 @@ internal sealed record DiagnosticRuntime(
     double PrivateMb)
 {
     /// <summary>Longest gap between two pen writes this session, in milliseconds.</summary>
-    public int LongestPenGapMs { get; init; }
+    public long LongestPenGapMs { get; init; }
 
     /// <summary>Pen writes slower than the threshold this session.</summary>
     public long SlowPenWrites { get; init; }
