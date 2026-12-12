@@ -70,6 +70,12 @@ public sealed record DiagnosticFacts
     /// <summary>The program in the foreground, so "the whitelist did not match" can name it.</summary>
     public string? ForegroundApplication { get; init; }
 
+    /// <summary>
+    /// Whether the current foreground program is allowed by the configured rules. Without it the whitelist branch
+    /// had to guess, and its guess ("前台程序不在白名单里") was often wrong.
+    /// </summary>
+    public bool ForegroundMatchesRules { get; init; }
+
     /// <summary>False when another program already owns the emergency hotkey; input still works without it.</summary>
     public bool HotkeyAvailable { get; init; } = true;
 
@@ -214,6 +220,14 @@ public static class DiagnosticAnalyzer
                     "当前没有在采集：前台程序在黑名单里。把它从黑名单移除就会生效；"
                     + "想先确认触点能不能进来，就点下面的按钮。",
                     Actions.StartTouchTest));
+            }
+            else if (facts.ForegroundMatchesRules)
+            {
+                // Whitelisted and still not capturing: say that, instead of telling the player to add what is
+                // already there.
+                findings.Add(new(Medium, "not-activated",
+                    "当前没有在采集：前台程序已经在白名单里，但输出还没开始（切过去后要一两秒）。"
+                    + "一直不动就看这一页下面的其它结论。"));
             }
             else
             {

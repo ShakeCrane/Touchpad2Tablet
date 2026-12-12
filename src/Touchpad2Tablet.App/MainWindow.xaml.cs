@@ -2907,6 +2907,10 @@ public partial class MainWindow : Window
 
         return new DiagnosticFacts
         {
+            ForegroundMatchesRules = _foregroundApplication is not null
+                && ActivationPolicy.ShouldActivate(_settings.ActivationMode, _foregroundApplication.ProcessName,
+                    _foregroundApplication.ExecutablePath, false,
+                    _settings.WhitelistApplications, _settings.BlacklistApplications),
             RegistrationAttempted = TouchpadReceiver.LastRegistration.Attempted,
             RegistrationSucceeded = TouchpadReceiver.LastRegistration.Succeeded,
             RegistrationWin32Error = TouchpadReceiver.LastRegistration.Win32Error,
