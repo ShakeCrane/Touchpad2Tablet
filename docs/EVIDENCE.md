@@ -42,6 +42,8 @@
 | A24 | 挂载期间被强杀，不会留下幽灵虚拟设备 | 挂载成功后 `Stop-Process -Force`：查询 `172F:0032` 的命中数 **1 → 0**；随即重启，应用重新挂载成功（`tablet backend: ready`）。说明该 USB/IP 栈在服务端套接字关闭后会把设备一并撤销，无需清理逻辑兜底 | `tools\crash-mount-test.ps1` |
 | A25 | 报告自洽检查用的是**真实报告里的键** | 修前：规则读 `rawReports` / `framesDecoded` / `virtualTabletRunning` / `captureSeconds`，而生成器只写 `frames` / `virtualTablet`，且没有后两个字段——拿真报告会误判。修后：生成器补上 `framesWithNoContacts` 与 `captureSeconds`（schema 10），规则改读真实键；实测真报告 `PASS: every verdict matches the data it claims` | `tools\verify-verdict.ps1 -FromClipboard` |
 
+> 某个设计为什么是这样、踩过哪些坑，见 [HISTORY.md](HISTORY.md)。
+
 ## B. 仅代码级（**没有**在本机跑过）
 
 | # | 结论 | 为什么没跑 | 现有依据 |

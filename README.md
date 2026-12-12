@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| 版本 | **v1.8.64**（安装程序 + 虚拟数位板后端；详见发布页） |
+| 版本 | **v1.8.65**（安装程序 + 虚拟数位板后端；详见发布页） |
 | 平台 | Windows 10 / 11 x64（Windows 11 26200 实测） |
 | 运行方式 | 单文件自包含 exe，无需安装 .NET；日常使用不需要管理员权限 |
 | 许可 | **MIT**，免费开源；第三方组件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
@@ -226,6 +226,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 ## 开发文档
 
 - [docs/UI-DELEGATION-BRIEF.md](docs/UI-DELEGATION-BRIEF.md) — （历史）界面设计委托说明：状态可见优先、深色 slate 配色、每页一眼看清
+- [docs/HISTORY.md](docs/HISTORY.md) — **项目史**：按主题归并 64 个版本的"问题 → 修法 → 证据"，含我自己踩过的坑
 - [docs/TIMINGS.md](docs/TIMINGS.md) — 时序基线：激活 / 挂载 / 切换 / 每帧成本，含条件与异常判读
 - [docs/QUICK-VERIFY.md](docs/QUICK-VERIFY.md) — 拿到新机器 15 分钟清单
 - [docs/VERIFY.md](docs/VERIFY.md) — 自己复核每一条验收（命令 + 期望输出）
