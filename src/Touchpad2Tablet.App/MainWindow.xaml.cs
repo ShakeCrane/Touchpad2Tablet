@@ -50,6 +50,7 @@ public partial class MainWindow : Window
 
     /// <summary>Frames in the current session that decoded to no contact at all.</summary>
     private long _emptyFrames;
+    private long _rawReportBase;
     private long _penWrites;
     private long _lastTracedReportTick;
     private readonly DispatcherTimer _statsTimer = new() { Interval = TimeSpan.FromSeconds(2) };
@@ -1581,6 +1582,7 @@ public partial class MainWindow : Window
         Interlocked.Exchange(ref _multiFrames, 0);
         Interlocked.Exchange(ref _emptyFrames, 0);
         Interlocked.Exchange(ref _penWrites, 0);
+        _rawReportBase = _receiver?.RawReportCount ?? 0;
         _lastStatsFrames = 0;
         _lastStatsPenWrites = 0;
         _statsTimer.Start();
@@ -2554,7 +2556,9 @@ public partial class MainWindow : Window
                 : 0,
             // Session-scoped on purpose: the per-device counters live for the whole process, so using them
             // here made a session that had not received anything yet look like "decoded frames, no contacts".
-            RawReports = Interlocked.Read(ref _frameCount),
+            // RawReports counts everything the device sent; FramesDecoded counts what came out of the decoder.
+            // They used to be the same counter, which made "decode-failed" impossible to reach.
+            RawReports = Math.Max(0, (_receiver?.RawReportCount ?? 0) - _rawReportBase),
             FramesDecoded = Interlocked.Read(ref _frameCount),
             FramesWithNoContacts = Interlocked.Read(ref _emptyFrames),
             HandleMismatchDrops = devices.Sum(device => device.HandleMismatchDrops),
@@ -2569,6 +2573,7 @@ public partial class MainWindow : Window
             SampleStale = sampleStale,
             EffectiveBackend = EffectiveBackend,
             GateAvailable = _mouseGate is not null,
+            GateSuppressed = _mouseGate?.SuppressedCount ?? -1,
             GateAwayFromPen = _mouseGate?.SuppressedAwayFromPen ?? -1,
             GatePromotedButtons = _mouseGate?.SuppressedPromotedButton ?? -1,
             GateAtPen = _mouseGate?.PassedAtPenCount ?? -1
