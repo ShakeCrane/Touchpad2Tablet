@@ -159,7 +159,7 @@ public static class DiagnosticAnalyzer
         if (facts.RegistrationAttempted && !facts.RegistrationSucceeded)
         {
             findings.Add(new(High, "raw-input-registration-failed",
-                $"无法注册触摸板原始输入（Win32 错误 {facts.RegistrationWin32Error}）：本机其它程序可能已独占，或会话权限不足。"));
+                $"无法注册触摸板原始输入（系统错误码 {facts.RegistrationWin32Error}）：本机其它程序可能已独占，或会话权限不足。"));
         }
     // Only when output is actually being inhibited: a listen-only session writes no pen anyway, so saying
     // "mapping is paused" would send the user to press a button that changes nothing they can see.
@@ -212,7 +212,7 @@ public static class DiagnosticAnalyzer
                 ? "没有找到任何 Precision Touchpad（0x0D/0x05）设备。"
                 : "没有可用的 Precision Touchpad：最近一次枚举里被拒的第一个原因是「" + facts.FirstRejectionReason + "」。";
             findings.Add(new(High, "no-touchpad", reason + (facts.DevicesRejected > 0
-                ? $"（共 {facts.DevicesRejected} 个 HID 集合被拒，明细见 discovery.rejected）"
+                ? $"（共 {facts.DevicesRejected} 个 设备项被系统拒绝，明细见 discovery.rejected）"
                 : ""), Actions.RescanDevices));
         }
 
@@ -223,7 +223,7 @@ public static class DiagnosticAnalyzer
         {
             findings.Add(new(High, "no-raw-reports",
                 facts.HandleMismatchDrops > 0
-                    ? $"触点测试已运行 {facts.CaptureSeconds:F0} 秒，收到的报告却都属于别的 HID 句柄"
+                    ? $"触点测试已运行 {facts.CaptureSeconds:F0} 秒，收到的报告却都属于别的设备句柄"
                       + $"（{facts.HandleMismatchDrops} 次丢弃）：选中的设备集合不是输出触点的那个。"
                     : $"触点测试已运行 {facts.CaptureSeconds:F0} 秒，一个触点都没收到。"
                       + "如果刚才手指确实在触摸板上，说明这个设备没有在报触点。",
@@ -311,7 +311,7 @@ public static class DiagnosticAnalyzer
         if (!facts.HotkeyAvailable)
         {
             findings.Add(new(Medium, "hotkey-unavailable",
-                $"紧急暂停热键 Ctrl+Alt+F12 被别的程序占用了（Win32 错误 {facts.HotkeyError}）：笔输入照常工作，"
+                $"紧急暂停热键 Ctrl+Alt+F12 被别的程序占用了（系统错误码 {facts.HotkeyError}）：笔输入照常工作，"
                 + "但热键按不动。可以在托盘菜单里暂停，或关掉占用它的程序后重启本程序。",
                 Actions.OpenReport));
         }
