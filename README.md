@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| 版本 | **v1.12.9**（安装程序 + 虚拟数位板后端；详见发布页） |
+| 版本 | **v1.13.0**（安装程序 + 虚拟数位板后端；详见发布页） |
 | 平台 | Windows 10 / 11 x64（Windows 11 26200 实测） |
 | 运行方式 | 单文件自包含 exe，无需安装 .NET；日常使用不需要管理员权限 |
 | 许可 | **MIT**，免费开源；第三方组件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
@@ -325,6 +325,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 
 ## 发布说明（按版本）
 
+- [docs/RELEASE-NOTES-v1.13.0.md](docs/RELEASE-NOTES-v1.13.0.md) — 状态文档新增一节，讲清"哪一节能引用、哪一节不能"
 - [docs/RELEASE-NOTES-v1.12.9.md](docs/RELEASE-NOTES-v1.12.9.md) — 写笔成本实测 p95 = 2.8 µs；文档区分"已测"与"未测"
 - [docs/RELEASE-NOTES-v1.12.8.md](docs/RELEASE-NOTES-v1.12.8.md) — 「最长间隔」有了可对照的基准（125 Hz → 8 ms）
 - [docs/RELEASE-NOTES-v1.12.7.md](docs/RELEASE-NOTES-v1.12.7.md) — 诊断页显示本次会话的帧数、写笔次数与最长间隔
