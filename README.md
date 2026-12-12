@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| 版本 | **v1.14.10**（安装程序 + 虚拟数位板后端；详见发布页） |
+| 版本 | **v1.14.11**（安装程序 + 虚拟数位板后端；详见发布页） |
 | 平台 | Windows 10 / 11 x64（Windows 11 26200 实测） |
 | 运行方式 | 单文件自包含 exe，无需安装 .NET；日常使用不需要管理员权限 |
 | 许可 | **MIT**，免费开源；第三方组件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
@@ -137,7 +137,7 @@ powershell -ExecutionPolicy Bypass -File tools\install-app.ps1 -Purge     # 连�
 - **默认就是虚拟数位板后端**（lazer 的 Tablet 设置因此开箱可用）；
 - 如果驱动还没装，「开始」页顶部会出现橙色提示条，点「安装驱动」即可（一次 UAC）；或改用 VMulti——它同样需要一次 vmulti 驱动安装，界面内可一键完成；
 - 白名单已内置 `osu!.exe`、`osu!lazer.exe`、`osu-lazer.exe`——**只有这些程序在前台时才会输出**；
-- 想一键回到推荐配置：「开始 → 一键配置」。
+- 想一键回到推荐配置：「开始」页的「应用推荐设置」。
 
 ### 虚拟数位板（lazer 的 Tablet 设置）需要一次管理员操作
 
@@ -325,6 +325,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 
 ## 发布说明（按版本）
 
+- [docs/RELEASE-NOTES-v1.14.11.md](docs/RELEASE-NOTES-v1.14.11.md) — 首次使用者评审提出的 5 处文案已修（含"按钮不存在"与"暂停像坏了"）
 - [docs/RELEASE-NOTES-v1.14.10.md](docs/RELEASE-NOTES-v1.14.10.md) — "观察窗结论 10 分钟后过期"变成可测规则
 - [docs/RELEASE-NOTES-v1.14.9.md](docs/RELEASE-NOTES-v1.14.9.md) — 报告 runtime 的拼装搬出窗口，会话秒数/CPU 两处算术可测
 - [docs/RELEASE-NOTES-v1.14.8.md](docs/RELEASE-NOTES-v1.14.8.md) — 结论文本与报告文件名抽成纯函数并加测试（文件名排序 = 时间排序）

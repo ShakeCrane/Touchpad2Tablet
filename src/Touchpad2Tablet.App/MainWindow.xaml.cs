@@ -724,12 +724,12 @@ public partial class MainWindow : Window
 
         ActivationModeSummary.Text = $"当前模式：{mode}";
         ActivationStateText.Text = !_serviceActive
-            ? "当前状态：暂停工作"
+            ? "当前状态：已暂停（你正在看这个窗口，按设计不采集）"
             : TouchpadControl.Enabled ? "当前状态：允许工作" : "当前状态：紧急暂停";
         ActivationStateText.Foreground = _serviceActive ? OkTextBrush : PauseTextBrush;
 
         if (!_serviceActive)
-            ServiceStatusText.Text = "后台驻留正常，触摸板输入监听已暂停。";
+            ServiceStatusText.Text = "后台驻留正常。你正看着这个窗口，所以按设计暂停了；切到 osu! 就会自动开始。";
         else if (!TouchpadControl.Enabled)
             ServiceStatusText.Text = "已紧急暂停映射（Ctrl+Alt+F12 再按一次恢复）。";
         else if (SelectedDevice is null)
@@ -3398,7 +3398,7 @@ public partial class MainWindow : Window
         if (wasCapturing && InputPreviewText is not null)
             InputPreviewText.Text = "后台输入监听已停止。";
         if (ServiceStatusText is not null && !_serviceActive)
-            ServiceStatusText.Text = "后台驻留正常，触摸板输入监听已暂停。";
+            ServiceStatusText.Text = "后台驻留正常。你正看着这个窗口，所以按设计暂停了；切到 osu! 就会自动开始。";
 
         // The card describes the mounted device, so it must follow the capture state; before this it
         // only refreshed at startup and on the manual refresh button.
@@ -3634,17 +3634,14 @@ public partial class MainWindow : Window
                     _lastDiagnoseStats.ReportLength)
                 : null;
 
-            // One snapshot, taken once: the report describes this moment, not whatever the statics say later.
-            var registration = RegistrationSnapshot.FromReceiver();
-            var discovery = DiscoverySnapshot.Capture();
+            var assembly = DiagnosticReportAssembler.Assemble(_settings, _devices, runtime,
+                _receiver?.FirstRawReport, _receiver?.FirstContactReport, verdict, diagnose);
 
-            var generated = DiagnosticReportService.Generate(_settings, _devices, runtime,
-                _receiver?.FirstRawReport, _receiver?.FirstContactReport, verdict, diagnose,
-                registration, discovery);
-            _reportJson = generated.Json;
-            _reportPath = generated.FilePath;
-            ReportPreview.Text = FormatVerdict(verdict) + "\n\n" + _reportJson;
-            FooterStatus.Text = "诊断报告已生成并保存在本地：" + _reportPath;
+            _reportJson = assembly.Json;
+            _reportPath = assembly.FilePath;
+            // The preview is built by the assembler from the same verdict, so it cannot drift from the file.
+            ReportPreview.Text = assembly.Preview;
+            FooterStatus.Text = assembly.StatusLine;
         }
         catch (Exception ex)
         {
@@ -3878,7 +3875,7 @@ public partial class MainWindow : Window
 
                 var installed = VirtualTabletBackend.ClientPath is not null;
                 FooterStatus.Text = installed
-                    ? "驱动已安装。重新插拔一次游戏窗口（或重启软件）后虚拟数位板就能挂载。"
+                    ? "驱动已安装。现在切到 osu! 试一次；游戏里仍没反应就按托盘「退出」再打开本程序（一般不用重启电脑）。"
                     : "驱动安装未完成，可以重试，或先用 VMulti 后端。";
                 AppLog.Write(installed
                     ? "driver install finished: usbip client found"

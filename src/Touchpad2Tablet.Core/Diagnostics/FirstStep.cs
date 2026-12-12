@@ -57,7 +57,7 @@ public static class FirstStep
             return new FirstStepAdvice(
                 tipDownOnContact
                     ? "已经在输出：触摸板就是绝对坐标笔，单指接触会按下笔尖。"
-                    : "已经在输出：光标会跟着手指走，但**不会按下笔尖**——osu! 用键盘击打即可。"
+                    : "已经在输出：光标会跟着手指走，但不会按下笔尖——osu! 用键盘击打即可。"
                       + "想让触摸也算点击，到「高级设置」勾选「单指接触时按下笔尖」。",
                 null,
                 null,

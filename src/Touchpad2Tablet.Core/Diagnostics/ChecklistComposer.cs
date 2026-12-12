@@ -78,6 +78,8 @@ public static class ChecklistComposer
             rows.Add(new ChecklistRow(2, $"发现 {facts.DeviceCount} 个触摸板但都没有选中，请到「手感」页选择一个。"));
         }
 
+        var mode = ActivationPolicy.Normalize(facts.ActivationMode);
+
         // 2. Output backend
         if (facts.BackendIsTablet)
         {
@@ -90,10 +92,20 @@ public static class ChecklistComposer
             {
                 rows.Add(new ChecklistRow(0, "虚拟数位板已挂载，lazer 的 Tablet 设置可用。"));
             }
-            else
+            else if (mode == ActivationPolicy.Whitelist)
             {
                 rows.Add(new ChecklistRow(1,
                     "虚拟数位板尚未挂载：它只在白名单里的程序（例如 osu!.exe）处于前台时挂载。"));
+            }
+            else if (mode == ActivationPolicy.AlwaysOn)
+            {
+                rows.Add(new ChecklistRow(1,
+                    "虚拟数位板尚未挂载，而当前模式是「总是开启」，它本该已经挂上：到「诊断」页看驱动那一条。"));
+            }
+            else
+            {
+                rows.Add(new ChecklistRow(1,
+                    "虚拟数位板尚未挂载，当前模式不会因为前台程序而暂停：到「诊断」页看驱动那一条。"));
             }
         }
         else if (facts.VMultiConnected)
@@ -116,7 +128,6 @@ public static class ChecklistComposer
         }
 
         // 4. Activation mode
-        var mode = ActivationPolicy.Normalize(facts.ActivationMode);
         if (mode == ActivationPolicy.AlwaysOff)
             rows.Add(new ChecklistRow(2, "运行模式是「总是关闭」：软件不会输出任何笔输入。"));
         else if (mode == ActivationPolicy.Whitelist && facts.WhitelistCount == 0)
