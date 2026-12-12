@@ -213,6 +213,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — 虚拟笔报告协议与实测结论
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — 虚拟数位板身份选择、驱动路线与参数映射
 - [docs/research/](docs/research/) — osu!lazer / osu!stable 输入链与 Windows 绝对笔注入调研
+- [docs/RELEASE-NOTES-v1.8.22.md](docs/RELEASE-NOTES-v1.8.22.md) — 观察窗新增「复制这段结论」：五行自我诊断可直接贴进 issue（不含路径与坐标）
 - [docs/RELEASE-NOTES-v1.8.21.md](docs/RELEASE-NOTES-v1.8.21.md) — 观察窗记录逐帧形状与报告长度，日志即可区分"没上报""帧无触点""链路正常"
 - [docs/RELEASE-NOTES-v1.8.20.md](docs/RELEASE-NOTES-v1.8.20.md) — 首屏新增「我摸了，但没反应」：30 秒观察窗直接区分"没上报触点"与"问题在游戏侧"
 - [docs/RELEASE-NOTES-v1.8.19.md](docs/RELEASE-NOTES-v1.8.19.md) — 新增 `docs/QUICK-VERIFY.md`（新机器 15 分钟清单）；README 瘦身，维护者内容下沉

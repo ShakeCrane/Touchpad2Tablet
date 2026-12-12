@@ -227,6 +227,7 @@ listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md): touchpad parsing reu
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — pen report protocol and measurements
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — identity choice, driver route, parameter mapping
 - [docs/research/](docs/research/) — osu!/Windows input-chain research
+- [docs/RELEASE-NOTES-v1.8.22.md](docs/RELEASE-NOTES-v1.8.22.md) - the observation window can copy a five line summary straight into an issue, with no paths or coordinates
 - [docs/RELEASE-NOTES-v1.8.21.md](docs/RELEASE-NOTES-v1.8.21.md) - the observation window records per-frame shape and report length, so the log alone separates the three failure modes
 - [docs/RELEASE-NOTES-v1.8.20.md](docs/RELEASE-NOTES-v1.8.20.md) - a first-page "I touched it and nothing happened" button that separates "no contacts reported" from "the game side"
 - [docs/RELEASE-NOTES-v1.8.19.md](docs/RELEASE-NOTES-v1.8.19.md) - added the 15 minute checklist for a new machine, and moved maintainer content out of the README
