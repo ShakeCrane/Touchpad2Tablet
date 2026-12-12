@@ -44,7 +44,7 @@
 
 | 看到的 | 说明 | 下一步 |
 |---|---|---|
-| `1.8.90.0` 这类四段号 | 正常 | 继续第 2 步 |
+| `1.8.91.0` 这类四段号 | 正常 | 继续第 2 步 |
 | 报"找不到路径" | 用的是便携版，或装到了别处 | 用便携版：直接看 zip 里那个 exe 的属性；或搜 `Touchpad2Tablet.exe` |
 | 版本号比 Release 页旧 | 装的是旧包 | 重新下载最新 setup 覆盖安装（配置与日志会保留） |
 
@@ -302,6 +302,7 @@ powershell -ExecutionPolicy Bypass -File tools\verify-verdict.ps1 -FromClipboard
 | `tools\autostart-test.ps1` | 勾选/取消自启后注册表值是否正确、是否清干净 |
 | `tools\uninstall-autostart-check.ps1` | 卸载后：自启项清掉、程序移除、用户数据保留 |
 | `tools\rate-under-load.ps1` | 空闲 vs 游戏运行中的每帧成本（会启动并关闭游戏） |
+| `tools\multi-monitor-check.ps1` | 打印显示器布局与当前落点；多屏/混合 DPI 验证的准备步骤 |
 | `tools\size-and-startup.ps1` | 启动到窗口可见的耗时与内存（3 次取中位） |
 | `tools\diagnose-action-test.ps1` | 观察窗后首屏按钮是否变成"复制这段结论" |
 | `tools\switch-test.ps1` | 三个命令行开关（`--safe` / `--trace-reports` / `--probe`）是否按文档工作 |

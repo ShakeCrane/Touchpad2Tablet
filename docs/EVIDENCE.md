@@ -77,7 +77,7 @@
 | B1 锁屏/休眠不崩 | **真人解锁**（锁屏后代理无法自行解锁） | 有人锁屏 5 分钟再解锁，随后看日志与进程 | 进程仍在、日志无 `unhandled exception`、输入在解锁后恢复 |
 | B2 触摸板拔插自愈 | 可插拔的触摸板，或**管理员**权限禁用内建板 | 外接一块 Precision Touchpad，拔掉→等 5 秒→插回 | 日志出现移除与重连各一行；报告 `runtime.deviceRemoved` 由 `true` 回到 `false`；`verdict` 出现又消失 `device-disappeared` |
 | B3 usbip 客户端被杀 | 本机 attach 不依赖可杀进程（已试，进程数 0） | 在一台 attach 由 `usbip.exe` 客户端完成的机器上结束该进程 | 数位板卸载 → 60 秒内自动重挂；日志有重挂记录 |
-| B4 多显示器/混合 DPI | **第二块屏**（含不同缩放） | 接一块 100% 缩放的外接屏，把输出范围设成整桌面再设成单屏 | 落点仍落在预期屏幕的对应位置；「整桌面」时笔横跨全部屏幕 |
+| B4 多显示器/混合 DPI | **第二块屏**（含不同缩放） | 跑 `tools\multi-monitor-check.ps1` 打印布局与当前落点，再按它第 5 节的 5 步在双屏机上做 | 落点仍落在预期屏幕的对应位置；「整桌面」时笔横跨全部屏幕；`settings.monitorCount` 与选择一致 |
 | B5 干净机 | **未装过驱动与 VMulti 的机器** | 一台全新 Windows（无 .NET 也不需要装） | 双击即可运行；首屏提示"还差一步：装驱动"；装完即用 |
 | B6 其它厂商触摸板 | 第二块不同厂商的 PTP | 任何非 Goodix 的 Precision Touchpad | `touchpad discovery` 能枚举、触点能解出、落点误差与 A1 同量级 |
 | B8 `decode-failed` 真触发 | 一块"能上报但解不出触点"的设备 | 老固件/特殊报告布局的触摸板 | 报告 `frames > 0` 且 `framesWithNoContacts == frames`，`verdict` 出现 `decode-failed` 并附 `firstRawReport` |
