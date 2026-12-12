@@ -227,6 +227,7 @@ listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md): touchpad parsing reu
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — pen report protocol and measurements
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — identity choice, driver route, parameter mapping
 - [docs/research/](docs/research/) — osu!/Windows input-chain research
+- [docs/RELEASE-NOTES-v1.8.27.md](docs/RELEASE-NOTES-v1.8.27.md) - a self-consistency check that every verdict matches the data it claims, with a negative test proving it objects
 - [docs/RELEASE-NOTES-v1.8.26.md](docs/RELEASE-NOTES-v1.8.26.md) - report schema 6 carries the filter breakdown and a new gate-unexplained check
 - [docs/RELEASE-NOTES-v1.8.25.md](docs/RELEASE-NOTES-v1.8.25.md) - the mouse filter now counts and logs why it dropped something, so every drop can be justified
 - [docs/RELEASE-NOTES-v1.8.24.md](docs/RELEASE-NOTES-v1.8.24.md) - the invariant that the first page line is always one of the reported findings is now a tested `TopForHint`
