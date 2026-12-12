@@ -61,9 +61,9 @@ public class VerdictActionCoverageTests
     {
         var window = File.ReadAllText(Path.Combine(Root(), "src", "Touchpad2Tablet.App", "MainWindow.xaml.cs"));
 
-        // the click handler switches on the same ids; a label without a handler is a dead button
-        var handlerStart = window.IndexOf("_liveHintAction switch", StringComparison.Ordinal);
-        Assert.True(handlerStart > 0, "the live hint switch was not found");
+        // the labels live in one helper now; every action must appear there
+        var handlerStart = window.IndexOf("private static string? ActionLabelFor(", StringComparison.Ordinal);
+        Assert.True(handlerStart > 0, "ActionLabelFor was not found");
 
         var labelBlock = window.Substring(handlerStart, Math.Min(1500, window.Length - handlerStart));
 

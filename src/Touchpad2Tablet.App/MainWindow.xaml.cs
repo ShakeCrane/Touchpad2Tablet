@@ -2877,42 +2877,60 @@ public partial class MainWindow : Window
 
         var findings = WithDiagnoseFinding(DiagnosticAnalyzer.Analyze(BuildLiveFacts()));
         UpdateHeaderStatus(DiagnosticAnalyzer.OverallStatus(findings));
-        var top = DiagnosticAnalyzer.TopForHint(findings);
 
-        if (top is null)
+        // Keep the "one step left" box in step with the decision below; it used to be refreshed only on startup,
+        // on a driver install and on a backend change, so it could outlive the reason it appeared.
+        UpdateDriverPrompt();
+
+        // A blocking first step outranks the verdict ranking: no conclusion about frames matters while the
+        // backend has no driver to write to. Saying both at once is what confused the first screen.
+        var step = CurrentFirstStep();
+        if (step.Blocking)
         {
-            if (LiveHintText.Visibility != Visibility.Collapsed)
-            {
-                LiveHintText.Visibility = Visibility.Collapsed;
-                LiveHintText.Text = "";
-                LiveHintAction.Visibility = Visibility.Collapsed;
-                _liveHintAction = null;
-            }
+            ShowLiveHint(step.Sentence, DiagnosticAnalyzer.High, step.ActionId);
             return;
         }
 
-        var text = top.Severity == DiagnosticAnalyzer.High ? "需要处理：" + top.Message : "注意：" + top.Message;
-        if (LiveHintText.Text != text)
+        var top = DiagnosticAnalyzer.TopForHint(findings);
+        if (top is null)
         {
-            LiveHintText.Text = text;
-            AppLog.Write($"verdict changed: {top.Severity}/{top.Code}");
+            HideLiveHint();
+            return;
         }
+
+        if (LiveHintText.Text != HintText(top))
+            AppLog.Write($"verdict changed: {top.Severity}/{top.Code}");
+
+        ShowLiveHint(top.Message, top.Severity, top.Action);
+    }
+
+    private static string HintText(DiagnosticFinding finding) =>
+        finding.Severity == DiagnosticAnalyzer.High ? "需要处理：" + finding.Message : "注意：" + finding.Message;
+
+    private void HideLiveHint()
+    {
+        if (LiveHintText.Visibility != Visibility.Collapsed)
+        {
+            LiveHintText.Visibility = Visibility.Collapsed;
+            LiveHintText.Text = "";
+            LiveHintAction.Visibility = Visibility.Collapsed;
+            _liveHintAction = null;
+        }
+    }
+
+    /// <summary>Renders one sentence plus, when the action has a button, that button. One path for both sources.</summary>
+    private void ShowLiveHint(string message, string severity, string? action)
+    {
+        var text = severity == DiagnosticAnalyzer.High ? "需要处理：" + message : "注意：" + message;
+        if (LiveHintText.Text != text)
+            LiveHintText.Text = text;
+
         if (LiveHintText.Visibility != Visibility.Visible)
             LiveHintText.Visibility = Visibility.Visible;
 
         // Offer the fix itself, not just advice about it.
-        _liveHintAction = top.Action;
-        var label = _liveHintAction switch
-        {
-            Actions.ResumeInput => "恢复输入",
-            Actions.RescanDevices => "重新扫描设备",
-            Actions.StartTouchTest => "开启触点测试",
-            Actions.SwitchToTablet => VirtualTabletBackend.ClientPath is null ? "安装驱动并切换" : "切到虚拟数位板",
-            Actions.SwitchToVirtualPen => "切回虚拟笔",
-            Actions.OpenReport => "查看详细报告",
-            Actions.CopyDiagnoseSummary => "复制这段结论",
-            _ => null
-        };
+        _liveHintAction = action;
+        var label = ActionLabelFor(action);
 
         if (label is null)
         {
@@ -2926,6 +2944,21 @@ public partial class MainWindow : Window
         if (LiveHintAction.Visibility != Visibility.Visible)
             LiveHintAction.Visibility = Visibility.Visible;
     }
+
+    private static string? ActionLabelFor(string? action) => action switch
+    {
+        Actions.ResumeInput => "恢复输入",
+        Actions.RescanDevices => "重新扫描设备",
+        Actions.StartTouchTest => "开启触点测试",
+        Actions.SwitchToTablet => VirtualTabletBackend.ClientPath is null ? "安装驱动并切换" : "切到虚拟数位板",
+        Actions.SwitchToVirtualPen => "切回虚拟笔",
+        Actions.OpenReport => "查看详细报告",
+        Actions.CopyDiagnoseSummary => "复制这段结论",
+        FirstStep.InstallDriver => "安装驱动",
+        FirstStep.PickDevice => "重新扫描",
+        FirstStep.AddYourGame => "添加上一个前台程序",
+        _ => null
+    };
 
     private void LiveHintAction_Click(object sender, RoutedEventArgs e)
     {
