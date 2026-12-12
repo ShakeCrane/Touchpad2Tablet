@@ -65,6 +65,7 @@
 | A46 | 读线程里两个可选钩子失败都不会拖垮输入 | 紧急热键与相对移动钩子注册失败时，读线程**继续运行**并各自记录 `HotkeyRegistered` / `HookInstalled` 与 Win32 错误；真正在用的鼠标过滤（`NativeMouseGate`）本就以"返回 null + 错误文本"处理失败，并有 `no-mouse-filter` 结论 | `dotnet test`（`HotkeyAvailabilityTests` / `MouseFilterMessageTests`） |
 | A47 | "哪些失败该致命"有代码注释与测试双重约束 | `Run()` 上方写明两类失败（致命：窗口类/窗口/Raw Input；可容忍：热键/可选钩子）；`ReaderFailurePolicyTests` 要求**每个 `throw` 都紧邻一个声明的致命调用**，并断言两个可容忍失败只记录不抛。反向验证：把热键失败改回 `throw`，守卫立即失败（已实跑） | `dotnet test`（`ReaderFailurePolicyTests`）、`tools\reader-policy-negative.ps1` |
 | A48 | 每一处静默 `catch` 要么是清理调用，要么写明理由 | 全仓扫过：26 处不重抛也不明显记日志的 catch，其中**迁移后保存失败**原本被完全吞掉——现在会写日志（否则配置会一直停旧 schema 且无人知道原因）；`SilentCatchTests` 要求空 catch 必须位于 Dispose/Release/Stop/Delete 等清理调用上，或上方两行内有注释 | `dotnet test`（`SilentCatchTests`） |
+| A49 | 界面没有"点了完全没反应"的按钮 | 扫描 28 个点击处理器，7 处早期 return 逐个核对：文件对话框取消、更新已在跑、没有可复制的结论——都是合理静默；**白/黑名单的「移除」在没有选中项时原本点了没反应**，已改为未选中即禁用。UI 自动化实测：两个「移除」在空选中时均为 disabled | `tools\remove-button-test.ps1` |
 
 ## B. 仅代码级（**没有**在本机跑过）
 
