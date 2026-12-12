@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| 版本 | **v1.8.96**（安装程序 + 虚拟数位板后端；详见发布页） |
+| 版本 | **v1.8.97**（安装程序 + 虚拟数位板后端；详见发布页） |
 | 平台 | Windows 10 / 11 x64（Windows 11 26200 实测） |
 | 运行方式 | 单文件自包含 exe，无需安装 .NET；日常使用不需要管理员权限 |
 | 许可 | **MIT**，免费开源；第三方组件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
@@ -323,6 +323,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 
 ## 发布说明（按版本）
 
+- [docs/RELEASE-NOTES-v1.8.97.md](docs/RELEASE-NOTES-v1.8.97.md) — 把四类厂商差异写成测试：单指计数 0、计数重复、扫描拆两份、slot 不从 0 开始
 - [docs/RELEASE-NOTES-v1.8.96.md](docs/RELEASE-NOTES-v1.8.96.md) — 拔插自愈的规则抽出来可测，并让日志说出"还在重试"
 - [docs/RELEASE-NOTES-v1.8.95.md](docs/RELEASE-NOTES-v1.8.95.md) — `B1`（锁屏）有了两段式取证脚本；没真锁屏时返回 INCONCLUSIVE 而不是 PASS
 - [docs/RELEASE-NOTES-v1.8.94.md](docs/RELEASE-NOTES-v1.8.94.md) — 扫遍所有探针：没有第二个在编译 `src/` 之外的源码；诊断探针改为引用工程
