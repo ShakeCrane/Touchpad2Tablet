@@ -63,6 +63,12 @@ internal sealed record DiagnosticRuntime(
     string SelectedDeviceName,
     int DeviceCount,
     long Frames,
+
+    /// <summary>Session frames that carried no contact at all; "never in contact" is a claim about these.</summary>
+    long FramesWithNoContacts,
+
+    /// <summary>How long the session has run, which is the evidence behind any "nothing arrives" claim.</summary>
+    double CaptureSeconds,
     long SingleFrames,
     long MultiFrames,
     long PenWrites,
@@ -108,7 +114,7 @@ internal static class DiagnosticReportService
         var version = Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "0.1.0";
         var report = new
         {
-            schemaVersion = 9,
+            schemaVersion = 10,
             generatedAtUtc = DateTimeOffset.UtcNow,
             application = new { name = "Touchpad2Tablet", version },
             system = new
@@ -299,6 +305,8 @@ internal static class DiagnosticReportService
                 deviceCount = runtime.DeviceCount,
                 mouseFilter = runtime.GateState,
                 frames = runtime.Frames,
+                framesWithNoContacts = runtime.FramesWithNoContacts,
+                captureSeconds = Math.Round(runtime.CaptureSeconds, 1),
                 singleFrames = runtime.SingleFrames,
                 multiFrames = runtime.MultiFrames,
                 penWrites = runtime.PenWrites,

@@ -17,7 +17,7 @@ external tablet are completely unaffected.
 
 | | |
 |---|---|
-| Version | **v1.8.58** (installer plus the virtual tablet backend; see the release page) |
+| Version | **v1.8.59** (installer plus the virtual tablet backend; see the release page) |
 | Platform | Windows 10 / 11 x64 (verified on Windows 11 26200) |
 | Distribution | Single self-contained exe; no .NET install; no admin rights for normal use |
 | Licence | **MIT**, free and open source; third-party notices in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
@@ -241,6 +241,7 @@ listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md): touchpad parsing reu
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — pen report protocol and measurements
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — identity choice, driver route, parameter mapping
 - [docs/research/](docs/research/) — osu!/Windows input-chain research
+- [docs/RELEASE-NOTES-v1.8.59.md](docs/RELEASE-NOTES-v1.8.59.md) - the self-check read key names the report never contained; the report now carries them and the rules read the real ones
 - [docs/RELEASE-NOTES-v1.8.58.md](docs/RELEASE-NOTES-v1.8.58.md) - fixed a regression the review caught (the docs gate read the wrong file) and eight factual errors in the docs
 - [docs/RELEASE-NOTES-v1.8.57.md](docs/RELEASE-NOTES-v1.8.57.md) - 660 lines of auxiliary types moved out of MainWindow into three files, behaviour unchanged
 - [docs/RELEASE-NOTES-v1.8.56.md](docs/RELEASE-NOTES-v1.8.56.md) - the checklist gained a "where to look when a check fails" table

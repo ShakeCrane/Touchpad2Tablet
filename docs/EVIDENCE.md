@@ -40,6 +40,7 @@
 | A22 | 旧版配置文件能被正确翻译，损坏的配置不会阻止启动 | **迁移**：写入一份无 `SchemaVersion`、`TipDownOnContact=true` 的旧配置 → 启动后 `SchemaVersion=1 TipDownOnContact=False`，日志 `settings migrated to schema 1: tipDown True -> False (move-only)`，且保留 `settings.json.bak`。**损坏**：写入无法解析的 JSON → 应用照常启动、日志 `corrupt=True`、备份保留 | `tools\upgrade-path-test.ps1`、`tools\corrupt-profile-test.ps1` |
 | A23 | 覆盖安装不残留旧文件；卸载干净且不动用户数据 | **覆盖**：先装 v1.8.40 再装当前版，安装目录 12 个文件、**0 个旧文件残留、0 个新增**，版本 `1.8.40.0 → 1.8.48.0`，配置仍在。**卸载**：`unins000.exe /VERYSILENT` 后程序目录移除，`settings.json` 与 `logs/` 保留；随后重装可正常启动 | `tools\upgrade-install-test.ps1`、`tools\uninstall-test.ps1` |
 | A24 | 挂载期间被强杀，不会留下幽灵虚拟设备 | 挂载成功后 `Stop-Process -Force`：查询 `172F:0032` 的命中数 **1 → 0**；随即重启，应用重新挂载成功（`tablet backend: ready`）。说明该 USB/IP 栈在服务端套接字关闭后会把设备一并撤销，无需清理逻辑兜底 | `tools\crash-mount-test.ps1` |
+| A25 | 报告自洽检查用的是**真实报告里的键** | 修前：规则读 `rawReports` / `framesDecoded` / `virtualTabletRunning` / `captureSeconds`，而生成器只写 `frames` / `virtualTablet`，且没有后两个字段——拿真报告会误判。修后：生成器补上 `framesWithNoContacts` 与 `captureSeconds`（schema 10），规则改读真实键；实测真报告 `PASS: every verdict matches the data it claims` | `tools\verify-verdict.ps1 -FromClipboard` |
 
 ## B. 仅代码级（**没有**在本机跑过）
 

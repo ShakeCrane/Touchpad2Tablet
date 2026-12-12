@@ -3265,6 +3265,10 @@ public partial class MainWindow : Window
                 SelectedDeviceName: SelectedDevice?.Name ?? "none",
                 DeviceCount: _devices.Count,
                 Frames: Interlocked.Read(ref _frameCount),
+                FramesWithNoContacts: Interlocked.Read(ref _emptyFrames),
+                CaptureSeconds: _captureStartedAtUtc is { } captureStarted
+                    ? Math.Max(0, (DateTimeOffset.UtcNow - captureStarted).TotalSeconds)
+                    : 0,
                 SingleFrames: Interlocked.Read(ref _singleFrames),
                 MultiFrames: Interlocked.Read(ref _multiFrames),
                 PenWrites: Interlocked.Read(ref _penWrites),
