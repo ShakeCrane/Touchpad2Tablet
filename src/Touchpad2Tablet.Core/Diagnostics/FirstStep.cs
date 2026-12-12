@@ -29,7 +29,8 @@ public static class FirstStep
         bool enumerationRan,
         bool capturing,
         string? foregroundApplication,
-        bool tipDownOnContact = true)
+        bool tipDownOnContact = true,
+        bool foregroundMatchesRules = false)
     {
         if (driverMissing)
         {
@@ -65,6 +66,17 @@ public static class FirstStep
 
         if (string.IsNullOrWhiteSpace(foregroundApplication))
             return new FirstStepAdvice("已经准备好了：打开 osu! 就会自动生效（osu! 已在白名单里）。", null, null, Blocking: false);
+
+        // Saying "不在白名单里" without asking was a guess. When the program really is whitelisted but no frames
+        // flow yet, the honest sentence is "it should already be working - wait a moment, then look at the
+        // diagnostics page", which points somewhere useful instead of telling the player to add what is there.
+        if (foregroundMatchesRules)
+        {
+            return new FirstStepAdvice(
+                $"前台是 {foregroundApplication}，它已经在白名单里，但笔还没开始输出：切过去后要一两秒；"
+                + "如果一直不动，到「诊断」页看那一条结论。",
+                null, null, Blocking: false);
+        }
 
         return new FirstStepAdvice(
             $"已经准备好了，但当前前台是 {foregroundApplication}，不在白名单里。打开 osu! 就会生效；"

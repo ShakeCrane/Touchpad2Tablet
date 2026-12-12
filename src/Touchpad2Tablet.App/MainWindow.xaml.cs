@@ -3936,7 +3936,11 @@ public partial class MainWindow : Window
         enumerationRan: _devicesEnumerated,
         capturing: _serviceActive && _receiver is not null,
         foregroundApplication: (_foregroundApplication ?? _lastExternalForegroundApplication)?.ProcessName,
-        tipDownOnContact: _settings.TipDownOnContact);
+        tipDownOnContact: _settings.TipDownOnContact,
+        foregroundMatchesRules: _foregroundApplication is not null
+            && ActivationPolicy.ShouldActivate(_settings.ActivationMode, _foregroundApplication.ProcessName,
+                _foregroundApplication.ExecutablePath, false,
+                _settings.WhitelistApplications, _settings.BlacklistApplications));
 
     private void UpdateDriverPrompt()
     {
