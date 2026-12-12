@@ -17,7 +17,7 @@ external tablet are completely unaffected.
 
 | | |
 |---|---|
-| Version | **v1.8.61** (installer plus the virtual tablet backend; see the release page) |
+| Version | **v1.8.62** (installer plus the virtual tablet backend; see the release page) |
 | Platform | Windows 10 / 11 x64 (verified on Windows 11 26200) |
 | Distribution | Single self-contained exe; no .NET install; no admin rights for normal use |
 | Licence | **MIT**, free and open source; third-party notices in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
@@ -241,6 +241,7 @@ listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md): touchpad parsing reu
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — pen report protocol and measurements
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — identity choice, driver route, parameter mapping
 - [docs/research/](docs/research/) — osu!/Windows input-chain research
+- [docs/RELEASE-NOTES-v1.8.62.md](docs/RELEASE-NOTES-v1.8.62.md) - the fifteen minute checklist executed end to end, with the raw result recorded
 - [docs/RELEASE-NOTES-v1.8.61.md](docs/RELEASE-NOTES-v1.8.61.md) - the report no longer reads process-wide statics; registration and discovery arrive as explicit snapshots
 - [docs/RELEASE-NOTES-v1.8.60.md](docs/RELEASE-NOTES-v1.8.60.md) - the extracted files now import only what they use (16/11/3 lines instead of a shared 25)
 - [docs/RELEASE-NOTES-v1.8.59.md](docs/RELEASE-NOTES-v1.8.59.md) - the self-check read key names the report never contained; the report now carries them and the rules read the real ones

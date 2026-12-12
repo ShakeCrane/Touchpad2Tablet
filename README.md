@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| 版本 | **v1.8.61**（安装程序 + 虚拟数位板后端；详见发布页） |
+| 版本 | **v1.8.62**（安装程序 + 虚拟数位板后端；详见发布页） |
 | 平台 | Windows 10 / 11 x64（Windows 11 26200 实测） |
 | 运行方式 | 单文件自包含 exe，无需安装 .NET；日常使用不需要管理员权限 |
 | 许可 | **MIT**，免费开源；第三方组件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
@@ -231,10 +231,12 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 - [docs/VERIFY.md](docs/VERIFY.md) — 自己复核每一条验收（命令 + 期望输出）
 - [docs/PROJECT-STATUS.md](docs/PROJECT-STATUS.md) — 支持边界与未验证项（给接手的人看）
 - [docs/UPSTREAM-NOTES.md](docs/UPSTREAM-NOTES.md) — 读 osu!framework 源码得到的上游行为（设备选择、无静默超时、压力滞回、区域默认值）
+- [docs/ACCEPTANCE-RC.md](docs/ACCEPTANCE-RC.md) — **发布候选验收记录**：按 15 分钟清单完整走一遍的原始结果
 - [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) — 逐项验收记录（PASS / NOT TESTED / 证据）
 - [docs/VIRTUAL-PEN-PROTOCOL.md](docs/VIRTUAL-PEN-PROTOCOL.md) — 虚拟笔报告协议与实测结论
 - [docs/VIRTUAL-TABLET-IDENTITY.md](docs/VIRTUAL-TABLET-IDENTITY.md) — 虚拟数位板身份选择、驱动路线与参数映射
 - [docs/research/](docs/research/) — osu!lazer / osu!stable 输入链与 Windows 绝对笔注入调研
+- [docs/RELEASE-NOTES-v1.8.62.md](docs/RELEASE-NOTES-v1.8.62.md) — 按 15 分钟清单完整跑一遍并留下原始结果（`docs/ACCEPTANCE-RC.md`）
 - [docs/RELEASE-NOTES-v1.8.61.md](docs/RELEASE-NOTES-v1.8.61.md) — 报告不再隐式读进程级静态：注册/枚举改为显式快照入参
 - [docs/RELEASE-NOTES-v1.8.60.md](docs/RELEASE-NOTES-v1.8.60.md) — 尾部：三个新文件的 `using` 从共用 25 行裁到 16/11/3，映射与设置不再依赖 WPF
 - [docs/RELEASE-NOTES-v1.8.59.md](docs/RELEASE-NOTES-v1.8.59.md) — 报告自洽检查原本读的键名与真实报告不符（会误判）；已补齐字段并改读真实键
