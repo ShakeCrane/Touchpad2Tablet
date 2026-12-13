@@ -1117,9 +1117,20 @@ public partial class MainWindow : Window
             return $"{device.Name} [{device.Vendor:X4}:{device.Product:X4}] · {size}";
         }).ToArray();
 
+        // Profiles written before signatures existed have the path only. Requiring both made those upgrades look like
+        // "the device is gone", so the program silently switched to the largest pad and saved that choice over the
+        // user's - unrecoverable on a machine with two collections that both call themselves a touch pad.
+        var hasSignature = !string.IsNullOrEmpty(oldSignature);
         var selectedIndex = _devices.FindIndex(device =>
             string.Equals(device.Path, oldPath, StringComparison.OrdinalIgnoreCase)
-            && string.Equals(device.Signature, oldSignature, StringComparison.OrdinalIgnoreCase));
+            && (!hasSignature || string.Equals(device.Signature, oldSignature, StringComparison.OrdinalIgnoreCase)));
+
+        if (hasSignature && selectedIndex < 0)
+        {
+            // The path matched nothing but the signature might: a device that moved to another port keeps it.
+            selectedIndex = _devices.FindIndex(device =>
+                string.Equals(device.Signature, oldSignature, StringComparison.OrdinalIgnoreCase));
+        }
 
         // First run (or a device that is no longer present): pick a sensible default instead of
         // leaving the list unselected - a fresh user would otherwise see "choose a touchpad" and get
