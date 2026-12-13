@@ -373,8 +373,11 @@ public static partial class TouchpadNative
         // Uniqueness has to be judged on report ids that actually carry contact slots: a composite device
         // that also exposes a mouse or pen collection declares several ids, and requiring exactly one used
         // to disable this fallback on precisely those devices.
-        var slotReportIds = Slots(d).Select(slot => slot.ReportId).Distinct().ToList();
-        var slots = Slots(d).Where(x => x.ReportId == raw[0]).ToList();
+        // One pass over the descriptor per report: the axes never change after enumeration, and this used to walk
+        // the whole axis list (with its nested field predicates) three times for every frame.
+        var allSlots = Slots(d).ToList();
+        var slotReportIds = allSlots.Select(slot => slot.ReportId).Distinct().ToList();
+        var slots = allSlots.Where(x => x.ReportId == raw[0]).ToList();
         var report = raw;
 
         if (slots.Count == 0 && slotReportIds.Count == 1)
@@ -386,7 +389,7 @@ public static partial class TouchpadNative
             report = new byte[raw.Length + 1];
             report[0] = onlyId;
             Buffer.BlockCopy(raw, 0, report, 1, raw.Length);
-            slots = Slots(d).Where(x => x.ReportId == onlyId).ToList();
+            slots = allSlots.Where(x => x.ReportId == onlyId).ToList();
             if (slots.Count > 0)
                 d.DecodeReportIds++;
         }
@@ -415,10 +418,12 @@ public static partial class TouchpadNative
         var scanField = d.Fields.FirstOrDefault(f => f.Report == effectiveReportId && f.Page == 13 && f.Usage == 0x56 && !f.Button);
         var scan = scanField == null ? null : Value(d, report, 13, scanField.Link, 0x56);
         var contacts = new List<(TouchPoint, bool)>();
+        // One buffer for the whole report instead of one per contact slot: this ran on every frame, and the
+        // contents are read and discarded before the next slot.
+        ushort[] buttons = new ushort[128];
         foreach (var x in slots)
         {
             var y = d.Axes.First(a => a.Usage == 0x31 && a.Link == x.Link && a.ReportId == x.ReportId);
-            ushort[] buttons = new ushort[128];
             uint n = (uint)buttons.Length;
             if (HidP_GetUsages(0, 13, x.Link, buttons, ref n, d.Descriptor, report, (uint)report.Length) != Success)
             {
