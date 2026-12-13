@@ -132,7 +132,7 @@
                                 <TextBlock Text="还差一步：安装虚拟数位板驱动" FontWeight="SemiBold"
                                            Foreground="{StaticResource WarnInk}"/>
                                 <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0" TextWrapping="Wrap"
-                                           Text="虚拟数位板需要一次管理员授权安装已签名的 USB/IP 客户端驱动（微软签名，BSD-2-Clause）。装完后 lazer 的 Tablet 设置就能用；在此之前软件不会输出任何笔输入。"/>
+                                           Text="虚拟数位板需要一次管理员授权来安装驱动。装完 osu! 才能收到笔输入；不装也能看到触点，但游戏里没反应。它不读游戏内存、不改游戏文件，不会被当成作弊。想让 lazer 的 Tablet 区域设置生效，才必须选这个后端。"/>
                                 <DockPanel LastChildFill="False" Margin="0,12,0,0">
                                     <Button x:Name="InstallDriverButton" DockPanel.Dock="Left"
                                             Content="安装驱动" Style="{StaticResource PrimaryButton}"
@@ -153,7 +153,7 @@
                                 <StackPanel>
                                     <TextBlock Text="推荐设置" Style="{StaticResource PageTitle}"/>
                                     <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0" TextWrapping="Wrap"
-                                               Text="只在游戏里生效、映射整块触摸板、清除旋转与反转、过滤触摸板自身的相对移动；装了 USB/IP 驱动时用虚拟数位板。只改这些，别的一概不动。"/>
+                                               Text="只在游戏里生效、映射整块触摸板、清除旋转与反转、过滤触摸板自身的相对移动；驱动装好时用虚拟数位板。只改这些，别的一概不动。"/>
                                 </StackPanel>
                             </DockPanel>
                         </Border>
@@ -563,7 +563,7 @@
                     <StackPanel>
                         <TextBlock Text="输出后端" Style="{StaticResource Eyebrow}"/>
                         <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0"
-                                   Text="两个后端覆盖不同需求：VMulti 虚拟笔延迟低、对 osu!stable 与 lazer 都能用；虚拟数位板会让 lazer 的 Tablet 设置（区域、偏移、旋转、压力阈值）真正生效，但需要已签名的 USB/IP 驱动。"/>
+                                   Text="两个后端覆盖不同需求：VMulti 虚拟笔延迟低、对 osu!stable 与 lazer 都能用；虚拟数位板会让 lazer 的 Tablet 设置（区域、偏移、旋转、压力阈值）真正生效，但需要先装一次驱动。"/>
 
                         <Grid Margin="0,14,0,0">
                             <Grid.ColumnDefinitions>

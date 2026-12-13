@@ -3835,9 +3835,16 @@ public partial class MainWindow : Window
         // Only a blocking first step is shown in this box. The same decision drives the first-run note below it,
         // so the two cannot ask for different things.
         var step = CurrentFirstStep();
-        DriverPromptBox.Visibility = step.Blocking && step.ActionId == FirstStep.InstallDriver
-            ? Visibility.Visible
-            : Visibility.Collapsed;
+        var promptShown = step.Blocking && step.ActionId == FirstStep.InstallDriver;
+
+        DriverPromptBox.Visibility = promptShown ? Visibility.Visible : Visibility.Collapsed;
+
+        // The step card above says the same thing with a second button of the same name. Two cards and two
+        // "安装驱动" buttons in a row reads like two different steps, so only one of them may be on screen.
+        if (NextStepCard is not null)
+        {
+            NextStepCard.Visibility = promptShown ? Visibility.Collapsed : Visibility.Visible;
+        }
     }
 
     /// <summary>
