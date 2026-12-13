@@ -2533,6 +2533,8 @@ public partial class MainWindow : Window
             DeviceRemoved = _deviceRemoved,
 
             BackendIsTablet = string.Equals(_settings.OutputBackend, "tablet", StringComparison.OrdinalIgnoreCase),
+            ForegroundIsStable = string.Equals(_foregroundApplication?.ProcessName, "osu!.exe",
+                StringComparison.OrdinalIgnoreCase),
             DriverInstalled = VirtualTabletBackend.ClientPath is not null,
             TabletRunning = _tablet is { IsRunning: true },
             VMultiConnected = _vmultiOutput is not null,
@@ -3990,6 +3992,8 @@ public partial class MainWindow : Window
         foregroundApplication: (_foregroundApplication ?? _lastExternalForegroundApplication)?.ProcessName,
         foregroundIsSelf: _foregroundIsSelf,
         deviceRemoved: _deviceRemoved,
+        osuInWhitelist: _settings.WhitelistApplications.Any(entry =>
+            entry.Contains("osu!", StringComparison.OrdinalIgnoreCase)),
         tipDownOnContact: _settings.TipDownOnContact,
         foregroundMatchesRules: _foregroundApplication is not null
             && ActivationPolicy.ShouldActivate(_settings.ActivationMode, _foregroundApplication.ProcessName,

@@ -16,6 +16,9 @@ public sealed record ChecklistFacts
     /// <summary>The pad disappeared while it was being read (unplugged, or the driver restarted).</summary>
     public bool DeviceRemoved { get; init; }
 
+    /// <summary>osu!stable is in front; the tablet backend cannot reach it.</summary>
+    public bool ForegroundIsStable { get; init; }
+
     public bool BackendIsTablet { get; init; }
     public bool DriverInstalled { get; init; } = true;
     public bool TabletRunning { get; init; }
@@ -89,7 +92,14 @@ public static class ChecklistComposer
         var mode = ActivationPolicy.Normalize(facts.ActivationMode);
 
         // 2. Output backend
-        if (facts.BackendIsTablet)
+        if (facts.BackendIsTablet && facts.ForegroundIsStable)
+        {
+            // A green "it is outputting" next to a game that cannot receive it is the single most misleading
+            // thing this list could say.
+            rows.Add(new ChecklistRow(2, "前台是 osu!stable，它不认虚拟数位板：笔有输出但游戏收不到。"
+                + "到「高级设置」把后端换成「VMulti 虚拟笔」。"));
+        }
+        else if (facts.BackendIsTablet)
         {
             if (!facts.DriverInstalled)
             {

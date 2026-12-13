@@ -74,6 +74,8 @@ osu!lazer，也可用于任何接受 Windows HID 笔的程序。托盘常驻，�
 | **干净机运行**（无既有 VMulti/驱动） | 未验 | 无第二台机器；CI 只覆盖"干净机构建" |
 | 其他 PTP 芯片 | 未验 | 只有本机 Goodix TOPS010 一台 |
 
+| **界面截图（README 与 docs/ui）** | **做不了** | 本机是**无交互桌面**：`CopyFromScreen` 被拒绝（Win32Exception），`PrintWindow` 对 WPF 只得到空图（GPU 合成）。所以 README 用文字描述四个页签；截图需要一台有桌面的机器（或人工） |
+
 ## 4.5 报告字段速查（schema 17）
 
 报告是一份 JSON，但只有少数几个字段值得先看。**按下表从上往下读**，读完就能判断"卡在哪一步"。

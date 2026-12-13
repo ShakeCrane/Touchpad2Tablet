@@ -12,7 +12,7 @@ public class DeviceRemovedSurfacesTests
 {
     private static FirstStepAdvice Advice(bool removed) => FirstStep.Choose(
         driverMissing: false, backendIsTablet: true, deviceSelected: true, enumerationRan: true,
-        capturing: false, foregroundApplication: "osu!.exe", tipDownOnContact: true,
+        capturing: false, foregroundApplication: "osu!lazer.exe", tipDownOnContact: true,
         foregroundMatchesRules: true, foregroundIsSelf: false, deviceRemoved: removed);
 
     [Fact]

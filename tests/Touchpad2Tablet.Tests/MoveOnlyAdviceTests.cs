@@ -12,7 +12,7 @@ public class MoveOnlyAdviceTests
 {
     private static FirstStepAdvice Capturing(bool tipDownOnContact) =>
         FirstStep.Choose(driverMissing: false, backendIsTablet: true, deviceSelected: true, enumerationRan: true,
-            capturing: true, foregroundApplication: "osu!.exe", tipDownOnContact: tipDownOnContact);
+            capturing: true, foregroundApplication: "osu!lazer.exe", tipDownOnContact: tipDownOnContact);
 
     [Fact]
     public void MoveOnlySaysThePenWillNotPressAndHowToChangeIt()
