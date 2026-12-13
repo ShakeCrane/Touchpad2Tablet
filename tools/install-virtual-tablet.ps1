@@ -25,7 +25,8 @@
 [CmdletBinding()]
 param(
     [switch]$Uninstall,
-    [switch]$Check
+    [switch]$Check,
+    [switch]$Repair
 )
 
 $ErrorActionPreference = 'Stop'
@@ -102,10 +103,21 @@ if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administra
 # "Installed" is not the same as "working". A driver whose service is not running leaves the machine with a device
 # that appears in the game and never moves, and this script used to say "already installed" and exit - which blocked
 # the one button that could have repaired it. Only skip when the file AND the running service are both there.
+# A repair that finds everything already fine should not download anything: the player pressed the button because
+# something was wrong, and reinstalling a working driver is a long way to say "it already works". Pass -Repair to force
+# a fresh install anyway.
 if ($state.UsbipExe -and $state.DriverPresent -and $state.DriverRunning)
 {
-    Write-Step "already installed and running: usbip.exe at $($state.UsbipExe)"
-    exit 0
+    if ($Repair)
+    {
+        Write-Step 'repair requested: reinstalling over the working driver'
+    }
+    else
+    {
+        Write-Step "already installed and running: usbip.exe at $($state.UsbipExe)"
+        Write-Step 'nothing to do (pass -Repair to reinstall anyway)'
+        exit 0
+    }
 }
 
 if ($state.UsbipExe -and $state.DriverPresent -and -not $state.DriverRunning)
