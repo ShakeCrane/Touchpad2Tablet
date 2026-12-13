@@ -78,7 +78,7 @@
 | 用户级安装/卸载 | **PASS（仪器）** | 用**已发布的 v1.0.13 资产**重跑一遍往返：`-Uninstall` 停进程、删快捷方式、删注册表条目、清掉开机自启、删除安装目录并保留设置与日志；随后安装得到 5 个文件、exe 版本 **1.0.13.0**、开始菜单快捷方式、`HKCU` 卸载条目 `DisplayVersion=1.0.13.0`，快捷方式目标指向安装目录，且设置文件未被清除。（早前在 v1.0.3 / v1.0.4 上做过同样的往返，那时还不存在本轮的 `--safe`） |
 | 安装程序（Setup.exe）安装/卸载往返 | **PASS（仪器）** | 用 CI 产出的 `Touchpad2Tablet-v1.2.0-setup.exe` 静默安装：退出码 0、exe 版本 1.2.0.0、开始菜单出现 `Touchpad2Tablet` 分组（含卸载快捷方式）、`HKCU` 卸载条目仅一条（安装时清掉了旧脚本安装遗留的那条与旧根目录快捷方式）；静默卸载后安装目录、开始菜单分组、注册表条目**全部消失**，`%LOCALAPPDATA%\Touchpad2Tablet` 的设置与日志保留 |
 | 从开始菜单快捷方式启动 | **PASS（仪器）** | 用 v1.0.9 发布包重装后，直接启动开始菜单里的 Touchpad2Tablet.lnk：进程路径为 %LOCALAPPDATA%\\Programs\\Touchpad2Tablet\\Touchpad2Tablet.exe、版本 1.0.9.0，注册表 DisplayVersion=1.0.9.0。分发链路（包 → 安装器 → 快捷方式 → 运行）完整 |
-| 触点测试可独立开启（不依赖运行模式） | **PASS（仪器）** | 白名单模式下在设备测试页点「开始触点测试」：日志 `capture start … output=False detail=触点测试：只读取触摸板并显示触点，不输出笔输入。`，且**没有** `mouse gate installed`（不装低级鼠标钩子）；按钮变为「停止触点测试」，离开页签自动停止 |
+| 触点测试可独立开启（不依赖运行模式） | **PASS（仪器）** | 白名单模式下在诊断页点「开始触点测试」：日志 `capture start … output=False detail=触点测试：只读取触摸板并显示触点，不输出笔输入。`，且**没有** `mouse gate installed`（不装低级鼠标钩子）；按钮变为「停止触点测试」，离开页签自动停止 |
 | 真激活抢占测试会话 | **PASS（仪器）** | 测试会话运行中启动 lazer：日志 `touch test: stopping, a real activation needs the output backend` → `tablet backend: ready（端口 1，172F:0032）` → `capture start … output=True`，随后 lazer 自身日志 `Found tablet 'Waltop Slim Tablet 5.8"'`。这条修复了"测试时游戏检测不到数位板" |
 | 区域「对齐」预设 | **PASS（仪器）** | 124×80mm 面板上点「16:9」：`settings.json` 变为 `left=0 top=6.5 w=100 h=87.1`，预览行显示「保留 100% × 87%，起点 0% / 6%（124.0 × 69.7 mm）」 |
 | 输出范围（多显示器） | **PASS（单屏路径）** | 「笔输出」页出现下拉并正确列出「整个虚拟桌面 / 仅主显示器 / 仅显示器 1」；界面提示"当前只有一块显示器；接入第二块屏后这里会出现「仅显示器 2」"。多屏实际落点 **NOT TESTED**（本机单屏） |

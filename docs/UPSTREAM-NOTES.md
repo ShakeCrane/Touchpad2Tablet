@@ -13,7 +13,7 @@ private void handleTabletsChanged(object? sender, IEnumerable<ITablet> tablets)
 
 只要 OTD 检测到多块平板，就取 `InputDevices.First()`，lazer 也没有切换设备的界面。
 **结论**：插着实体数位板（例如高漫）时，游戏里只认那块板；想用虚拟数位板必须先拔掉外接板。
-我们在「设备测试 → 检查结果」里据此给出提示，而不是假装能替用户选择。
+我们在「诊断 → 检查结果」里据此给出提示，而不是假装能替用户选择。
 
 ## 2. 没有"笔静默超时"
 
