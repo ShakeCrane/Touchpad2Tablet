@@ -26,7 +26,7 @@
 | A10 | usbip 挂载/卸载可重复 | 10 轮**独立探针进程**的 attach/detach 全过，结束后无 `usbip` 进程、3240 无监听。**不含**应用进程内的反复挂载 | `tools\soak-attach.ps1 10` |
 | A11 | 反复刷新设备列表未检出泄漏 | 20 次刷新：净 **−7** 句柄（脚本判据：增量 ≤ 100 即 PASS，仅前后各一次快照，无趋势拟合）。更强的证据见 `docs/ACCEPTANCE.md` 的 60 分钟空转采样（句柄 780/36/50 不变） | `tools\leak-check.ps1` |
 | A12 | 反复开始/停止只读会话未检出明显泄漏 | 8 次循环：**+7 … +17**（≈1–2/次；脚本判据是合计 ≤ 64）。**只覆盖 output=False 的只读会话**，不覆盖数位板挂载/卸载会话 | `tools\session-cycle.ps1` |
-| A13 | 单元测试 **450** 例全通过 | `已通过! - 失败: 0，通过: 328`（2026-12-12，v1.8.52 树） | `tools\build-all.ps1` |
+| A13 | 单元测试 **454** 例全通过 | `已通过! - 失败: 0，通过: 328`（2026-12-12，v1.8.52 树） | `tools\build-all.ps1` |
 | A14 | 日志轮转真的生效，且文件数不超出上限 | 把当日日志填到 2,119,402 字节后触发一次写入：生成 1 个归档、当日文件重新从 998 字节开始，目录内 **5 个** `app-*.log` | `tools\log-rotation-test.ps1 [-Exe <path>]` |
 | A15 | 应用**自身**能反复挂载/卸载虚拟数位板 | **12 轮**"游戏获得焦点→挂载 / 切回→卸载"全部成功（12 attach / 12 detach），结束后无挂载设备、3240 无监听。句柄序列：挂载后 891→967（第 8 轮）后回落到 913，再 913→946；卸载后 835–969 之间往复。**有周期性回收、无单调增长**，但 N=12 只能说明"没有快速泄漏" | `tools\app-cycle-test.ps1 -Cycles 12` |
 | A16 | 一条命令跑完 10 项自检 | 8 个探针 + 2 项文档检查逐条 PASS，退出码 0 | `tools\self-check.ps1` |
@@ -134,6 +134,7 @@
 | A116 | 拔线后的 2 秒重连探测移出 UI 线程（性能评审最后一条） | 触摸板被拔/被禁用时，`RecoverRemovedDeviceIfAny` 每 2 秒在 **UI 线程**做一次完整 `TouchpadNative.Enumerate()`（打开注册表、每个设备 `SHA256` + 分配 HGlobal）。"插着几小时"就变成几小时里每 2 秒一次 UI 线程工作。现在探测在 `Task.Run` 里跑（`Interlocked` 保证同时只有一个），只有**真的找到设备**时才 `Dispatcher.BeginInvoke` 回 UI 调 `RefreshDevices()`。3 个测试 | `dotnet test`（`RecoveryProbeThreadingTests`） |
 | A117 | `ClientPath`（"驱动装了没有"）不再每 2 秒探测文件系统 | 性能评审的一条：`UpdateLiveHint` 每 2 秒问 4~5 次"驱动装了吗"，而 `ClientPath` 每次都读环境变量 + 两次 `File.Exists`——全在 UI 线程。现在缓存解析结果，安装完成后调 `ForgetClientPath()` 让缓存失效（文件系统刚变过，不失效就会报错的结论）。3 个测试 | `dotnet test`（`ClientPathCacheTests`） |
 | A118 | 解码路径上两处每帧浪费已去掉 | 性能评审：`Decode` 每个报告把**整个轴表走三遍**（`Slots(d)` 内含嵌套 LINQ 谓词，分别用于"有哪些 reportId""本报告用哪些槽""回退时再去一遍"）；以及**每个触点槽分配一次** `new ushort[128]`。现在轴表一次取全（`allSlots`）复用于三处，按钮缓冲一次分配、每个报告复用。2 个测试（轴表只走一遍、缓冲只分配一次） | `dotnet test`（`DecodeAllocationTests`） |
+| A119 | 挂起 URB 表加上防御性上限（性能评审最后一条） | `UrbTracker` 随客户端挂起的中断 IN URB 增长；正常 HID 客户端只挂 1 个，异常客户端可以一直挂。现在 `MaxPending = 64`，满了以后 `Add` 返回 false，服务器**回一个 stall 而不是继续排队**（客户端会立刻知道，而不是越等越久）。同一序号重发仍按"替换"处理，不会被误判为满。4 个测试 + USB/IP 自检 29 项仍全过 | `dotnet test`（`UrbTrackerLimitTests`）、`tools\self-check.ps1` |
 
 ## B. 仅代码级（**没有**在本机跑过）
 

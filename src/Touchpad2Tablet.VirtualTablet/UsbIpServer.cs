@@ -407,13 +407,22 @@ public sealed class UsbIpServer : IAsyncDisposable
         if (submit.Header.Endpoint == UsbIpProtocol.InterruptEndpointNumber
             && submit.Header.Direction == UsbIpProtocol.DirectionIn)
         {
-            tracker.Add(new PendingUrb(
+            var queued = tracker.Add(new PendingUrb(
                 submit.Header.SequenceNumber,
                 submit.Header.DeviceId,
                 submit.Header.Direction,
                 submit.Header.Endpoint,
                 submit.TransferBufferLength,
                 submit.StartFrame));
+
+            if (!queued)
+            {
+                // A real client keeps one interrupt IN in flight; more than MaxPending means it is not one. Stall
+                // instead of queueing, so the table cannot grow without limit.
+                await SendSubmitReplyAsync(stream, sendLock, submit, UsbIpProtocol.StatusPipe, [], token)
+                    .ConfigureAwait(false);
+                return;
+            }
 
             pendingSignal.Release();
             return;
