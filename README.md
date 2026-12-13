@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| 版本 | **v1.14.11**（安装程序 + 虚拟数位板后端；详见发布页） |
+| 版本 | **v1.14.12**（安装程序 + 虚拟数位板后端；详见发布页） |
 | 平台 | Windows 10 / 11 x64（Windows 11 26200 实测） |
 | 运行方式 | 单文件自包含 exe，无需安装 .NET；日常使用不需要管理员权限 |
 | 许可 | **MIT**，免费开源；第三方组件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
@@ -89,7 +89,7 @@ Precision Touchpad（Raw Input 触点）
 - **独立触点测试**：设备测试页可单独开启"只读触点"的会话，不输出笔、不装鼠标过滤、与运行模式无关。
 - **安全回退**：`--safe` 安全模式（忽略危险设置且不写盘）、区域退化自动回退、每次保存留 `settings.json.bak`。
 - **原生输入过滤**：只在软件工作期间过滤触摸板自身的相对移动；只吞"笔提升出来"的事件，真实鼠标按键永不拦截；最后一次笔报告后 250ms 自动失效（fail-open）。
-- **四种运行模式**：总是开启 / 程序白名单（默认）/ 程序黑名单 / 总是关闭；托盘右键随时切换。
+- **四种工作时机**：总是开启 / 程序白名单（默认）/ 程序黑名单 / 总是关闭；托盘右键随时切换。
 - **前台判定**：WinEvent + 250ms 看门狗；只按当前前台程序判定，读不到前台时安全暂停。
 - **紧急停止**：`Ctrl+Alt+F12` 立即暂停并释放笔；托盘"退出"完全结束服务。
 - **开机自启**：只写当前用户 Run 项，可随时关闭。
@@ -154,10 +154,10 @@ powershell -ExecutionPolicy Bypass -File tools\install-virtual-tablet.ps1
 
 ## 快速上手
 
-1. 打开「转换范围」，确认已选中你的触摸板（会显示 VID/PID 与物理尺寸）。
+1. 打开「手感」页的「映射区域」，确认已选中你的触摸板（会显示 VID/PID 与物理尺寸）。
 2. 拖四根滑杆或用「恢复完整区域」确定映射范围；图上实时显示保留区与手指落点。
-3. 「运行模式」保持**程序白名单**，列表里预置了 `osu!.exe` / `osu!lazer.exe` / `osu-lazer.exe` 三个名字——**stable 与 lazer 的进程名都是 `osu!.exe`**，后两个是为旧版/便携命名的兼容项，留空不影响。
-4. 「笔输出」按需求选择后端与点击语义。
+3. 「开始」页的「工作时机」保持**程序白名单**，列表里预置了 `osu!.exe` / `osu!lazer.exe` / `osu-lazer.exe` 三个名字——**stable 与 lazer 的进程名都是 `osu!.exe`**，后两个是为旧版/便携命名的兼容项，留空不影响。
+4. 「高级设置」页的「笔输出行为」按需求选择后端与点击语义。
 5. 进入游戏，用触摸板移动光标；需要点击时用键盘，或打开"接触即按下笔尖"。
 
 ## osu! 使用建议
@@ -325,6 +325,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 
 ## 发布说明（按版本）
 
+- [docs/RELEASE-NOTES-v1.14.12.md](docs/RELEASE-NOTES-v1.14.12.md) — 首屏只剩一张驱动卡；README 控件名与界面一致
 - [docs/RELEASE-NOTES-v1.14.11.md](docs/RELEASE-NOTES-v1.14.11.md) — 首次使用者评审提出的 5 处文案已修（含"按钮不存在"与"暂停像坏了"）
 - [docs/RELEASE-NOTES-v1.14.10.md](docs/RELEASE-NOTES-v1.14.10.md) — "观察窗结论 10 分钟后过期"变成可测规则
 - [docs/RELEASE-NOTES-v1.14.9.md](docs/RELEASE-NOTES-v1.14.9.md) — 报告 runtime 的拼装搬出窗口，会话秒数/CPU 两处算术可测
