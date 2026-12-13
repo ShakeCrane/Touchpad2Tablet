@@ -3231,6 +3231,19 @@ public partial class MainWindow : Window
     private static string HintText(DiagnosticFinding finding) =>
         finding.Severity == DiagnosticAnalyzer.High ? "需要处理：" + finding.Message : "注意：" + finding.Message;
 
+
+    /// <summary>
+    /// When the first step is "nothing to do", the card goes away instead of saying so. The README has promised this
+    /// for a long time ("no sentence at all is good news") and nothing ever called the hide path.
+    /// </summary>
+    private void HideWhenNothingToDo(FirstStepAdvice step, bool driverBoxVisible)
+    {
+        if (driverBoxVisible || step.Blocking || step.ActionId is not null)
+            return;
+
+        HideLiveHint();
+    }
+
     private void HideLiveHint()
     {
         if (NextStepCard is not null && NextStepCard.Visibility != Visibility.Collapsed)
@@ -3254,7 +3267,14 @@ public partial class MainWindow : Window
         if (LiveHintText.Text != text)
             LiveHintText.Text = text;
 
-        if (NextStepCard is not null && NextStepCard.Visibility != Visibility.Visible)
+        HideWhenNothingToDo(CurrentFirstStep(), DriverPromptBox is { Visibility: Visibility.Visible });
+
+
+        // The driver box above carries the same action and the same button caption. When it is on screen the card has
+        // to stay hidden, or a first-time player sees two "Install driver" buttons and picks the upper one.
+        var driverBoxTakesOver = DriverPromptBox is { Visibility: Visibility.Visible };
+
+        if (NextStepCard is not null && !driverBoxTakesOver && NextStepCard.Visibility != Visibility.Visible)
             NextStepCard.Visibility = Visibility.Visible;
 
         if (LiveHintText.Visibility != Visibility.Visible)
@@ -3324,6 +3344,12 @@ public partial class MainWindow : Window
 
             case Actions.SwitchToVirtualPen:
                 BackendCombo.SelectedValue = "vmulti";
+                break;
+
+            // The card's advice when the driver is missing is "press Install driver" - and that button was simply not
+            // wired here, so the first instruction a new player follows did nothing but write a log line.
+            case FirstStep.InstallDriver:
+                InstallDriver_Click(this, new RoutedEventArgs());
                 break;
 
             // The evidence lives in the report, so the button takes the reader there instead of guessing.

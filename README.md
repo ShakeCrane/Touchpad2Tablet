@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| 版本 | **v1.15.35**（安装程序 + 虚拟数位板后端；详见发布页） |
+| 版本 | **v1.15.36**（安装程序 + 虚拟数位板后端；详见发布页） |
 | 平台 | Windows 10 / 11 x64（Windows 11 26200 实测） |
 | 运行方式 | 单文件自包含 exe，无需安装 .NET；日常使用不需要管理员权限 |
 | 许可 | **MIT**，免费开源；第三方组件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
@@ -337,6 +337,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 
 ## 发布说明（按版本）
 
+- [docs/RELEASE-NOTES-v1.15.36.md](docs/RELEASE-NOTES-v1.15.36.md) — 首屏那个「安装驱动」以前是死键
 - [docs/RELEASE-NOTES-v1.15.35.md](docs/RELEASE-NOTES-v1.15.35.md) — 驱动"装了但没在跑"不再被当成装好了
 - [docs/RELEASE-NOTES-v1.15.34.md](docs/RELEASE-NOTES-v1.15.34.md) — 崩溃/断电后能自愈：设置落盘、读备份、清残留设备
 - [docs/RELEASE-NOTES-v1.15.33.md](docs/RELEASE-NOTES-v1.15.33.md) — 「仅显示器 N」记住显示器本身，拔插后不再静默换屏
