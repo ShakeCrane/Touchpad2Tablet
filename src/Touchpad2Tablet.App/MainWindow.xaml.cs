@@ -2646,7 +2646,7 @@ public partial class MainWindow : Window
             BackendIsTablet = string.Equals(_settings.OutputBackend, "tablet", StringComparison.OrdinalIgnoreCase),
             ForegroundIsStable = string.Equals(_foregroundApplication?.ProcessName, "osu!.exe",
                 StringComparison.OrdinalIgnoreCase),
-            DriverInstalled = VirtualTabletBackend.ClientPath is not null,
+            DriverInstalled = !(VirtualTabletBackend.ClientPath is null || VirtualTabletBackend.DriverUnresponsive),
             TabletRunning = _tablet is { IsRunning: true },
             VMultiConnected = _vmultiOutput is not null,
 
@@ -2801,12 +2801,12 @@ public partial class MainWindow : Window
             var matched = Touchpad2Tablet.Core.Mapping.MonitorIdentity.Match(_settings.OutputMonitorIdentity, spans);
             if (matched >= 0)
             {
-                if (matched != index)
+                if (matched != index && NoteTraceThrottled())
                     AppLog.Write($"output monitor: saved display is now number {matched + 1}, "
                         + $"not {index + 1}; using the display itself");
                 index = matched;
             }
-            else if (!string.IsNullOrEmpty(_settings.OutputMonitorIdentity))
+            else if (!string.IsNullOrEmpty(_settings.OutputMonitorIdentity) && NoteTraceThrottled())
             {
                 AppLog.Write($"output monitor: the saved display is not connected; falling back to number {index + 1}");
             }
@@ -3154,7 +3154,7 @@ public partial class MainWindow : Window
 
             OutputBackend = _settings.OutputBackend,
             VirtualTabletRunning = _tablet is { IsRunning: true },
-            UsbIpClientFound = VirtualTabletBackend.ClientPath is not null,
+            UsbIpClientFound = !(VirtualTabletBackend.ClientPath is null || VirtualTabletBackend.DriverUnresponsive),
 
             CaptureSeconds = _captureStartedAtUtc is { } started
                 ? Math.Max(0, (DateTimeOffset.UtcNow - started).TotalSeconds)
@@ -3267,8 +3267,6 @@ public partial class MainWindow : Window
         if (LiveHintText.Text != text)
             LiveHintText.Text = text;
 
-        HideWhenNothingToDo(CurrentFirstStep(), DriverPromptBox is { Visibility: Visibility.Visible });
-
 
         // The driver box above carries the same action and the same button caption. When it is on screen the card has
         // to stay hidden, or a first-time player sees two "Install driver" buttons and picks the upper one.
@@ -3295,10 +3293,11 @@ public partial class MainWindow : Window
             LiveHintAction.Content = label;
         if (LiveHintAction.Visibility != Visibility.Visible)
             LiveHintAction.Visibility = Visibility.Visible;
+        HideWhenNothingToDo(CurrentFirstStep(), DriverPromptBox is { Visibility: Visibility.Visible });
     }
 
     private static string? ActionLabelFor(string? action) =>
-        Actions.Label(action, VirtualTabletBackend.ClientPath is not null)
+        Actions.Label(action, !(VirtualTabletBackend.ClientPath is null || VirtualTabletBackend.DriverUnresponsive))
         ?? action switch
         {
             FirstStep.InstallDriver => "安装驱动",
@@ -3355,6 +3354,16 @@ public partial class MainWindow : Window
             // The advice points at the advanced tab, so the button has to take the reader there.
             case FirstStep.OpenAdvanced:
                 AdvancedTab.IsSelected = true;
+                break;
+
+            // The highest-priority card ("no Precision Touchpad found") and the whitelist card had the same problem as
+            // the install button: an action id with no handler, so their buttons did nothing.
+            case FirstStep.PickDevice:
+                RefreshDevices();
+                break;
+
+            case FirstStep.AddYourGame:
+                QuickSetup_Click(this, new RoutedEventArgs());
                 break;
 
             // The evidence lives in the report, so the button takes the reader there instead of guessing.
@@ -3663,6 +3672,11 @@ public partial class MainWindow : Window
         // completion always clears it.
         _tabletHasPosition = false;
         Interlocked.Increment(ref _sessionGeneration);
+
+        // The abandoned reader must stop counting as current the moment the session stops; the
+        // start used to be the only place this changed, so between stop and the next successful
+        // start an old reader still looked like the live one.
+        Interlocked.Increment(ref _frameGeneration);
         var receiver = _receiver;
         var wasCapturing = receiver is not null;
         _receiver = null;
@@ -4272,7 +4286,11 @@ public partial class MainWindow : Window
 
                 // The filesystem just changed, so the cached answer is stale by definition.
             VirtualTabletBackend.ForgetClientPath();
-            var installed = VirtualTabletBackend.ClientPath is not null;
+
+            // The old verdict is about the driver that was broken; after a successful install it is stale, and keeping
+            // it made the first screen ask for the install forever while the header said the driver was fine.
+            VirtualTabletBackend.ClearDriverVerdict();
+            var installed = !(VirtualTabletBackend.ClientPath is null || VirtualTabletBackend.DriverUnresponsive);
                 FooterStatus.Text = installed
                     ? "驱动已安装。现在切到 osu! 试一次；游戏里仍没反应就按托盘「退出」再打开本程序（一般不用重启电脑）。"
                     : "驱动安装未完成，可以重试，或先用 VMulti 后端。";

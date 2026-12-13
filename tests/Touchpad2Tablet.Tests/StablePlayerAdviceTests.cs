@@ -25,7 +25,7 @@ public class StablePlayerAdviceTests
         Assert.Contains("osu!stable", step.Sentence);
         Assert.Contains("VMulti", step.Sentence);
         Assert.True(step.Blocking);
-        Assert.Equal(FirstStep.SwitchToVirtualPen, step.ActionId);
+        Assert.Equal(Actions.SwitchToVirtualPen, step.ActionId);
     }
 
     [Fact]

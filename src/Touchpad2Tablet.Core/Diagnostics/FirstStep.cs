@@ -15,11 +15,8 @@ public static class FirstStep
 {
     public const string InstallDriver = "install-driver";
     public const string OpenAdvanced = "open-advanced";
-    public const string OpenYourGame = "open-your-game";
     
-        public const string SwitchToVirtualPen = "switch-to-virtual-pen";
-        public const string RescanDevices = "rescan-devices";
-public const string AddYourGame = "add-your-game";
+    public const string AddYourGame = "add-your-game";
     public const string PickDevice = "pick-device";
 
     /// <summary>
@@ -54,7 +51,7 @@ public const string AddYourGame = "add-your-game";
         {
             return new FirstStepAdvice(
                 "触摸板已经断开：插回去就行，程序每 2 秒自动重连，不用重启；也可以立刻点右边的「重新检查」重试。",
-                FirstStep.RescanDevices, "重新检查", Blocking: true);
+                Actions.RescanDevices, "重新检查", Blocking: true);
         }
 
         // osu!stable cannot see the virtual tablet at all (it has no tablet support), and lazer is the only reason
@@ -65,7 +62,7 @@ public const string AddYourGame = "add-your-game";
             return new FirstStepAdvice(
                 "前台是 osu!stable，它不认虚拟数位板：现在笔有输出，但 stable 收不到。请到「高级设置」把后端换成"
                 + "「VMulti 虚拟笔」；虚拟数位板只有 lazer（或支持数位板的程序）才用得上。",
-                FirstStep.SwitchToVirtualPen, "切到 VMulti 虚拟笔", Blocking: true);
+                Actions.SwitchToVirtualPen, "切到 VMulti 虚拟笔", Blocking: true);
         }
 
 

@@ -53,6 +53,12 @@ internal sealed class VirtualTabletBackend : IDisposable
     /// <summary>
     /// Drops the cached answer. Called after an install (or a removal), where the filesystem just changed underneath.
     /// </summary>
+    /// <summary>
+    /// Forgets a verdict taken about an earlier driver. Called after a successful install: the question was about the
+    /// broken one, and keeping the answer made the first screen demand an install that had already happened.
+    /// </summary>
+    public static void ClearDriverVerdict() => DriverUnresponsive = false;
+
     public static void ForgetClientPath()
     {
         _clientPathResolved = false;
