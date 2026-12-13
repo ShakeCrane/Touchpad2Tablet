@@ -420,7 +420,7 @@ public static partial class TouchpadNative
 
         // The matching rule lives in SlotSelector so it can be tested without a touchpad. It is exactly the rule that
         // broke on composite devices (a mouse collection in the same HID descriptor declares a second report id).
-        var match = SlotSelector.Decide(slotReportIds, raw.Length > 0 ? raw[0] : null);
+        var match = SlotSelector.Decide(slotReportIds, raw.Length > 0 ? raw[0] : null, raw.Length, d.InputLength);
 
         var slots = match.Kind == SlotMatch.Direct
             ? allSlots.Where(x => x.ReportId == match.ReportId).ToList()

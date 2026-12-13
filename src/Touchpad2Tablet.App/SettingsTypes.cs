@@ -190,13 +190,26 @@ internal static class SettingsStore
         }
 
         // Clamp whatever came out of the file to the ranges the UI offers, so a hand-edited or
-        // half-written profile cannot ask for a rotation the preview never shows.
-        settings.RotationDegrees = Math.Clamp(settings.RotationDegrees, -45, 45);
-        settings.PenPressure = Math.Clamp(settings.PenPressure, 1, 8191);
-        settings.AreaWidth = Math.Clamp(settings.AreaWidth, 1, 100);
-        settings.AreaHeight = Math.Clamp(settings.AreaHeight, 1, 100);
-        settings.AreaLeft = Math.Clamp(settings.AreaLeft, 0, 99);
-        settings.AreaTop = Math.Clamp(settings.AreaTop, 0, 99);
+        // half-written profile cannot ask for a rotation the preview never shows. Math.Clamp passes NaN straight
+        // through (both comparisons are false), and NaN would then reach the pen as a coordinate and the sliders as
+        // their value - so finiteness is checked first.
+        settings.RotationDegrees = Safe(settings.RotationDegrees, -45, 45, 0);
+        settings.PenPressure = (int)Safe(settings.PenPressure, 1, 8191, 2048);
+        settings.AreaWidth = Safe(settings.AreaWidth, 1, 100, 100);
+        settings.AreaHeight = Safe(settings.AreaHeight, 1, 100, 100);
+        settings.AreaLeft = Safe(settings.AreaLeft, 0, 99, 0);
+        settings.AreaTop = Safe(settings.AreaTop, 0, 99, 0);
+
+        // A list with blanks, nulls or tens of thousands of entries is either hand-edited or a bug elsewhere. Blanks
+        // can never match anything, and the scan runs four times a second on the UI thread.
+        settings.WhitelistApplications = settings.WhitelistApplications
+            .Where(entry => !string.IsNullOrWhiteSpace(entry))
+            .Take(MaxRuleEntries)
+            .ToList();
+        settings.BlacklistApplications = settings.BlacklistApplications
+            .Where(entry => !string.IsNullOrWhiteSpace(entry))
+            .Take(MaxRuleEntries)
+            .ToList();
 
         // A sliver of a region (or one that starts at the very edge) makes the pen usable only in a tiny
         // corner, which reads as "the touchpad stopped working". Fall back to the full area and say so.
@@ -284,6 +297,14 @@ internal static class SettingsStore
             return false;
         }
     }
+
+
+    /// <summary>How many entries a rule list may hold; the match runs on the UI thread four times a second.</summary>
+    private const int MaxRuleEntries = 500;
+
+    /// <summary>Clamps a number from the profile, treating anything that is not a finite number as the default.</summary>
+    private static double Safe(double value, double min, double max, double fallback) =>
+        double.IsFinite(value) ? Math.Clamp(value, min, max) : fallback;
 
     /// <summary>Copies the profile that is about to be replaced, so a bad save can be undone by hand.</summary>
     private static void BackupExisting()
