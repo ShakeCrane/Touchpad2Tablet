@@ -69,7 +69,8 @@ Source: "{#SourceDir}\tools\install-virtual-tablet.ps1"; DestDir: "{app}\tools";
 Type: files; Name: "{userprograms}\Touchpad2Tablet.lnk"
 
 ; Old scripts are executed by the app, so a stale copy is not harmless clutter.
-Type: filesandordirs; Name: "{app}\tools"
+Type: files; Name: "{app}\tools\install-virtual-tablet.ps1"
+Type: files; Name: "{app}\tools\install-app.ps1"
 [Registry]
 ; A previous script-based install leaves a separate uninstall entry behind for the same directory, which
 ; makes the product appear twice in "Apps & features" and lets two uninstallers fight over one folder.
@@ -104,4 +105,6 @@ Filename: "{cmd}"; Parameters: "/c taskkill /IM Touchpad2Tablet.exe /F"; Flags: 
 ; Deliberately NOT "filesandordirs {app}": the user can point {app} at an existing folder (D:\Tools, a game
 ; directory) and a recursive delete there would destroy files this product never created. Inno removes the files
 ; it installed by itself; only our own subfolder needs an explicit line.
-Type: filesandordirs; Name: "{app}\tools"
+Type: files; Name: "{app}\tools\install-virtual-tablet.ps1"
+Type: files; Name: "{app}\tools\install-app.ps1"
+Type: dirifempty; Name: "{app}\tools"

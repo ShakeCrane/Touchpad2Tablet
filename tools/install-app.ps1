@@ -92,9 +92,10 @@ if ($Uninstall)
 {
     # If the setup-based installer owns this folder, deleting it by hand leaves an entry in "Apps & features"
     # that can never be removed again (its unins000.exe would be gone). Hand over to it instead.
+    # Only the setup-based installer owns an uninstaller. This script writes the same key it used to test for,
+    # so checking the key made -Uninstall refuse to remove a script installation - a dead end with no way out.
     $uninstaller = Join-Path $InstallDir 'unins000.exe'
-    $registryEntry = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Touchpad2Tablet"
-    if ((Test-Path $uninstaller) -or (Test-Path $registryEntry))
+    if (Test-Path $uninstaller)
     {
         Write-Host "这个目录是由安装包装的（发现 unins000.exe 或卸载注册表项）。"
         Write-Host "请用「设置 → 应用 → Touchpad2Tablet → 卸载」，或运行："
@@ -147,6 +148,14 @@ Write-Host "$AppName installer" -ForegroundColor Cyan
 
 if (-not (Test-Path $SourceExe)) {
     throw "Touchpad2Tablet.exe was not found next to tools\; run this from the unpacked release folder."
+}
+
+# The setup installer keeps its own uninstall entry. Installing the script over it would leave two entries in
+# "Apps & features", and the script one could not be removed cleanly.
+if (Test-Path (Join-Path $InstallDir 'unins000.exe')) {
+    Write-Host "该目录已经由安装包安装（存在 unins000.exe）。" -ForegroundColor Yellow
+    Write-Host "请用「设置 → 应用」卸载旧版本，再运行本脚本；或直接用新版安装包覆盖安装。" -ForegroundColor Yellow
+    exit 3
 }
 
 Get-RunningApp | ForEach-Object {
