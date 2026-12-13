@@ -186,7 +186,31 @@ public static class PointerInterop
     private static extern uint GetDpiForSystem();
 
     /// <summary>
-    /// Effective system DPI, or 96 when the call is unavailable. Logged at startup together with the
+    /// DPI of the display the window is on, or 96 when the call fails.
+    ///
+    /// <see cref="SystemDpi"/> returns the DPI of the display where the session logged in and never changes, so a log
+    /// written from a 200% second monitor claimed 96 - the exact case that line exists to diagnose.
+    /// </summary>
+    public static uint WindowDpi(IntPtr window)
+    {
+        if (window == IntPtr.Zero)
+            return SystemDpi();
+
+        try
+        {
+            return GetDpiForWindow(window);
+        }
+        catch
+        {
+            return SystemDpi();
+        }
+    }
+
+    [DllImport("user32.dll")]
+    private static extern uint GetDpiForWindow(IntPtr window);
+
+    /// <summary>
+    /// DPI of the login display, or 96 when the call is unavailable. Logged at startup together with the
     /// virtual screen so a user report immediately shows whether the process is DPI-virtualised: an
     /// unaware process sees 1536x960 on a 3072x1920 200% display, an aware one sees 3072x1920.
     /// </summary>

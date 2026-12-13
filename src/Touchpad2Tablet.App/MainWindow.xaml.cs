@@ -533,7 +533,7 @@ public partial class MainWindow : Window
             + $"pid={Environment.ProcessId} session={Process.GetCurrentProcess().SessionId}");
         var (screenX, screenY, screenWidth, screenHeight) = PointerInterop.VirtualScreen();
         AppLog.Write($"display: virtual screen {screenWidth}x{screenHeight} at ({screenX},{screenY}), "
-            + $"dpi={PointerInterop.SystemDpi()} (a virtualised process reports the scaled size here)");
+            + $"dpi={PointerInterop.WindowDpi(new System.Windows.Interop.WindowInteropHelper(this).Handle)} (the size above is what this process sees)");
         var minimized = Environment.GetCommandLineArgs().Any(arg =>
             arg.Equals("--minimized", StringComparison.OrdinalIgnoreCase));
 
