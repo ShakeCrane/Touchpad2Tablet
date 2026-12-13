@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| 版本 | **v1.15.15**（安装程序 + 虚拟数位板后端；详见发布页） |
+| 版本 | **v1.15.16**（安装程序 + 虚拟数位板后端；详见发布页） |
 | 平台 | Windows 10 / 11 x64（Windows 11 26200 实测） |
 | 运行方式 | 单文件自包含 exe，无需安装 .NET；日常使用不需要管理员权限 |
 | 许可 | **MIT**，免费开源；第三方组件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
@@ -269,6 +269,10 @@ powershell -ExecutionPolicy Bypass -File tools\install-virtual-tablet.ps1
 
 ## 从源码构建
 
+**前提**：Windows 10/11 x64，**.NET 10 SDK**（`net10.0-windows`），以及
+`git clone --recursive`（`third_party/OTD-TouchPad-Support` 是 submodule；只影响许可证拷贝与参考源码，
+不影响编译）。
+
 **一条命令**（构建 6 个项目 + 跑全部单测）：
 
 ```powershell
@@ -281,10 +285,12 @@ powershell -ExecutionPolicy Bypass -File tools\build-all.ps1
 dotnet build src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release
 dotnet test  tests\Touchpad2Tablet.Tests\Touchpad2Tablet.Tests.csproj -c Release
 dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r win-x64 `
-  --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o staging
+  --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish\win-x64
 ```
 
-构建完想做一次完整自我检查（10 项，含文档一致性）：`tools\self-check.ps1`（见 [QUICK-VERIFY](docs/QUICK-VERIFY.md) 第 2 步）。
+构建完想做一次完整自我检查（10 项，含文档一致性；在没有交互桌面的机器上，「绝对管线」那一项会显示 SKIP 而不是 FAIL）：`tools\self-check.ps1`（见 [QUICK-VERIFY](docs/QUICK-VERIFY.md) 第 2 步）。
+
+想自己做安装包：`tools\build-installer.ps1` 会先 `dotnet publish` 到 `publish\win-x64`、搭好 `stage\`，再调用 Inno Setup 的 `ISCC.exe`（需要 `choco install innosetup`；`third_party` 的许可证文本要 `git submodule update --init --recursive` 才有）。
 
 **注意**：仓库里没有 `.sln`；用上面的脚本或显式指定 `.csproj`，不要指望 `dotnet build` 在根目录直接可用。
 
@@ -330,6 +336,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 
 ## 发布说明（按版本）
 
+- [docs/RELEASE-NOTES-v1.15.16.md](docs/RELEASE-NOTES-v1.15.16.md) — 钉住 .NET 10 SDK、补齐构建前提、本地可出安装包
 - [docs/RELEASE-NOTES-v1.15.15.md](docs/RELEASE-NOTES-v1.15.15.md) — 日志点名"首个解码帧 / 首个触点 / 首笔写出"
 - [docs/RELEASE-NOTES-v1.15.14.md](docs/RELEASE-NOTES-v1.15.14.md) — 日志带日期、后端丢样本计数、白名单与模式改动有记录
 - [docs/RELEASE-NOTES-v1.15.13.md](docs/RELEASE-NOTES-v1.15.13.md) — 日志现在能区分"没上报"与"上报了但没解出"

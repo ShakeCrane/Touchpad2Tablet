@@ -11,10 +11,16 @@ The application reuses the Windows Precision Touchpad Raw Input backend from:
 - Original upstream version identified by that source tree: v0.6.8.1
 - License: GNU Lesser General Public License, version 3 or later (LGPL-3.0-or-later)
 
-The app compiles these source files from the submodule:
+Those two files are copied into this repository (vendored) and compiled from there - no project references
+the submodule. The copies live at:
 
-- upstream/OpenTabletDriver/Devices/AsusTouchpad/TouchpadNative.cs
-- upstream/OpenTabletDriver/Devices/AsusTouchpad/GenericTouchpad.cs
+- `src/Touchpad2Tablet.TouchpadInput/TouchpadNative.cs`
+- `src/Touchpad2Tablet.TouchpadInput/GenericTouchpad.cs`
+
+The submodule stays in the tree as the record of exactly which upstream commit those copies came from
+(`git diff --no-index third_party/OTD-TouchPad-Support/upstream/... src/...`), and as the source of the
+LGPL text that ships with the release. Building this repository does not need the submodule; producing a
+release does, because the licence file is copied from it.
 
 The LGPL license text is retained in the submodule at upstream/LICENSE. The third-party backend is kept separate from the original Touchpad2Tablet application code. The rest of Touchpad2Tablet remains under the repository's MIT License.
 
