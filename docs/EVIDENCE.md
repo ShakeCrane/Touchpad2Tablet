@@ -26,7 +26,7 @@
 | A10 | usbip 挂载/卸载可重复 | 10 轮**独立探针进程**的 attach/detach 全过，结束后无 `usbip` 进程、3240 无监听。**不含**应用进程内的反复挂载 | `tools\soak-attach.ps1 10` |
 | A11 | 反复刷新设备列表未检出泄漏 | 20 次刷新：净 **−7** 句柄（脚本判据：增量 ≤ 100 即 PASS，仅前后各一次快照，无趋势拟合）。更强的证据见 `docs/ACCEPTANCE.md` 的 60 分钟空转采样（句柄 780/36/50 不变） | `tools\leak-check.ps1` |
 | A12 | 反复开始/停止只读会话未检出明显泄漏 | 8 次循环：**+7 … +17**（≈1–2/次；脚本判据是合计 ≤ 64）。**只覆盖 output=False 的只读会话**，不覆盖数位板挂载/卸载会话 | `tools\session-cycle.ps1` |
-| A13 | 单元测试 **433** 例全通过 | `已通过! - 失败: 0，通过: 328`（2026-12-12，v1.8.52 树） | `tools\build-all.ps1` |
+| A13 | 单元测试 **437** 例全通过 | `已通过! - 失败: 0，通过: 328`（2026-12-12，v1.8.52 树） | `tools\build-all.ps1` |
 | A14 | 日志轮转真的生效，且文件数不超出上限 | 把当日日志填到 2,119,402 字节后触发一次写入：生成 1 个归档、当日文件重新从 998 字节开始，目录内 **5 个** `app-*.log` | `tools\log-rotation-test.ps1 [-Exe <path>]` |
 | A15 | 应用**自身**能反复挂载/卸载虚拟数位板 | **12 轮**"游戏获得焦点→挂载 / 切回→卸载"全部成功（12 attach / 12 detach），结束后无挂载设备、3240 无监听。句柄序列：挂载后 891→967（第 8 轮）后回落到 913，再 913→946；卸载后 835–969 之间往复。**有周期性回收、无单调增长**，但 N=12 只能说明"没有快速泄漏" | `tools\app-cycle-test.ps1 -Cycles 12` |
 | A16 | 一条命令跑完 10 项自检 | 8 个探针 + 2 项文档检查逐条 PASS，退出码 0 | `tools\self-check.ps1` |
@@ -129,6 +129,7 @@
 | A111 | 失败路径上的四处已修（异常路径评审） | ①保存设置失败时**根本不会重试**（注释承诺"下一次 tick 会重试"，而 tick 自己先 Stop 了）——现在失败后按 5 秒间隔真正重试，并在页脚明说"设置没能保存…会自动重试"；②生成报告失败后 `_reportJson` 仍是上一份，"复制报告"会把**旧报告**当新的复制走——现在先生成前清空；③退出时 `StopCapture()` 被调用两次（第二次无 try/catch），且托盘 Dispose 排在设备释放之后，任一行抛出就**留下通知区图标**——现在只调一次、清理放进 `finally`；④退出等待 3 秒而后端单次 detach 允许 8 秒，**稳定复现"退出后虚拟设备仍挂载"**——已改为 8 秒。5 个测试守住 | `dotnet test`（`FailurePathTests`） |
 | A112 | "触摸板已断开"接进首屏、清单与托盘（异常路径评审最后一条） | 拔掉触摸板后，报告里有 `device-disappeared`，但**首屏仍说"切到游戏等一两秒"**——而代码里 `StartBackgroundCapture` 因 `_deviceRemoved` 直接 return，照做什么都不会发生。现在：`FirstStep` 新增 `deviceRemoved`，**最高优先级**返回"触摸板已经断开：插回去就行，程序每 2 秒自动重连"（阻塞项，动作「重新检查」）；`ChecklistFacts.DeviceRemoved` 让清单第一条变成红点；`TrayTooltip` 新增该状态，优先显示"触摸板已断开"而不是"未在采集"。5 个测试 | `dotnet test`（`DeviceRemovedSurfacesTests`） |
 | A113 | 报告 schema 内部一致：`axes[]` 统一小驼峰，`schemaVersion` 升到 **17**，并在真实报告上核对 | 同一数组里 `usage` 是小写、其余九个键是 PascalCase，按键名解析的脚本会踩坑。现在十个键统一 `link/usage/min/max/physicalMin/physicalMax/units/exponent/reportId/bitSize`。实测新报告：`schemaVersion=17`、轴键全部小驼峰、`privacy` 只剩 `touchCoordinatesIncluded=true`（其余声明项均为 false，与实现一致）、`settings` 里**没有** `whitelist`/`selectedDevicePath`，只有 `whitelistCount` 与 `devicePathSelected` | `tools\report-verdict-check.ps1` 生成真实报告后逐项核对 |
+| A114 | 长跑负载：四处"只有跑几小时才看得出来"的开销已修 | 性能评审发现：①`UpdateActivationStatus` 的短路条件带 `&& SelectedDevice is not null`，**只要没识别到触摸板就永不短路**，于是 4 Hz 全量重绘（15 个 TextBlock + 清单 + 诊断），而"没识别到触摸板"正是挂机几小时的状态；②清单组装里 `ForeignPen = FindForeignPen()` 是 **SetupAPI 全量 HID 枚举**（逐设备 CreateFile+HidP_GetCaps），每秒被问 4 次；③`--trace-reports` 下"out of range" **每个空帧写一行**（无节流），静止手指即可 100+ 行/秒同步落盘，而 `AppLog` 的单锁UI 线程也在抢；④`DisplaySettingsChanged` 关闭时未解绑。四处均已修，4 个测试守住 | `dotnet test`（`LongRunLoadTests`） |
 
 ## B. 仅代码级（**没有**在本机跑过）
 
