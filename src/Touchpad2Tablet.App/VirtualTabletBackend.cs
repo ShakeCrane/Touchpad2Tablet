@@ -1,3 +1,4 @@
+
 using System.Diagnostics;
 using System.IO;
 using System.Text.RegularExpressions;
@@ -39,6 +40,18 @@ internal sealed class VirtualTabletBackend : IDisposable
     /// </summary>
     public bool IsRunning => _server is { HasClient: true } && _port != 0;
 
+    private static bool _clientPathResolved;
+    private static string? _clientPath;
+
+    /// <summary>
+    /// Drops the cached answer. Called after an install (or a removal), where the filesystem just changed underneath.
+    /// </summary>
+    public static void ForgetClientPath()
+    {
+        _clientPathResolved = false;
+        _clientPath = null;
+    }
+
     /// <summary>
     /// Path of the USB/IP client, or null when the signed driver is not installed.
     ///
@@ -50,23 +63,37 @@ internal sealed class VirtualTabletBackend : IDisposable
     {
         get
         {
+            // Cached: the live hint asks for this several times every two seconds, and each answer used to cost an
+            // environment read plus two file probes on the UI thread. Installation and removal call ForgetClientPath.
+            if (_clientPathResolved)
+                return _clientPath;
+
             var overridePath = Environment.GetEnvironmentVariable("T2T_USBIP_PATH");
-            if (!string.IsNullOrWhiteSpace(overridePath))
-                return File.Exists(overridePath) ? overridePath : null;
+            var resolved = !string.IsNullOrWhiteSpace(overridePath)
+                ? (File.Exists(overridePath) ? overridePath : null)
+                : null;
 
-            var candidates = new[]
+            if (resolved is null)
             {
-                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "USBip", "usbip.exe"),
-                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "USBip", "usbip.exe")
-            };
+                var candidates = new[]
+                {
+                    Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "USBip", "usbip.exe"),
+                    Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "USBip", "usbip.exe")
+                };
 
-            foreach (var candidate in candidates)
-            {
-                if (File.Exists(candidate))
-                    return candidate;
+                foreach (var candidate in candidates)
+                {
+                    if (File.Exists(candidate))
+                    {
+                        resolved = candidate;
+                        break;
+                    }
+                }
             }
 
-            return null;
+            _clientPath = resolved;
+            _clientPathResolved = true;
+            return resolved;
         }
     }
 
