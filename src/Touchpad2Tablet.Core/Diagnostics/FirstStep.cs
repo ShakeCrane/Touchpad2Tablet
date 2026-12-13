@@ -14,6 +14,7 @@ public sealed record FirstStepAdvice(string Sentence, string? ActionId, string? 
 public static class FirstStep
 {
     public const string InstallDriver = "install-driver";
+    public const string OpenAdvanced = "open-advanced";
     public const string OpenYourGame = "open-your-game";
     
         public const string SwitchToVirtualPen = "switch-to-virtual-pen";
@@ -73,10 +74,10 @@ public const string AddYourGame = "add-your-game";
             return new FirstStepAdvice(
                 backendIsTablet
                     ? "先装驱动：" + DriverAdvice.Install + "装完回来打开游戏就生效。"
-                    : "当前是虚拟笔后端，可以直接进游戏。想用游戏里的 Tablet 设置再切虚拟数位板（同样要装一次驱动）。",
-                backendIsTablet ? InstallDriver : null,
-                backendIsTablet ? "安装驱动" : null,
-                Blocking: backendIsTablet);
+                    : "当前是虚拟笔后端，但它的驱动还没装：现在进游戏同样不会有笔。到「高级设置」里点「下载并安装 VMulti」（同样要一次管理员授权），安完回来就能用。",
+                backendIsTablet ? InstallDriver : OpenAdvanced,
+                backendIsTablet ? "安装驱动" : "打开高级设置",
+                Blocking: true);
         }
 
         if (!enumerationRan)
