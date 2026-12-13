@@ -446,6 +446,22 @@ public partial class MainWindow : Window
         // first frame must never map against an empty area.
 
         _loading = true;
+        // A new install folder leaves the Run value pointing at the old executable, where it either launches the
+        // wrong copy or nothing at all - silently, at every login. Repair it instead of letting the checkbox
+        // quietly disagree with the registry.
+        if (_settings.StartWithWindows && StartupManager.PointsSomewhereElse())
+        {
+            try
+            {
+                StartupManager.SetEnabled(true);
+                AppLog.Write("startup entry pointed at another copy; rewritten for this installation");
+            }
+            catch (Exception ex)
+            {
+                AppLog.Write("startup entry repair failed: " + ex.Message);
+            }
+        }
+
         StartupCheckBox.IsChecked = StartupManager.IsEnabled();
         _settings.StartWithWindows = StartupCheckBox.IsChecked == true;
         _settings.CloseToTray = true;

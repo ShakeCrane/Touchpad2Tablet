@@ -257,6 +257,21 @@ internal static class StartupManager
         return !string.IsNullOrWhiteSpace(value) && value.Contains(exe, StringComparison.OrdinalIgnoreCase);
     }
 
+    /// <summary>
+    /// True when the Run value exists but points at a different executable - the case after the program was
+    /// installed to a new folder, where the old value either launches the wrong copy or nothing at all.
+    /// </summary>
+    public static bool PointsSomewhereElse()
+    {
+        using var key = Registry.CurrentUser.OpenSubKey(RunKey, writable: false);
+        var value = key?.GetValue(ValueName) as string;
+        if (string.IsNullOrWhiteSpace(value))
+            return false;
+
+        var exe = Environment.ProcessPath ?? Process.GetCurrentProcess().MainModule?.FileName ?? "";
+        return !string.IsNullOrWhiteSpace(exe) && !value.Contains(exe, StringComparison.OrdinalIgnoreCase);
+    }
+
     public static void SetEnabled(bool enabled)
     {
         using var key = Registry.CurrentUser.CreateSubKey(RunKey, writable: true)
