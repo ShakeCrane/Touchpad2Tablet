@@ -58,7 +58,11 @@ public class LogDiagnosabilityTests
         Assert.Contains("capture stop: longestGap=", source, StringComparison.Ordinal);
 
         var stopIndex = source.IndexOf("capture stop: longestGap=", StringComparison.Ordinal);
-        var resetIndex = source.IndexOf("_longestPenGapMs = 0;", stopIndex, StringComparison.Ordinal);
-        Assert.True(resetIndex < 0 || resetIndex > stopIndex, "the gap is cleared before it is logged");
+        var resetIndex = source.IndexOf("_longestPenGapMs = 0;", StringComparison.Ordinal);
+
+        // The field must be reset, and only after the line that records it. The old form allowed "never reset",
+        // which is exactly the bug it was meant to catch.
+        Assert.True(resetIndex > 0, "the gap must be cleared at the end of a session");
+        Assert.True(resetIndex > stopIndex, "the gap is cleared before it is logged");
     }
 }

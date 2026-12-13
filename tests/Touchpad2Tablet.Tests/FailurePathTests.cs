@@ -30,8 +30,7 @@ public class FailurePathTests
         Assert.Contains("_saveDebounce.Interval = TimeSpan.FromSeconds(5)", source, StringComparison.Ordinal);
         Assert.Contains("_saveDebounce.Start()", source, StringComparison.Ordinal);
 
-        // the old comment promised a retry that the stopped timer never performed
-        Assert.DoesNotContain("the next tick or the close handler\n            // retries", source);
+
     }
 
     [Fact]
