@@ -136,6 +136,7 @@
 | A118 | 解码路径上两处每帧浪费已去掉 | 性能评审：`Decode` 每个报告把**整个轴表走三遍**（`Slots(d)` 内含嵌套 LINQ 谓词，分别用于"有哪些 reportId""本报告用哪些槽""回退时再去一遍"）；以及**每个触点槽分配一次** `new ushort[128]`。现在轴表一次取全（`allSlots`）复用于三处，按钮缓冲一次分配、每个报告复用。2 个测试（轴表只走一遍、缓冲只分配一次） | `dotnet test`（`DecodeAllocationTests`） |
 | A119 | 挂起 URB 表加上防御性上限（性能评审最后一条） | `UrbTracker` 随客户端挂起的中断 IN URB 增长；正常 HID 客户端只挂 1 个，异常客户端可以一直挂。现在 `MaxPending = 64`，满了以后 `Add` 返回 false，服务器**回一个 stall 而不是继续排队**（客户端会立刻知道，而不是越等越久）。同一序号重发仍按"替换"处理，不会被误判为满。4 个测试 + USB/IP 自检 29 项仍全过 | `dotnet test`（`UrbTrackerLimitTests`）、`tools\self-check.ps1` |
 | A120 | 性能改动全部记账，并重跑全量自检与验收 | `TIMINGS.md` 新增 3.46 节：把 v1.15.3–v1.15.8 去掉的**七处常驻开销**逐条记下（改前/改后/为什么值得改），并说明**验证方式是"写法没退回去"的测试**而不是计时——这些改动的收益是"不卡"，而"不卡"没有稳定的可测数字。同轮：`self-check` 9 项全过、`acceptance-run` 记录被测版本 **1.15.8.0**、真实报告核对 PASS | `tools\self-check.ps1`、`tools\acceptance-run.ps1`、`tools\report-verdict-check.ps1` |
+| A121 | 安装/升级/卸载评审的六条已修 | ①脚本安装器的 `-Uninstall` **永远拒绝自己**（它检查的注册表键正是它自己写的），装完就只能手工删目录——现在只认 `unins000.exe`；②脚本安装器**不拦截**已有安装包安装的目录，混装会在"应用和功能"里留下两条且都卸不干净——现在直接 `exit 3` 并指路；③`[InstallDelete]`/`[UninstallDelete]` 用 `filesandordirs` 递归删 `{app}\tools`（用户可把 `{app}` 指到已有目录）——改为逐个具名文件 + `dirifempty`；④`QUICK-VERIFY` 说"应看到 `1.8.x.0`"，而发布是 1.15.x；⑤CI 在只 build 了 App 之后用 `dotnet test --no-build`（干净 runner 上测试程序集不存在，本地靠旧 bin 才过）；⑥`CurrentSchema` 在两个文件里各写一份（迁移可能永不执行或每次重跑）。新增 `tools\install-app-uninstall-check.ps1`（2 个断言） | 脚本实跑 PASS、`build-all` 全绿 |
 
 ## B. 仅代码级（**没有**在本机跑过）
 

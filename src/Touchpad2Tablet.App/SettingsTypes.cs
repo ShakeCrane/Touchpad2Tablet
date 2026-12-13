@@ -16,7 +16,7 @@ namespace Touchpad2Tablet.App;
 internal sealed class AppSettings
 {
     /// <summary>Bumped whenever a stored value has to be reinterpreted; see <see cref="SettingsStore.Load"/>.</summary>
-    public const int CurrentSchema = 1;
+    public const int CurrentSchema = SettingsMigration.CurrentSchema;
 
     /// <summary>True when this launch runs with --safe, so dangerous settings were ignored.</summary>
     [JsonIgnore]

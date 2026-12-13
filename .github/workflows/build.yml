@@ -20,7 +20,9 @@ jobs:
       - name: Build WPF application
         run: dotnet build src/Touchpad2Tablet.App/Touchpad2Tablet.App.csproj -c Release
       - name: Run unit tests
-        run: dotnet test tests/Touchpad2Tablet.Tests/Touchpad2Tablet.Tests.csproj -c Release --no-build
+        # No --no-build: the step above builds the app only, so on a clean runner the test assembly
+        # does not exist yet. It passed locally only because an old bin\ was lying around.
+        run: dotnet test tests/Touchpad2Tablet.Tests/Touchpad2Tablet.Tests.csproj -c Release
       - name: Build diagnostics tool
         run: dotnet build tools/Touchpad2Tablet.Diagnostics/Touchpad2Tablet.Diagnostics.csproj -c Release
       - name: Publish self-contained Windows x64 test build

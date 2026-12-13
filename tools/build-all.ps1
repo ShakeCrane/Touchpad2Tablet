@@ -24,6 +24,7 @@ $projects = @(
     'src\Touchpad2Tablet.VirtualTablet\Touchpad2Tablet.VirtualTablet.csproj',
     'src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj',
     'tools\Touchpad2Tablet.Diagnostics\Touchpad2Tablet.Diagnostics.csproj',
+    'tools\OtdEnumProbe\OtdEnumProbe.csproj',
     'tests\Touchpad2Tablet.Tests\Touchpad2Tablet.Tests.csproj'
 )
 
@@ -53,3 +54,4 @@ if ($failed.Count -gt 0) {
 
 Write-Host 'all projects built and tests passed' -ForegroundColor Green
 exit 0
+
