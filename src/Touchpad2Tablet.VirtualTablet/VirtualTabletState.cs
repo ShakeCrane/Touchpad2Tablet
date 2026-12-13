@@ -18,6 +18,12 @@ public sealed class VirtualTabletState
     private readonly object _gate = new();
     private readonly Queue<byte[]> _pending = new();
 
+    /// <summary>
+    /// Reports that were overtaken by newer ones because the client stopped draining. A non-zero value here means the
+    /// game was not reading, which is a different problem from "we never produced anything".
+    /// </summary>
+    public long DroppedCount { get; private set; }
+
     // A pen that is not on the tablet: no tip, no pressure and out of proximity.
     private byte[] _latest = TabletPenReport.Build(0, 0, tipDown: false, pressure: 0, inRange: false);
     private long _version;
@@ -64,7 +70,12 @@ public sealed class VirtualTabletState
             _latest = copy;
             _pending.Enqueue(copy);
             while (_pending.Count > MaxPendingReports)
+            {
                 _pending.Dequeue();
+                // Counted, because this is the one place a sample can vanish without any other trace: the queue is
+                // unpublished, so a client that stops draining loses the oldest positions silently.
+                DroppedCount++;
+            }
 
             signal = _published;
             _published = CreateSignal();

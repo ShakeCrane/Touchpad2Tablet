@@ -881,6 +881,7 @@ public partial class MainWindow : Window
             return;
 
         _settings.ActivationMode = mode;
+        AppLog.Write("activation mode: " + ActivationPolicy.Normalize(mode));
         SyncActivationModeOptions();
         SaveSettings();
         UpdateTrayModeChecks();
@@ -930,6 +931,7 @@ public partial class MainWindow : Window
             ? _lastExternalForegroundApplication.ProcessName + ".exe"
             : ActivationPolicy.NormalizePath(executable);
 
+        AppLog.Write($"rule list: adding {(ReferenceEquals(target, _settings.WhitelistApplications) ? "whitelist" : "blacklist")} entry");
         AddApplication(target, entry);
     }
 
@@ -2730,7 +2732,11 @@ public partial class MainWindow : Window
         _lastStatsFrames = frames;
         _lastStatsPenWrites = penWrites;
         AppLog.Write($"latency: frame p50={FrameLatencyPercentile(0.50)}us p95={FrameLatencyPercentile(0.95)}us");
+        // A sample the virtual tablet had to drop is the one loss no other counter shows: the game stopped reading.
+        var droppedByBackend = _tablet?.DroppedCount ?? 0;
+
         AppLog.Write($"stats: raw={rawReports} frames={frames} decoded={decoded} "
+            + $"outputDropped={droppedByBackend} "
             + $"single={Interlocked.Read(ref _singleFrames)} multi={Interlocked.Read(ref _multiFrames)} "
             + $"empty={Interlocked.Read(ref _emptyFrames)} penWrites={penWrites} "
             + $"longestGap={_longestPenGapMs}ms slowWrites={Interlocked.Read(ref _slowPenWrites)} "

@@ -40,6 +40,12 @@ internal sealed class VirtualTabletBackend : IDisposable
     /// </summary>
     public bool IsRunning => _server is { HasClient: true } && _port != 0;
 
+    /// <summary>
+    /// Samples the client did not read in time. Non-zero means the game stopped draining, which looks like
+    /// "the pen jumps" from the outside and is invisible everywhere else.
+    /// </summary>
+    public long DroppedCount => _server?.State.DroppedCount ?? 0;
+
     private static bool _clientPathResolved;
     private static string? _clientPath;
 
