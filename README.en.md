@@ -17,7 +17,7 @@ external tablet are completely unaffected.
 
 | | |
 |---|---|
-| Version | **v1.15.27** (installer plus the virtual tablet backend; see the release page) |
+| Version | **v1.15.28** (installer plus the virtual tablet backend; see the release page) |
 | Platform | Windows 10 / 11 x64 (verified on Windows 11 26200) |
 | Distribution | Single self-contained exe; no .NET install; no admin rights for normal use |
 | Licence | **MIT**, free and open source; third-party notices in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
@@ -198,6 +198,17 @@ checklist and the report.
 ## Evidence
 
 Which claims are **measured**, which are only **code level**, and which were **withdrawn** is listed in [docs/EVIDENCE.md](docs/EVIDENCE.md), each with a command to re-run.
+
+## Command line
+
+| Flag | What it does | When to use it |
+|---|---|---|
+| `--safe` | Ignores the mapping and click settings for this session, uses only the whitelist and the virtual pen, and never writes the profile back | The pointer misbehaves after a settings change |
+| `--trace-reports` | Writes every report sent to the virtual tablet to the log (roughly 20 per second) | Working out why the position is off while the game is open |
+| `--probe` | Runs one device probe, writes `Reports\device-probe.json`, and exits without opening a window | Attach that file to an issue |
+| `--minimized` | Goes straight to the tray, but only when "start minimised" is on | That is how autostart launches it |
+
+Example: `"C:\...\Touchpad2Tablet.exe" --safe`
 
 ## Troubleshooting
 

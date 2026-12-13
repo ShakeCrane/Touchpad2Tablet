@@ -53,11 +53,11 @@
 (Get-Item "$env:LOCALAPPDATA\Programs\Touchpad2Tablet\Touchpad2Tablet.exe").VersionInfo.FileVersion
 ```
 
-**应看到一个四段版本号**（例如 `1.15.27.0`），且与 Release 页面标题里的版本一致。
+**应看到一个四段版本号**（例如 `1.15.28.0`），且与 Release 页面标题里的版本一致。
 
 | 看到的 | 说明 | 下一步 |
 |---|---|---|
-| `1.15.27.0` 这类四段号 | 正常 | 继续第 2 步 |
+| `1.15.28.0` 这类四段号 | 正常 | 继续第 2 步 |
 | 报"找不到路径" | 用的是便携版，或装到了别处 | 用便携版：直接看 zip 里那个 exe 的属性；或搜 `Touchpad2Tablet.exe` |
 | 版本号比 Release 页旧 | 装的是旧包 | 重新下载最新 setup 覆盖安装（配置与日志会保留） |
 
@@ -336,7 +336,7 @@ powershell -ExecutionPolicy Bypass -File tools\verify-verdict.ps1 -FromClipboard
 | `tools\corrupt-profile-check.ps1 [-Exe path]` | 把配置写坏后启动，断言程序能开、提示出现、`.bak` 保留 |
 | `tools\residency-sample.ps1 <分钟> <pid>` | 按 pid 采样工作集/私有内存/句柄/线程/CPU，用于判断长时间驻留是否泄漏 |
 | `tools\switches-check.ps1 [-Exe path]` | 逐个验证文档里的开关真的按文档行为：`--minimized` 无窗口、`--trace-reports` 写日志、`--probe` 自行退出 |
-| `Touchpad2Tablet.exe --minimized` | 开机启动用的形态：直接驻留托盘、不弹出设置窗口 |
+| `Touchpad2Tablet.exe --minimized` | 只在「启动时最小化」为开时收进托盘；该设置为关时窗口照常打开 | 开机自启就是这样启动的 |
 | `Touchpad2Tablet.exe --trace-reports` | 把每份笔报告写进日志（排查"笔在动但游戏没反应"时用） |
 | `Touchpad2Tablet.exe --safe` | 忽略已保存的映射与点击设置，用默认值启动（配置写坏时自救） |
 | `Touchpad2Tablet.exe --probe` | 只做一次环境探测并退出，用于支持对话 |
