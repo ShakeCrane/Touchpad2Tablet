@@ -38,11 +38,16 @@ public class TrayPauseTests
         var start = source.IndexOf("private void ToggleEmergencyPause()", StringComparison.Ordinal);
         Assert.True(start > 0, "ToggleEmergencyPause was not found");
 
-        var body = source.Substring(start, Math.Min(400, source.Length - start));
+        // the whole method, however long it grows - a fixed window silently stopped covering it
+        var end = source.IndexOf("\n    private ", start + 10, StringComparison.Ordinal);
+        var body = end > start ? source[start..end] : source[start..];
 
         // same static flag the hotkey flips, otherwise the two pause mechanisms would disagree
         Assert.Contains("TouchpadControl.Enabled = !TouchpadControl.Enabled", body, StringComparison.Ordinal);
         Assert.Contains("UpdateTrayPauseItem()", body, StringComparison.Ordinal);
+
+        // pausing must actually lift the pen; the hotkey synthesised a frame to do it, the tray item did not
+        Assert.Contains("ReleasePenNow()", body, StringComparison.Ordinal);
         Assert.Contains("UpdateActivationStatus()", body, StringComparison.Ordinal);
     }
 
