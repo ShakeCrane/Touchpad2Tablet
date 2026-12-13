@@ -4238,7 +4238,7 @@ public partial class MainWindow : Window
         foregroundIsSelf: _foregroundIsSelf,
         deviceRemoved: _deviceRemoved,
         osuInWhitelist: _settings.WhitelistApplications.Any(entry =>
-            entry.Contains("osu!", StringComparison.OrdinalIgnoreCase)),
+            entry?.Contains("osu!", StringComparison.OrdinalIgnoreCase) == true),
         tipDownOnContact: _settings.TipDownOnContact,
         foregroundMatchesRules: _foregroundApplication is not null
             && ActivationPolicy.ShouldActivate(_settings.ActivationMode, _foregroundApplication.ProcessName,

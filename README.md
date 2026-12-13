@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| 版本 | **v1.15.43**（安装程序 + 虚拟数位板后端；详见发布页） |
+| 版本 | **v1.15.44**（安装程序 + 虚拟数位板后端；详见发布页） |
 | 平台 | Windows 10 / 11 x64（Windows 11 26200 实测） |
 | 运行方式 | 单文件自包含 exe，无需安装 .NET；日常使用不需要管理员权限 |
 | 许可 | **MIT**，免费开源；第三方组件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
@@ -337,6 +337,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 
 ## 发布说明（按版本）
 
+- [docs/RELEASE-NOTES-v1.15.44.md](docs/RELEASE-NOTES-v1.15.44.md) — 堵住唯一"凭空按下一笔"的路径；设置加载拒绝 NaN
 - [docs/RELEASE-NOTES-v1.15.43.md](docs/RELEASE-NOTES-v1.15.43.md) — 人称统一：软件自称 Touchpad2Tablet
 - [docs/RELEASE-NOTES-v1.15.42.md](docs/RELEASE-NOTES-v1.15.42.md) — "后端"改叫"输出方式"，并从界面上消失
 - [docs/RELEASE-NOTES-v1.15.41.md](docs/RELEASE-NOTES-v1.15.41.md) — 界面不再用"挂载/失活/链路"这类内部词

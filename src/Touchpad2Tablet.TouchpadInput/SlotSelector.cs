@@ -25,7 +25,11 @@ public enum SlotMatch
 /// </summary>
 public static class SlotSelector
 {
-    public static (SlotMatch Kind, byte ReportId) Decide(IReadOnlyList<byte> slotReportIds, byte? firstByte)
+    public static (SlotMatch Kind, byte ReportId) Decide(
+        IReadOnlyList<byte> slotReportIds,
+        byte? firstByte,
+        int rawLength = -1,
+        int declaredLength = -1)
     {
         if (slotReportIds.Count == 0)
             return (SlotMatch.None, (byte)0);
@@ -39,10 +43,16 @@ public static class SlotSelector
             }
         }
 
-        // No slot carries this id. If the descriptor declares exactly one, the buffer most likely omits the id byte.
+        // No slot carries this id. If the descriptor declares exactly one, the buffer may simply omit the id byte -
+        // but only when it is exactly one byte short. Without that check any malformed report had a byte invented for
+        // it and was then decoded as a frame: the one path that can turn "no touch happened" into a click in the game.
         var distinct = new HashSet<byte>(slotReportIds);
-        return distinct.Count == 1
-            ? (SlotMatch.Prepend, slotReportIds[0])
-            : (SlotMatch.None, (byte)0);
+        if (distinct.Count != 1)
+            return (SlotMatch.None, (byte)0);
+
+        if (rawLength >= 0 && declaredLength >= 0 && rawLength != declaredLength - 1)
+            return (SlotMatch.None, (byte)0);
+
+        return (SlotMatch.Prepend, slotReportIds[0]);
     }
 }
