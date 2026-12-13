@@ -680,6 +680,14 @@ public partial class MainWindow : Window
 
         if (shouldBeActive != _serviceActive)
         {
+            // The interface says "whitelist miss: <program>", but that sentence never reached the log - and
+            // "why is it not capturing?" is the most common question a log has to answer.
+            AppLog.Write($"activation: -> {(shouldBeActive ? "active" : "inactive")} "
+                + $"mode={ActivationPolicy.Normalize(_settings.ActivationMode)} "
+                + $"fg={(string.IsNullOrEmpty(_foregroundApplication?.ProcessName) ? "(unknown)" : _foregroundApplication.ProcessName)} "
+                + $"self={(_foregroundIsSelf ? 1 : 0)} suspended={(_sessionSuspended ? 1 : 0)} "
+                + $"whitelist={_settings.WhitelistApplications.Count} reason={DescribeActivationReason()}");
+
             if (shouldBeActive)
                 _activationRequestedAtUtc = DateTimeOffset.UtcNow;
             else
@@ -2711,15 +2719,24 @@ public partial class MainWindow : Window
 
         var frames = Interlocked.Read(ref _frameCount);
         var penWrites = Interlocked.Read(ref _penWrites);
-        if (frames == _lastStatsFrames && penWrites == _lastStatsPenWrites)
-            return;
+
+        // Raw reports vs decoded frames is the one comparison that tells "the pad never reported" apart from
+        // "it reported and we dropped everything". The line used to be skipped whenever nothing moved, so a
+        // session where the pen did nothing wrote nothing at all - the exact session a support conversation is about.
+        var rawReports = _receiver?.RawReportCount ?? 0;
+        var decoded = Interlocked.Read(ref _singleFrames) + Interlocked.Read(ref _multiFrames)
+                      + Interlocked.Read(ref _emptyFrames);
 
         _lastStatsFrames = frames;
         _lastStatsPenWrites = penWrites;
         AppLog.Write($"latency: frame p50={FrameLatencyPercentile(0.50)}us p95={FrameLatencyPercentile(0.95)}us");
-        AppLog.Write($"stats: frames={frames} single={Interlocked.Read(ref _singleFrames)} "
-            + $"multi={Interlocked.Read(ref _multiFrames)} penWrites={penWrites} "
-            + $"gateSuppressed={GateCount(_mouseGate?.SuppressedCount)} gatePassed={GateCount(_mouseGate?.PassedCount)} gatePromoted={GateCount(_mouseGate?.PromotedCount)} gateAwayFromPen={GateCount(_mouseGate?.SuppressedAwayFromPen)} gatePromotedButtons={GateCount(_mouseGate?.SuppressedPromotedButton)} gateAtPen={GateCount(_mouseGate?.PassedAtPenCount)}");
+        AppLog.Write($"stats: raw={rawReports} frames={frames} decoded={decoded} "
+            + $"single={Interlocked.Read(ref _singleFrames)} multi={Interlocked.Read(ref _multiFrames)} "
+            + $"empty={Interlocked.Read(ref _emptyFrames)} penWrites={penWrites} "
+            + $"longestGap={_longestPenGapMs}ms slowWrites={Interlocked.Read(ref _slowPenWrites)} "
+            + $"gateSuppressed={GateCount(_mouseGate?.SuppressedCount)} gatePassed={GateCount(_mouseGate?.PassedCount)} "
+            + $"gatePromoted={GateCount(_mouseGate?.PromotedCount)} gateAwayFromPen={GateCount(_mouseGate?.SuppressedAwayFromPen)} "
+            + $"gatePromotedButtons={GateCount(_mouseGate?.SuppressedPromotedButton)} gateAtPen={GateCount(_mouseGate?.PassedAtPenCount)}");
     }
 
     /// <summary>
@@ -3434,7 +3451,11 @@ public partial class MainWindow : Window
 
         AppLog.Write("verdict at capture stop: " + VerdictCodes());
 
-        var sessionSummary = $"capture stop: frames={Interlocked.Read(ref _frameCount)} "
+        // The gap and slow-write numbers used to be zeroed a few lines below without ever being written, so a report
+        // generated after the session ended always claimed zero. They belong on this line, before the reset.
+        var sessionSummary = $"capture stop: longestGap={_longestPenGapMs}ms "
+            + $"slowWrites={Interlocked.Read(ref _slowPenWrites)} raw={_receiver?.RawReportCount ?? 0} "
+            + $"frames={Interlocked.Read(ref _frameCount)} "
             + $"single={Interlocked.Read(ref _singleFrames)} multi={Interlocked.Read(ref _multiFrames)} "
             + $"penWrites={Interlocked.Read(ref _penWrites)} "
             + $"gateSuppressed={GateCount(_mouseGate?.SuppressedCount)} gatePassed={GateCount(_mouseGate?.PassedCount)} gatePromoted={GateCount(_mouseGate?.PromotedCount)} gateAwayFromPen={GateCount(_mouseGate?.SuppressedAwayFromPen)} gatePromotedButtons={GateCount(_mouseGate?.SuppressedPromotedButton)} gateAtPen={GateCount(_mouseGate?.PassedAtPenCount)}";

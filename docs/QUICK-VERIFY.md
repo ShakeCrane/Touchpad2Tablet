@@ -52,11 +52,11 @@
 (Get-Item "$env:LOCALAPPDATA\Programs\Touchpad2Tablet\Touchpad2Tablet.exe").VersionInfo.FileVersion
 ```
 
-**应看到一个四段版本号**（例如 `1.15.12.0`），且与 Release 页面标题里的版本一致。
+**应看到一个四段版本号**（例如 `1.15.13.0`），且与 Release 页面标题里的版本一致。
 
 | 看到的 | 说明 | 下一步 |
 |---|---|---|
-| `1.15.12.0` 这类四段号 | 正常 | 继续第 2 步 |
+| `1.15.13.0` 这类四段号 | 正常 | 继续第 2 步 |
 | 报"找不到路径" | 用的是便携版，或装到了别处 | 用便携版：直接看 zip 里那个 exe 的属性；或搜 `Touchpad2Tablet.exe` |
 | 版本号比 Release 页旧 | 装的是旧包 | 重新下载最新 setup 覆盖安装（配置与日志会保留） |
 
@@ -329,6 +329,7 @@ powershell -ExecutionPolicy Bypass -File tools\verify-verdict.ps1 -FromClipboard
 | `tools\footer-status-check.ps1 [-Exe path]` | 触发一条状态栏消息后等 10 秒，确认它消失（无法触发时返回 3 INCONCLUSIVE） | 逐个页签导出玩家能看到的全部句子 + 报告摘要与结论，用于"通读找不自洽" | 删掉配置（含 .bak）后启动，打印首屏可见文字与按钮——用于核对"首次运行"体验 | 生成报告后核对：报告落盘的目录与程序所说的目录一致 | 真实生成一份报告，断言它开头有一句中文总结（schema 14） | 延迟抬笔改动后的冒烟：进程存活、日志无帧错误 | 白/黑名单的「移除」在未选中时应为禁用（不留"点了没反应"） | 观察窗后首屏按钮是否变成"复制这段结论" |
 | `tools\switch-test.ps1` |
 | `tools\report-verdict-check.ps1` | 用界面生成一份真实报告并核对里面那条空闲结论是否说了它真正知道的事 |
+| `tools\log-exercise.ps1` | 通过界面跑一次 8 秒触点测试，让日志里出现 `stats:` 行（检查日志可诊断性） |
 | `tools\tools-parse-check.ps1` | 用 PowerShell 解析器检查 `tools\` 下所有脚本仍可解析 |
 | `tools\install-app-uninstall-check.ps1` | 断言脚本安装器能卸载自己装的版本，且不会与安装包安装混用 |
 | `tools\corrupt-profile-check.ps1 [-Exe path]` | 把配置写坏后启动，断言程序能开、提示出现、`.bak` 保留 |
