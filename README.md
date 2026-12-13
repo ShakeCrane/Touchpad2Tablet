@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| 版本 | **v1.15.4**（安装程序 + 虚拟数位板后端；详见发布页） |
+| 版本 | **v1.15.5**（安装程序 + 虚拟数位板后端；详见发布页） |
 | 平台 | Windows 10 / 11 x64（Windows 11 26200 实测） |
 | 运行方式 | 单文件自包含 exe，无需安装 .NET；日常使用不需要管理员权限 |
 | 许可 | **MIT**，免费开源；第三方组件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
@@ -330,6 +330,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 
 ## 发布说明（按版本）
 
+- [docs/RELEASE-NOTES-v1.15.5.md](docs/RELEASE-NOTES-v1.15.5.md) — 拔线后的重连探测移出 UI 线程
 - [docs/RELEASE-NOTES-v1.15.4.md](docs/RELEASE-NOTES-v1.15.4.md) — 日志改为入队落盘：帧线程不再等磁盘
 - [docs/RELEASE-NOTES-v1.15.3.md](docs/RELEASE-NOTES-v1.15.3.md) — 长跑负载：4 Hz 空转重绘、每秒 4 次设备枚举、每帧一条同步日志
 - [docs/RELEASE-NOTES-v1.15.2.md](docs/RELEASE-NOTES-v1.15.2.md) — 报告 schema 17：轴字段统一命名，并在真实报告上核对隐私声明

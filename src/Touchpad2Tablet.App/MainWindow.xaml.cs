@@ -226,6 +226,7 @@ public partial class MainWindow : Window
     /// <summary>The device name on screen last, so changing device still repaints.</summary>
     private string _renderedDeviceName = string.Empty;
     private long _lastTraceLogMs;
+    private int _deviceRecoveryProbeRunning;
     private (long AtTicks, string? Summary)? _externalTabletCache;
     /// <summary>Last position published to the virtual tablet, in device units.</summary>
     private ushort _tabletX;
@@ -589,6 +590,11 @@ public partial class MainWindow : Window
         if (!DeviceRecovery.Due(_deviceRemoved, DateTime.UtcNow, _deviceRecoveryAfterUtc))
             return;
 
+        // One probe at a time. The enumeration opens the registry and every device, and this method runs from a
+        // 250 ms timer.
+        if (Interlocked.CompareExchange(ref _deviceRecoveryProbeRunning, 1, 0) != 0)
+            return;
+
         _deviceRecoveryAfterUtc = DateTime.UtcNow.Add(DeviceRecovery.RetryInterval);
         _deviceRecoveryAttempts++;
 
@@ -600,32 +606,50 @@ public partial class MainWindow : Window
             AppLog.Write($"device recovery attempt {_deviceRecoveryAttempts}: looking for the selected touchpad again");
         }
 
-        try
+        var expectedPath = _settings.SelectedDevicePath;
+
+        // Off the UI thread: this opens the registry and every HID device, and a pad that stays unplugged for hours
+        // meant hours of that work on the thread that draws the window.
+        Task.Run(() =>
         {
-            // Every enumerated device owns an unmanaged descriptor, so the ones that do not match must be
-            // disposed too - otherwise a touchpad that stays unplugged leaks one block per device per retry.
-            var found = TouchpadNative.Enumerate().ToList();
-            var matched = found.FirstOrDefault(device => DeviceRecovery.Matches(device.Path, _settings.SelectedDevicePath));
-            foreach (var other in found.Where(device => !ReferenceEquals(device, matched)))
+            var found = false;
+
+            try
             {
-                try { other.Dispose(); }
-                // Disposing a descriptor we did not pick must not turn into a recovery failure.
-                catch { }
+                // Every enumerated device owns an unmanaged descriptor, so the ones that do not match must be
+                // disposed too - otherwise a touchpad that stays unplugged leaks one block per device per retry.
+                var devices = TouchpadNative.Enumerate().ToList();
+                var matched = devices.FirstOrDefault(device => DeviceRecovery.Matches(device.Path, expectedPath));
+                foreach (var other in devices.Where(device => !ReferenceEquals(device, matched)))
+                {
+                    try { other.Dispose(); }
+                    // Disposing a descriptor we did not pick must not turn into a recovery failure.
+                    catch { }
+                }
+
+                using var probe = matched;
+                found = probe is not null;
+            }
+            catch (Exception ex)
+            {
+                AppLog.Write("touchpad recovery probe failed: " + ex.Message);
+            }
+            finally
+            {
+                Volatile.Write(ref _deviceRecoveryProbeRunning, 0);
             }
 
-            using var probe = matched;
-
-            if (probe is null)
+            if (!found)
                 return;
 
-            AppLog.Write($"touchpad reappeared after {_deviceRecoveryAttempts} attempt(s): refreshing devices and restarting capture");
-            _deviceRecoveryAttempts = 0;
-            RefreshDevices();
-        }
-        catch (Exception ex)
-        {
-            AppLog.Write("touchpad recovery probe failed: " + ex.Message);
-        }
+            // Back on the UI thread: RefreshDevices touches the window.
+            Dispatcher.BeginInvoke(() =>
+            {
+                AppLog.Write($"touchpad reappeared after {_deviceRecoveryAttempts} attempt(s): refreshing devices and restarting capture");
+                _deviceRecoveryAttempts = 0;
+                RefreshDevices();
+            });
+        });
     }
 
     private void EvaluateActivationState()

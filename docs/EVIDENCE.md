@@ -26,7 +26,7 @@
 | A10 | usbip 挂载/卸载可重复 | 10 轮**独立探针进程**的 attach/detach 全过，结束后无 `usbip` 进程、3240 无监听。**不含**应用进程内的反复挂载 | `tools\soak-attach.ps1 10` |
 | A11 | 反复刷新设备列表未检出泄漏 | 20 次刷新：净 **−7** 句柄（脚本判据：增量 ≤ 100 即 PASS，仅前后各一次快照，无趋势拟合）。更强的证据见 `docs/ACCEPTANCE.md` 的 60 分钟空转采样（句柄 780/36/50 不变） | `tools\leak-check.ps1` |
 | A12 | 反复开始/停止只读会话未检出明显泄漏 | 8 次循环：**+7 … +17**（≈1–2/次；脚本判据是合计 ≤ 64）。**只覆盖 output=False 的只读会话**，不覆盖数位板挂载/卸载会话 | `tools\session-cycle.ps1` |
-| A13 | 单元测试 **442** 例全通过 | `已通过! - 失败: 0，通过: 328`（2026-12-12，v1.8.52 树） | `tools\build-all.ps1` |
+| A13 | 单元测试 **445** 例全通过 | `已通过! - 失败: 0，通过: 328`（2026-12-12，v1.8.52 树） | `tools\build-all.ps1` |
 | A14 | 日志轮转真的生效，且文件数不超出上限 | 把当日日志填到 2,119,402 字节后触发一次写入：生成 1 个归档、当日文件重新从 998 字节开始，目录内 **5 个** `app-*.log` | `tools\log-rotation-test.ps1 [-Exe <path>]` |
 | A15 | 应用**自身**能反复挂载/卸载虚拟数位板 | **12 轮**"游戏获得焦点→挂载 / 切回→卸载"全部成功（12 attach / 12 detach），结束后无挂载设备、3240 无监听。句柄序列：挂载后 891→967（第 8 轮）后回落到 913，再 913→946；卸载后 835–969 之间往复。**有周期性回收、无单调增长**，但 N=12 只能说明"没有快速泄漏" | `tools\app-cycle-test.ps1 -Cycles 12` |
 | A16 | 一条命令跑完 10 项自检 | 8 个探针 + 2 项文档检查逐条 PASS，退出码 0 | `tools\self-check.ps1` |
@@ -131,6 +131,7 @@
 | A113 | 报告 schema 内部一致：`axes[]` 统一小驼峰，`schemaVersion` 升到 **17**，并在真实报告上核对 | 同一数组里 `usage` 是小写、其余九个键是 PascalCase，按键名解析的脚本会踩坑。现在十个键统一 `link/usage/min/max/physicalMin/physicalMax/units/exponent/reportId/bitSize`。实测新报告：`schemaVersion=17`、轴键全部小驼峰、`privacy` 只剩 `touchCoordinatesIncluded=true`（其余声明项均为 false，与实现一致）、`settings` 里**没有** `whitelist`/`selectedDevicePath`，只有 `whitelistCount` 与 `devicePathSelected` | `tools\report-verdict-check.ps1` 生成真实报告后逐项核对 |
 | A114 | 长跑负载：四处"只有跑几小时才看得出来"的开销已修 | 性能评审发现：①`UpdateActivationStatus` 的短路条件带 `&& SelectedDevice is not null`，**只要没识别到触摸板就永不短路**，于是 4 Hz 全量重绘（15 个 TextBlock + 清单 + 诊断），而"没识别到触摸板"正是挂机几小时的状态；②清单组装里 `ForeignPen = FindForeignPen()` 是 **SetupAPI 全量 HID 枚举**（逐设备 CreateFile+HidP_GetCaps），每秒被问 4 次；③`--trace-reports` 下"out of range" **每个空帧写一行**（无节流），静止手指即可 100+ 行/秒同步落盘，而 `AppLog` 的单锁UI 线程也在抢；④`DisplaySettingsChanged` 关闭时未解绑。四处均已修，4 个测试守住 | `dotnet test`（`LongRunLoadTests`） |
 | A115 | 日志改成"入队 + 单线程批量落盘"，帧线程不再等磁盘 | 性能评审的最大一条：`AppLog.Write` 是**同步 open/append/close + 进程级锁**，帧线程（慢写、trace）与 UI 线程（每 2 秒两条 stats）共用这把锁，于是帧线程会继承 UI 那一刻的磁盘延迟（杀毒扫描、轮转、目录枚举）——表现为"笔尖偶尔顿一下"。现在 `AppLog.Write` 只做**入队**（有界 2000 行，超出丢最旧并计入 `Dropped`），后台单线程每 500 ms 批量落盘；`OnExit` 调 `Flush()` 保证最后几行写出。实测：启动 10 秒后强杀进程，日志仍增长 919 字节且内容完整。5 个测试覆盖顺序、排空、丢弃最旧、丢弃计数 | `dotnet test`（`LogBufferTests`）、进程强杀实测 |
+| A116 | 拔线后的 2 秒重连探测移出 UI 线程（性能评审最后一条） | 触摸板被拔/被禁用时，`RecoverRemovedDeviceIfAny` 每 2 秒在 **UI 线程**做一次完整 `TouchpadNative.Enumerate()`（打开注册表、每个设备 `SHA256` + 分配 HGlobal）。"插着几小时"就变成几小时里每 2 秒一次 UI 线程工作。现在探测在 `Task.Run` 里跑（`Interlocked` 保证同时只有一个），只有**真的找到设备**时才 `Dispatcher.BeginInvoke` 回 UI 调 `RefreshDevices()`。3 个测试 | `dotnet test`（`RecoveryProbeThreadingTests`） |
 
 ## B. 仅代码级（**没有**在本机跑过）
 
