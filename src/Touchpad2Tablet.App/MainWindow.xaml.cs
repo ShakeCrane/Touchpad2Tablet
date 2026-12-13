@@ -241,6 +241,9 @@ public partial class MainWindow : Window
     private int _firstContactLogged;
     private int _firstWriteLogged;
     private int _deviceRecoveryProbeRunning;
+
+    /// <summary>Bumped per capture session; a reader from an older one must not drive the pen.</summary>
+    private int _frameGeneration;
     private (long AtTicks, string? Summary)? _externalTabletCache;
     /// <summary>Last position published to the virtual tablet, in device units.</summary>
     private ushort _tabletX;
@@ -2006,9 +2009,14 @@ public partial class MainWindow : Window
             // process - real output failures were logged as teardown noise, the VMulti failure handler never
             // ran, and every frame wrote a log line on the input thread.
             _captureStopping = false;
-            _receiver.Frame += Receiver_Frame;
-            _receiver.Error += Receiver_Error;
-            _receiver.Removed += Receiver_Removed;
+
+            // Every session gets a number, and a frame handler only acts if it still owns the current one. Stop used
+            // to rely on Join(2000) alone; when that times out the old reader is explicitly left running, and
+            // without this the abandoned thread could drive the pen of the session that replaced it.
+            var generation = Interlocked.Increment(ref _frameGeneration);
+            _receiver.Frame += frame => Receiver_Frame(frame, generation);
+            _receiver.Error += error => Receiver_Error(error, generation);
+            _receiver.Removed += () => Receiver_Removed(generation);
 
             if (outputEnabled)
             {
@@ -2066,8 +2074,17 @@ public partial class MainWindow : Window
         UpdateActivationStatus();
     }
 
-    private void Receiver_Frame(TouchFrame frame)
+    private void Receiver_Frame(TouchFrame frame) => Receiver_Frame(frame, Volatile.Read(ref _frameGeneration));
+
+    /// <summary>
+    /// A frame from a reader that no longer owns the session is dropped. Stop leaves an unresponsive reader running
+    /// on purpose (Join times out), and without this it would keep writing the pen of whatever session replaced it.
+    /// </summary>
+    private void Receiver_Frame(TouchFrame frame, int generation)
     {
+        if (generation != Volatile.Read(ref _frameGeneration))
+            return;
+
         var startedTicks = Stopwatch.GetTimestamp();
         try
         {
@@ -3500,14 +3517,25 @@ public partial class MainWindow : Window
         }
     }
 
-    private void Receiver_Error(Exception exception)    {
+    private void Receiver_Error(Exception exception) => Receiver_Error(exception, Volatile.Read(ref _frameGeneration));
+
+    private void Receiver_Error(Exception exception, int generation)
+    {
+        if (generation != Volatile.Read(ref _frameGeneration))
+            return;
+
         _lastInputError = $"{exception.GetType().Name}: {exception.Message}";
         AppLog.Write($"input reading failed: {_lastInputError}");
         Dispatcher.BeginInvoke(new Action(() => FooterStatus.Text = "输入读取异常：" + exception.Message));
     }
 
-    private void Receiver_Removed()
+    private void Receiver_Removed() => Receiver_Removed(Volatile.Read(ref _frameGeneration));
+
+    private void Receiver_Removed(int generation)
     {
+        if (generation != Volatile.Read(ref _frameGeneration))
+            return;
+
         Dispatcher.BeginInvoke(new Action(() =>
         {
             // Keep the watchdog from re-opening the same dead handle: only a device refresh clears
