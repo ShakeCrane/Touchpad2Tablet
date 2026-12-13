@@ -2740,7 +2740,22 @@ public partial class MainWindow : Window
     {
         var mode = _settings.OutputMonitorMode;
         if (string.IsNullOrEmpty(mode) || mode.Equals("all", StringComparison.OrdinalIgnoreCase))
-            return (mapped, mapped);
+        {
+            // Whole desktop: spread the range by each display's DIP size, not by raw physical pixels. On a 200%
+            // monitor beside a 100% one the old stretch made the same finger travel cover twice the screen distance.
+            var monitors = MonitorLists();
+            if (monitors.Count <= 1)
+                return (mapped, mapped);
+
+            var bounds = PointerInterop.VirtualScreen();
+            var spans = new List<Touchpad2Tablet.Core.Mapping.MonitorSpan>(monitors.Count);
+            foreach (var monitor in monitors)
+                spans.Add(new Touchpad2Tablet.Core.Mapping.MonitorSpan(monitor.X, monitor.Y, monitor.Width,
+                    monitor.Height, monitor.Scale));
+
+            var physical = Touchpad2Tablet.Core.Mapping.DipDesktop.ToPhysicalNormalized(mapped, spans, bounds.Width, bounds.Height);
+            return (physical, physical);
+        }
 
         var (vx, vy, vw, vh) = PointerInterop.VirtualScreen();
         var (tx, ty, tw, th) = MonitorTargets.Resolve(mode, _settings.OutputMonitorIndex, MonitorLists());

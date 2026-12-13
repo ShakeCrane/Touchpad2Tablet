@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| 版本 | **v1.15.31**（安装程序 + 虚拟数位板后端；详见发布页） |
+| 版本 | **v1.15.32**（安装程序 + 虚拟数位板后端；详见发布页） |
 | 平台 | Windows 10 / 11 x64（Windows 11 26200 实测） |
 | 运行方式 | 单文件自包含 exe，无需安装 .NET；日常使用不需要管理员权限 |
 | 许可 | **MIT**，免费开源；第三方组件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
@@ -337,6 +337,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 
 ## 发布说明（按版本）
 
+- [docs/RELEASE-NOTES-v1.15.32.md](docs/RELEASE-NOTES-v1.15.32.md) — 混合 DPI 下「整个桌面」的输出范围按屏幕物理尺寸均匀分配
 - [docs/RELEASE-NOTES-v1.15.31.md](docs/RELEASE-NOTES-v1.15.31.md) — 窗口能塞进缩放后的屏幕，内容不再被裁掉
 - [docs/RELEASE-NOTES-v1.15.30.md](docs/RELEASE-NOTES-v1.15.30.md) — trace 行补限速、报告目录自动修剪、诊断页新增「打开日志目录」
 - [docs/RELEASE-NOTES-v1.15.29.md](docs/RELEASE-NOTES-v1.15.29.md) — 日志不再写设备路径与带用户名的异常原文；`PRIVACY.md` 新增「Logs」
