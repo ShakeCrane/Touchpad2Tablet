@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| 版本 | **v1.15.27**（安装程序 + 虚拟数位板后端；详见发布页） |
+| 版本 | **v1.15.28**（安装程序 + 虚拟数位板后端；详见发布页） |
 | 平台 | Windows 10 / 11 x64（Windows 11 26200 实测） |
 | 运行方式 | 单文件自包含 exe，无需安装 .NET；日常使用不需要管理员权限 |
 | 许可 | **MIT**，免费开源；第三方组件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
@@ -87,7 +87,7 @@ Precision Touchpad（Raw Input 触点）
 - **一键对齐**：铺满 / 16:9 / 4:3 / 1:1 / 按当前输出显示器的宽高比——按目标形状在触摸板上取一块居中区域。
 - **输出范围**：整张桌面 / 主显示器 / 指定显示器。（仅虚拟笔有效：虚拟数位板的落点由游戏内的数位板区域决定，这条设置在那条路上不起作用。）
 - **独立触点测试**：诊断页可单独开启"只读触点"的会话，不输出笔、不装鼠标过滤、与运行模式无关。
-- **安全回退**：`--safe` 安全模式（忽略危险设置且不写盘）、区域退化自动回退、每次保存留 `settings.json.bak`。
+- **安全回退**：`--safe` 安全模式（忽略危险设置且不写盘）、区域退化自动回退（有效面积小于整块板的 5% 时按整块板处理）、每次保存留 `settings.json.bak`。
 - **原地用法**：只在绝对定位期间尽量让触摸板不移动系统光标；实体鼠标的真实按键永远不会被拦截，但笔活跃时它在别处的移动也会被过滤（按 Alt+Tab 或用触摸板本身即可；一秒钟内没有笔事件时自动失效，fail-open）。
 - **四种工作时机**：总是开启 / 程序白名单（默认）/ 程序黑名单 / 总是关闭；托盘右键随时切换。
 - **前台判定**：WinEvent + 250ms 看门狗；只按当前前台程序判定，读不到前台时安全暂停。
@@ -242,6 +242,7 @@ powershell -ExecutionPolicy Bypass -File tools\install-virtual-tablet.ps1
 | `--safe` | 安全模式：忽略区域/点击等映射设置，只用白名单 + 虚拟笔，**且不写回配置文件** | 设置改坏了、指针不听话时先这样启动 |
 | `--trace-reports` | 把真正发给虚拟数位板的每一份报告写进日志（限速 20/秒） | 排查"位置不对" |
 | `--probe` | 只做一次设备探测并把结果写成 `Reports\device-probe.json`（不打开窗口）后自己退出 | 提 issue 时附上这个文件即可 |
+| `--minimized` | 启动后直接收进托盘（只在「启动时最小化」为开时生效；开机自启就是这样启动的） | 想让开机自启安静地待在托盘 |
 
 示例：`"C:\...\Touchpad2Tablet.exe" --safe`
 
@@ -336,6 +337,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 
 ## 发布说明（按版本）
 
+- [docs/RELEASE-NOTES-v1.15.28.md](docs/RELEASE-NOTES-v1.15.28.md) — 开关表补齐，并加"每个开关都必须在两份 README 里出现"的守卫
 - [docs/RELEASE-NOTES-v1.15.27.md](docs/RELEASE-NOTES-v1.15.27.md) — 文档承诺改成与代码一致（12 处）
 - [docs/RELEASE-NOTES-v1.15.26.md](docs/RELEASE-NOTES-v1.15.26.md) — USB/IP 数据通路第一次端到端跑通（import → 报告 → 完成）
 - [docs/RELEASE-NOTES-v1.15.25.md](docs/RELEASE-NOTES-v1.15.25.md) — 把解码器里"报告属于哪些槽"的规则挖出来并测了
