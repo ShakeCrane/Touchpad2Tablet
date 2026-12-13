@@ -2995,8 +2995,8 @@ public partial class MainWindow : Window
         {
             _lastTouchpadEnabled = TouchpadControl.Enabled;
             AppLog.Write(_lastTouchpadEnabled
-                ? "touchpad mapping enabled (Ctrl+Alt+F12)"
-                : "touchpad mapping paused (Ctrl+Alt+F12)");
+                ? "touchpad mapping enabled"
+                : "touchpad mapping paused");
 
             // The toggle lives in the receiver, so nothing else tells the window to redraw; without
             // this the header keeps claiming it is working while output is paused.
@@ -3829,7 +3829,10 @@ public partial class MainWindow : Window
         Volatile.Write(ref _firstFrameLogged, 0);
         Volatile.Write(ref _firstContactLogged, 0);
         Volatile.Write(ref _firstWriteLogged, 0);
-        TouchpadControl.Enabled = true;
+
+        // Deliberately NOT setting TouchpadControl.Enabled here. A stop is housekeeping: switching backends, refreshing
+        // devices or losing focus all stop capture, and none of them is the player asking to undo the emergency brake.
+        // Forcing the flag on meant "paused" quietly became "running" the next time the game came to the front.
         _longestPenGapMs = 0;
         Interlocked.Exchange(ref _slowPenWrites, 0);
         Volatile.Write(ref _lastPublished, null);
