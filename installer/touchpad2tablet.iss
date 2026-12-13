@@ -27,8 +27,13 @@ DefaultGroupName=Touchpad2Tablet
 DisableProgramGroupPage=yes
 UninstallDisplayName=Touchpad2Tablet
 UninstallDisplayIcon={app}\Touchpad2Tablet.exe
+; Per-user only, on purpose. Everything the product stores is per-user (%LOCALAPPDATA%\Touchpad2Tablet), and the
+; startup entry and uninstall registration are HKCU. Allowing "install for all users" therefore put half the state
+; under the administrator account and half under the user's, and the two could disagree - a second user on the same
+; machine would keep launching a copy that no longer exists. /CURRENTUSER and /ALLUSERS are still accepted on the
+; command line, so a deployment script can pass either.
 PrivilegesRequired=lowest
-PrivilegesRequiredOverridesAllowed=dialog
+PrivilegesRequiredOverridesAllowed=commandline
 OutputDir=..\installer-output
 OutputBaseFilename=Touchpad2Tablet-{#AppVersion}-setup
 SetupIconFile=..\assets\icon.ico
