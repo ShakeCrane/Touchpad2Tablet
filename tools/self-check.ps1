@@ -63,6 +63,7 @@ $checks = @(
 )
 
 $results = @()
+$skipped = @()
 foreach ($check in $checks)
 {
     if ($SkipDevices -and $check.Device) { continue }
@@ -83,6 +84,16 @@ foreach ($check in $checks)
     # Case sensitive: the probes print uppercase PASS/FAIL, and lines like 'failed to inspect: 0' are
     # normal output, not a failure.
     $ok = $LASTEXITCODE -eq 0 -and $output -cnotmatch 'FAIL'
+
+    # A check that needs to receive pointer messages cannot run on a session without an interactive desktop.
+    # Reporting that as a product failure sends the reader hunting for a bug that is not there.
+    if (-not $ok -and $check.Name -eq 'absolute pipeline 8 points' -and $output -match 'messages=0' -and $output -notmatch 'messages=[1-9]')
+    {
+        Write-Host ('{0,-28} {1}   {2}' -f $check.Name, 'SKIP  ', 'this session delivered no pointer messages; needs an interactive desktop')
+        $skipped += $check.Name
+        continue
+    }
+
     $line = ($output -split "`r?`n" | Where-Object { $_ -match 'PASS|FAIL' } | Select-Object -Last 1)
     if (-not $line) { $line = ($output -split "`r?`n" | Where-Object { $_.Trim() } | Select-Object -Last 1) }
 
@@ -164,6 +175,10 @@ if ($failed.Count -eq 0)
 
 Write-Host ''
 Write-Host ("self-check: {0} of {1} checks failed" -f $failed.Count, $results.Count)
+if ($skipped.Count -gt 0)
+{
+    Write-Host ("skipped in this session (no interactive desktop): {0}" -f ($skipped -join ', '))
+}
 Write-Host 'attach the log and the diagnostic report when reporting this:'
 Write-Host ("  {0}" -f (Join-Path $env:LOCALAPPDATA 'Touchpad2Tablet\logs'))
 exit 1

@@ -1605,9 +1605,15 @@ public partial class MainWindow : Window
         _saveDebounce.Start();
     }
 
+    /// <summary>How long an edit waits before it is written; also the interval a retry returns to.</summary>
+    private const double SettingsSaveDebounceMilliseconds = 300;
+
     private DispatcherTimer CreateSaveDebounce()
     {
-        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
+        var timer = new DispatcherTimer
+        {
+            Interval = TimeSpan.FromMilliseconds(SettingsSaveDebounceMilliseconds)
+        };
         timer.Tick += (_, _) =>
         {
             timer.Stop();
@@ -1620,18 +1626,33 @@ public partial class MainWindow : Window
     private void SaveSettingsNow()
     {
         _saveDebounce?.Stop();
+
         try
         {
             SettingsStore.Save(_settings);
             _settingsDirty = false;
+
+            // A retry timer that succeeded once must not keep the long interval for later edits.
+            if (_saveDebounce is not null)
+            {
+                _saveDebounce.Interval = TimeSpan.FromMilliseconds(SettingsSaveDebounceMilliseconds);
+            }
         }
         catch (Exception ex)
         {
-            // Keep it dirty: the change is still only in memory, and the next tick or the close handler
-            // retries. Dropping it silently would roll the user's mapping back without a trace.
+            // The change is still only in memory. The comment here used to promise "the next tick retries", but the
+            // tick stops itself before saving, so nothing retried and closing to the tray lost the change without a
+            // trace. Schedule the retry explicitly, and use a long interval so a permanently failing disk is not
+            // hammered three times a second.
             _settingsDirty = true;
-            FooterStatus.Text = "保存设置失败，稍后重试：" + ex.Message;
-            AppLog.Write("settings save failed (will retry): " + ex);
+            FooterStatus.Text = "设置没能保存（" + ex.Message + "）。已写好，会自动重试；退出前请留意这句。";
+            AppLog.Write("settings save failed, retrying in 5s: " + ex);
+
+            if (_saveDebounce is not null)
+            {
+                _saveDebounce.Interval = TimeSpan.FromSeconds(5);
+                _saveDebounce.Start();
+            }
         }
     }
 
@@ -3648,6 +3669,12 @@ public partial class MainWindow : Window
                     _lastDiagnoseStats.ReportLength)
                 : null;
 
+            // Clear first: if generation throws below, "复制报告" and "提交" must not fall back to an older file
+            // and present it as the report from this click.
+            _reportJson = null;
+            _reportPath = null;
+            ReportPreview.Text = "";
+
             var assembly = DiagnosticReportAssembler.Assemble(_settings, _devices, runtime,
                 _receiver?.FirstRawReport, _receiver?.FirstContactReport, verdict, diagnose);
 
@@ -4263,7 +4290,9 @@ public partial class MainWindow : Window
             catch (Exception ex) { AppLog.Write("exit: stopping capture failed: " + ex.Message); }
         }
 
-        if (_allowExit && !VirtualTabletBackend.WaitForShutdown(TimeSpan.FromSeconds(3)))
+        // 8 s: the backend itself allows 8 s for one detach, so waiting 3 s reported success while the
+        // device was still attached and the next start had to recover from it.
+        if (_allowExit && !VirtualTabletBackend.WaitForShutdown(TimeSpan.FromSeconds(8)))
             AppLog.Write("exit: the queued USB/IP detach did not finish in time");
 
         if (!_allowExit)
@@ -4281,16 +4310,33 @@ public partial class MainWindow : Window
         _activationTimer.Stop();
         _foregroundMonitor?.Dispose();
         _foregroundMonitor = null;
-        StopCapture();
-        foreach (var device in _devices)
-            device.Dispose();
-        _devices.Clear();
 
-        if (_tray is not null)
+        // StopCapture already ran above; calling it twice gave an unguarded second chance to throw while the tray
+        // icon and the device descriptors were still alive.
+        try
         {
-            _tray.Visible = false;
-            _tray.Dispose();
-            _tray = null;
+            // RefreshDevices keeps un-cleanly stopped readers alive on purpose; the exit path must agree, or a
+            // reader thread keeps reading a descriptor that was just freed.
+            if (_lastStopWasClean)
+            {
+                foreach (var device in _devices)
+                    device.Dispose();
+            }
+            else
+            {
+                AppLog.Write("exit: previous reader did not stop cleanly; leaving device objects to the process exit");
+            }
+
+            _devices.Clear();
+        }
+        finally
+        {
+            if (_tray is not null)
+            {
+                _tray.Visible = false;
+                _tray.Dispose();
+                _tray = null;
+            }
         }
     }
 }

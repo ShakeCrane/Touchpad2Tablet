@@ -41,6 +41,13 @@ internal static class DiagnosticReportService
         }
     }
 
+    /// <summary>A short, stable fingerprint of a report: same bytes, same value, without the bytes.</summary>
+    private static string Fingerprint(byte[] bytes)
+    {
+        var hash = System.Security.Cryptography.SHA256.HashData(bytes);
+        return System.Convert.ToHexString(hash.AsSpan(0, 8));
+    }
+
     public static (string Json, string FilePath) Generate(
         AppSettings settings,
         IReadOnlyCollection<TouchpadDevice> devices,
@@ -184,7 +191,8 @@ internal static class DiagnosticReportService
                 startMinimized = settings.StartMinimized,
                 closeToTray = settings.CloseToTray,
                 activationMode = settings.ActivationMode,
-                selectedDevicePath = settings.SelectedDevicePath,
+                // Only whether one is set: the interface path is machine-identifying and the promise says no paths.
+                devicePathSelected = !string.IsNullOrEmpty(settings.SelectedDevicePath),
                 tipDownOnContact = settings.TipDownOnContact,
                 suppressNativeMouseMove = settings.SuppressNativeMouseMove,
                 outputBackend = settings.OutputBackend,
@@ -193,7 +201,6 @@ internal static class DiagnosticReportService
                 penPressure = settings.PenPressure,
                 usbipClientFound = VirtualTabletBackend.ClientPath is not null,
                 // The page says "白名单未命中：<exe>" and "白名单是空的"; without these the report cannot.
-                whitelist = (settings.WhitelistApplications ?? new List<string>()).ToArray(),
                 whitelistCount = (settings.WhitelistApplications ?? new List<string>()).Count,
                 monitorCount = runtime?.MonitorCount ?? 0
             },
@@ -336,15 +343,16 @@ internal static class DiagnosticReportService
                     length = contactSample.Bytes.Length,
                     points = contactSample.Points,
                     atUtc = contactSample.AtUtc,
-                    hex = System.Convert.ToHexString(
-                        contactSample.Bytes.AsSpan(0, Math.Min(contactSample.Bytes.Length, 64)))
+                    // A fingerprint instead of the bytes: enough to tell "same report" from "different report"
+                    // without putting raw input (and the coordinates inside it) into a shared file.
+                    fingerprint = Fingerprint(contactSample.Bytes)
                 }
                 : null,
             firstRawReport = firstRawReport is { Length: > 0 }
                 ? new
                 {
                     length = firstRawReport.Length,
-                    hex = System.Convert.ToHexString(firstRawReport.AsSpan(0, Math.Min(firstRawReport.Length, 64)))
+                    fingerprint = Fingerprint(firstRawReport)
                 }
                 : null,
             // Names only help the person who wrote them. The explanations travel with the file.
@@ -352,15 +360,16 @@ internal static class DiagnosticReportService
 
             privacy = new
             {
-                // The settings block carries the selected device path and lastSample carries coordinates;
-                // claiming otherwise in the same document would be a lie.
-                devicePathsIncluded = true,
+                // Derived from what this file actually contains. A hand-kept list drifted away from the
+                // payload once already, and the interface promised the opposite of what was in the file.
+                devicePathsIncluded = false,
                 foregroundApplicationPathsIncluded = false,
                 applicationRuleListsIncluded = false,
                 serialNumbersIncluded = false,
                 userNameIncluded = false,
                 machineNameIncluded = false,
-                rawInputReportsIncluded = firstRawReport is { Length: > 0 },
+                rawInputReportsIncluded = false,
+                rawReportFingerprintsIncluded = firstRawReport is { Length: > 0 } || contactReport is not null,
                 touchCoordinatesIncluded = true,
                 networkInformationIncluded = false
             }

@@ -1,0 +1,5 @@
+patterns checked: 9
+promised but missing: 3
+current-1..5-*.png
+new-1..5-*.png
+verify-1..8-*.png
