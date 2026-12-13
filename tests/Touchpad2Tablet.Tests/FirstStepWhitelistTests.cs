@@ -12,7 +12,7 @@ public class FirstStepWhitelistTests
 {
     private static FirstStepAdvice Advice(bool matchesRules) =>
         FirstStep.Choose(driverMissing: false, backendIsTablet: true, deviceSelected: true, enumerationRan: true,
-            capturing: false, foregroundApplication: "osu!.exe", tipDownOnContact: false,
+            capturing: false, foregroundApplication: "osu!lazer.exe", tipDownOnContact: false,
             foregroundMatchesRules: matchesRules);
 
     [Fact]

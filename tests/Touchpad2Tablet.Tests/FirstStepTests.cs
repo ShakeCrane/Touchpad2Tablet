@@ -27,7 +27,7 @@ public class FirstStepTests
     public void AFallbackBackendWithNoDriverIsNotBlocking()
     {
         var step = FirstStep.Choose(true, backendIsTablet: false, deviceSelected: true, enumerationRan: true,
-            capturing: true, foregroundApplication: "osu!.exe");
+            capturing: true, foregroundApplication: "osu!lazer.exe");
 
         Assert.False(step.Blocking);
         Assert.Null(step.ActionId);
@@ -54,7 +54,7 @@ public class FirstStepTests
     [Fact]
     public void CapturingMeansThereIsNothingToDo()
     {
-        var step = FirstStep.Choose(false, true, true, true, capturing: true, foregroundApplication: "osu!.exe");
+        var step = FirstStep.Choose(false, true, true, true, capturing: true, foregroundApplication: "osu!lazer.exe");
 
         Assert.False(step.Blocking);
         Assert.Null(step.ActionId);
