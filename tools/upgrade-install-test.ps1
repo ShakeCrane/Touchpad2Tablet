@@ -4,6 +4,8 @@
 $ErrorActionPreference = 'Stop'
 $install = Join-Path $env:LOCALAPPDATA 'Programs\Touchpad2Tablet'
 $data = Join-Path $env:LOCALAPPDATA 'Touchpad2Tablet'
+$root = Split-Path -Parent $PSScriptRoot
+
 $oldVersion = 'v1.8.40'
 
 Get-Process -Name Touchpad2Tablet -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.Id -Force }
@@ -63,7 +65,11 @@ try
     $settingsKept = Test-Path (Join-Path $data 'settings.json')
     Write-Host ("user settings still present: {0}" -f $settingsKept)
 
-    $ok = ($stale.Count -eq 0) -and ($newApp -like '1.8.*') -and $settingsKept
+    # Compare against the version the project declares, not the one this script was written next to: the closeness
+# check is "the upgrade installed the build we ship", and that number moves every release.
+$projectVersion = (Select-String -Path (Join-Path $root 'src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj') `
+        -Pattern '<Version>([0-9.]+)</Version>').Matches[0].Groups[1].Value
+$ok = ($stale.Count -eq 0) -and ($newApp -like "$projectVersion.*") -and $settingsKept
     Write-Host ''
     Write-Host ("PASS: the upgrade replaced everything and kept the profile: {0}" -f $ok)
 }
