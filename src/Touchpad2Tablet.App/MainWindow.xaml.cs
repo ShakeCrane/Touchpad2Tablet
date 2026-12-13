@@ -4304,8 +4304,11 @@ public partial class MainWindow : Window
             {
                 // RunAs is what makes Windows show the UAC prompt: driver installation always needs an
                 // administrator, and the app itself must not be running elevated.
+                // The driver's files are there but it did not answer: this is a repair, and the script needs to know
+                // that, or it decides everything is fine and exits without doing anything.
+                var repair = VirtualTabletBackend.DriverUnresponsive ? " -Repair" : string.Empty;
                 var startInfo = new ProcessStartInfo("powershell.exe",
-                    $"-NoProfile -ExecutionPolicy Bypass -File \"{script}\"")
+                    $"-NoProfile -ExecutionPolicy Bypass -File \"{script}\"{repair}")
                 {
                     UseShellExecute = true,
                     Verb = "runas"

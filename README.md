@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| 版本 | **v1.15.49**（安装程序 + 虚拟数位板后端；详见发布页） |
+| 版本 | **v1.15.50**（安装程序 + 虚拟数位板后端；详见发布页） |
 | 平台 | Windows 10 / 11 x64（Windows 11 26200 实测） |
 | 运行方式 | 单文件自包含 exe，无需安装 .NET；日常使用不需要管理员权限 |
 | 许可 | **MIT**，免费开源；第三方组件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
@@ -337,6 +337,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 
 ## 发布说明（按版本）
 
+- [docs/RELEASE-NOTES-v1.15.50.md](docs/RELEASE-NOTES-v1.15.50.md) — 修复按钮终于能重装驱动（脚本新增 -Repair）
 - [docs/RELEASE-NOTES-v1.15.49.md](docs/RELEASE-NOTES-v1.15.49.md) — 第二个实例会说明是哪个版本占了位置
 - [docs/RELEASE-NOTES-v1.15.48.md](docs/RELEASE-NOTES-v1.15.48.md) — 老存档升级后不再被静默换掉触摸板
 - [docs/RELEASE-NOTES-v1.15.47.md](docs/RELEASE-NOTES-v1.15.47.md) — 解码器给每帧工作量设上限，超限写进报告
