@@ -19,8 +19,11 @@ public class FirstStepTests
         Assert.Equal(FirstStep.InstallDriver, step.ActionId);
         Assert.Contains("安装驱动", step.Sentence);
         Assert.Contains("管理员", step.Sentence);
-        // it must not also claim that opening the game is enough
-        Assert.DoesNotContain("打开游戏就生效。", step.Sentence.Replace("装完回来打开游戏就生效", ""));
+        // With the driver missing, the sentence must be about installing - not the "you are all set" wording that
+        // belongs to the state where the driver is already there. (The old form of this assertion deleted the phrase
+        // it was looking for and could never fail.)
+        Assert.DoesNotContain("已经准备好了", step.Sentence);
+        Assert.Contains("装完", step.Sentence);
     }
 
     [Fact]

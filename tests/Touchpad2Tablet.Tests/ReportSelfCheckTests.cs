@@ -31,7 +31,7 @@ public class ReportSelfCheckTests
             "frames": FRAMES,
             "framesWithNoContacts": EMPTY,
             "captureSeconds": SECONDS,
-            "virtualTablet": "TABLETSTATE"
+            "virtualTablet": "TABLET_STATE"
           },
           "touchpads": [ { "observed": { "noMatchingSlots": NOSLOTS,
                                         "noContactCountValue": NOVALUE,
@@ -89,7 +89,7 @@ public class ReportSelfCheckTests
             .Replace("NOVALUE", noValue.ToString())
             .Replace("SLOTMISSING", slotMissing.ToString())
             .Replace("SECONDS", seconds.ToString("F1"))
-            .Replace("TABLETSTATE", tablet ? "mounted" : "not mounted");
+            .Replace("TABLET_STATE", tablet ? "mounted" : "not mounted");
     }
 
     private static string Verdict(string severity, string code) =>

@@ -91,9 +91,9 @@ public class GuideNamesMatchTheWindowTests
 
         foreach (var name in buttonLike)
         {
-            var inWindow = xaml.Contains(name, StringComparison.Ordinal)
-                           || captions.Contains(name)
-                           || name is "安装驱动并切换" or "复制这段结论" or "重新扫描设备" or "切回虚拟笔";
+            // No hand-written allow-list: a name passes only if the window has it or an action caption is exactly it.
+            // (The list that used to sit here let four names through even after they were deleted from the window.)
+            var inWindow = xaml.Contains(name, StringComparison.Ordinal) || captions.Contains(name);
 
             Assert.True(inWindow, $"the guide names a control that does not exist: 「{name}」");
         }

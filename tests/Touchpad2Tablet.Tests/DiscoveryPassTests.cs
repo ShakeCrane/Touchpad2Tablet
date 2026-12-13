@@ -46,21 +46,31 @@ public class DiscoveryPassTests
     }
 
     [Fact]
-    public void AConcurrentPassCannotZeroThePublishedNumbers()
+    public async Task AConcurrentPassCannotZeroThePublishedNumbers()
     {
         TouchpadDiscovery.Reset();
         TouchpadDiscovery.CurrentPass.RawDevices = 30;
+        TouchpadDiscovery.CurrentPass.Accepted = 2;
         TouchpadDiscovery.Publish(TouchpadDiscovery.CurrentPass);
 
-        // another thread resetting and enumerating must not publish until it is done
-        var other = Task.Run(() =>
+        // A real second thread does the whole thing: it resets, counts in its own pass and publishes only at the end.
+        // The published numbers must be either the first set or the second - never a half-cleared mixture.
+        await Task.Run(() =>
         {
-            var pass = new TouchpadDiscovery.Pass { RawDevices = 7 };
-            return pass;
-        }).Result;
+            TouchpadDiscovery.Reset();
+            TouchpadDiscovery.CurrentPass.RawDevices = 7;
+            TouchpadDiscovery.CurrentPass.Accepted = 1;
+            TouchpadDiscovery.Publish(TouchpadDiscovery.CurrentPass);
+        });
 
-        Assert.Equal(30, TouchpadDiscovery.RawDevices);
-        Assert.Equal(7, other.RawDevices);
+        var raw = TouchpadDiscovery.RawDevices;
+        var accepted = TouchpadDiscovery.Accepted;
+
+        // Either set is fine; a mixture (raw from one pass, accepted from the other) is not.
+        var first = raw == 30 && accepted == 2;
+        var second = raw == 7 && accepted == 1;
+
+        Assert.True(first || second, $"published numbers came from two different passes: raw={raw}, accepted={accepted}");
     }
 
     [Fact]
