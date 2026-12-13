@@ -124,6 +124,9 @@ public partial class App : System.Windows.Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        // The log is written by a background thread now, so the last lines have to be pushed out explicitly.
+        AppLog.Flush();
+
         _activationEvent?.Dispose();
         _activationEvent = null;
         _activationThread?.Join(500);

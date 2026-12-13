@@ -1,5 +1,7 @@
 using System.IO;
+using System.Threading;
 using System.Text;
+using Touchpad2Tablet.Core.Diagnostics;
 
 namespace Touchpad2Tablet.App;
 
@@ -22,8 +24,74 @@ internal static class AppLog
     private static string FilePath =>
         Path.Combine(DirectoryPath, $"app-{DateTime.Now:yyyyMMdd}.log");
 
+    private static readonly LogBuffer Buffer = new();
+    private static readonly AutoResetEvent Pending = new(false);
+    private static Thread? _writer;
+    private static long _reportedDropped;
+
+    /// <summary>
+    /// Queues a line. Safe from any thread, including the frame thread: no file access and no shared lock with the
+    /// disk. The old version appended synchronously behind a process-wide lock, so a slow disk (or an antivirus
+    /// scan) stalled the pen, and the UI thread competed for the same lock.
+    /// </summary>
     public static void Write(string message)
     {
+        try
+        {
+            Buffer.Add($"{DateTime.Now:HH:mm:ss.fff} {message}");
+            EnsureWriter();
+            Pending.Set();
+        }
+        catch
+        {
+            // Logging must never break the input path.
+        }
+    }
+
+    /// <summary>Writes whatever is still queued. Called when the process is about to exit.</summary>
+    public static void Flush()
+    {
+        try
+        {
+            Drain();
+        }
+        catch
+        {
+            // As above: nothing here may take the process down.
+        }
+    }
+
+    private static void EnsureWriter()
+    {
+        if (_writer is not null)
+            return;
+
+        lock (Sync)
+        {
+            if (_writer is not null)
+                return;
+
+            _writer = new Thread(() =>
+            {
+                while (true)
+                {
+                    Pending.WaitOne(500);
+                    Drain();
+                }
+            })
+            {
+                IsBackground = true,
+                Name = "touchpad2tablet-log"
+            };
+
+            _writer.Start();
+        }
+    }
+
+    private static void Drain()
+    {
+        var lines = Buffer.Drain();
+
         try
         {
             lock (Sync)
@@ -41,20 +109,25 @@ internal static class AppLog
 
                 var path = FilePath;
                 var info = new FileInfo(path);
-                var rotated = false;
                 if (info.Exists && info.Length > MaxBytes)
-                {
                     Rotate(path);
-                    rotated = true;
+
+                var text = new StringBuilder();
+                var dropped = Buffer.Dropped;
+                if (dropped > _reportedDropped)
+                {
+                    text.Append($"{DateTime.Now:HH:mm:ss.fff} log: {dropped - _reportedDropped} line(s) dropped "
+                                + "(the disk could not keep up)" + Environment.NewLine);
+                    _reportedDropped = dropped;
                 }
 
-                File.AppendAllText(
-                    path,
-                    $"{DateTime.Now:HH:mm:ss.fff} {message}{Environment.NewLine}",
-                    new UTF8Encoding(false));
+                foreach (var line in lines)
+                    text.Append(line).Append(Environment.NewLine);
 
-                if (rotated)
-                    Trim(DirectoryPath);
+                if (text.Length == 0)
+                    return;
+
+                File.AppendAllText(path, text.ToString(), new UTF8Encoding(false));
             }
         }
         catch
