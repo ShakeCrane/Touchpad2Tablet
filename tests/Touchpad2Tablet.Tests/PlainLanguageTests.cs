@@ -30,6 +30,9 @@ public class PlainLanguageTests
     }
 
     [Theory]
+    [InlineData("本软件")]
+    [InlineData("本程序")]
+
     [InlineData("后端")]
     [InlineData("挂载")]
     [InlineData("失活")]

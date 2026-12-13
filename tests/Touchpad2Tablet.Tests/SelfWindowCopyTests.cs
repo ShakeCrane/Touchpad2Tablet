@@ -50,8 +50,8 @@ public class SelfWindowCopyTests
             "Touchpad2Tablet.App", "MainWindow.xaml.cs"));
 
         // header chip, foreground line, and the step card all read the same fact
-        Assert.Contains("本程序窗口在前台", window, System.StringComparison.Ordinal);
-        Assert.Contains("本程序窗口（按设计不采集）", window, System.StringComparison.Ordinal);
+        Assert.Contains("窗口在前台", window, System.StringComparison.Ordinal);
+        Assert.Contains("（按设计不采集）", window, System.StringComparison.Ordinal);
         Assert.Contains("foregroundIsSelf: _foregroundIsSelf", window, System.StringComparison.Ordinal);
     }
 }

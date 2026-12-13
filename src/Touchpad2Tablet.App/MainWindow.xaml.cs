@@ -833,7 +833,7 @@ public partial class MainWindow : Window
                 ? "Touchpad2Tablet 设置窗口（当前不匹配任何应用规则）"
                 : $"Touchpad2Tablet 设置窗口 · 上一个程序：{_lastExternalForegroundApplication.DisplayName}"
             : _foregroundApplication is null
-                ? (_foregroundIsSelf ? "本程序窗口（按设计不采集）" : "未识别到前台程序")
+                ? (_foregroundIsSelf ? "Touchpad2Tablet窗口（按设计不采集）" : "未识别到前台程序")
                 : $"{_foregroundApplication.DisplayName} · {_foregroundApplication.ExecutablePath ?? "路径不可读"}";
 
         var mappingPaused = _serviceActive && !TouchpadControl.Enabled;
@@ -908,7 +908,7 @@ public partial class MainWindow : Window
         {
             // "未识别" next to a body that says "你正看着这个窗口" reads like two different problems.
             if (_foregroundIsSelf)
-                return whitelist ? "白名单模式 · 本程序窗口在前台" : "黑名单模式 · 本程序窗口在前台";
+                return whitelist ? "白名单模式 · Touchpad2Tablet窗口在前台" : "黑名单模式 · Touchpad2Tablet窗口在前台";
 
             return whitelist ? "白名单模式 · 未识别前台程序" : "黑名单模式 · 未识别前台程序";
         }
@@ -4314,7 +4314,7 @@ public partial class MainWindow : Window
             NotifyBackendOverrideChanged();
             var installed = !(VirtualTabletBackend.ClientPath is null || VirtualTabletBackend.DriverUnresponsive);
                 FooterStatus.Text = installed
-                    ? "驱动已安装。现在切到 osu! 试一次；游戏里仍没反应就按托盘「退出」再打开本程序（一般不用重启电脑）。"
+                    ? "驱动已安装。现在切到 osu! 试一次；游戏里仍没反应就按托盘「退出」再打开Touchpad2Tablet（一般不用重启电脑）。"
                     : "驱动安装未完成，可以重试，或先用 虚拟笔。";
                 AppLog.Write(installed
                     ? "driver install finished: usbip client found"
