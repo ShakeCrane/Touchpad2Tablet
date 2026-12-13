@@ -91,12 +91,12 @@ try
         # The touch test writes "capture start ... output=False" too, so this step used to pass without ever reaching
         # the game. A real session says output=True and names the device.
         $real = $recent | Where-Object { $_ -match 'capture start' -and $_ -match 'output=True' }
-        if ($real) { $started = $true; $captureLine = $real[-1]; break }
+        if ($real) { $started = $true; $captureLine = [string](@($real)[-1]); break }
     }
     Start-Sleep -Seconds 3
 
     $record.Add(("- capture started with output: **{0}**" -f $started))
-if ($captureLine) { $record.Add(("- capture line: ``" + $captureLine.Trim() + "``")) }
+if ($captureLine) { $record.Add(("- capture line: ``" + ([string]$captureLine).Trim() + "``")) }
     $record.Add('')
     $record.Add('```')
     foreach ($line in ([System.IO.File]::ReadAllLines($log, $utf8) |
