@@ -534,6 +534,10 @@ public partial class MainWindow : Window
         var (screenX, screenY, screenWidth, screenHeight) = PointerInterop.VirtualScreen();
         AppLog.Write($"display: virtual screen {screenWidth}x{screenHeight} at ({screenX},{screenY}), "
             + $"dpi={PointerInterop.WindowDpi(new System.Windows.Interop.WindowInteropHelper(this).Handle)} (the size above is what this process sees)");
+        // A previous run may have been killed while the tablet was attached. Clear that before anything else,
+        // otherwise the game keeps a display that never reports.
+        _ = Task.Run(VirtualTabletBackend.CleanUpLeftoverDevice);
+
         var minimized = Environment.GetCommandLineArgs().Any(arg =>
             arg.Equals("--minimized", StringComparison.OrdinalIgnoreCase));
 

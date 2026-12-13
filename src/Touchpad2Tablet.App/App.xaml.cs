@@ -48,7 +48,17 @@ public partial class App : System.Windows.Application
             {
                 _lastUiExceptionSignature = signature;
                 _lastUiExceptionAt = DateTime.UtcNow;
-                try { AppLog.Write("unhandled UI exception: " + Verbose(args.Exception)); } catch { }
+                try
+        {
+            AppLog.Write("unhandled UI exception: " + Verbose(args.Exception));
+
+            // The lines written just before a crash are the ones worth having, and the buffer only reaches the disk
+            // every 500 ms - which a crash does not wait for.
+            AppLog.Flush();
+        }
+        catch
+        {
+        }
             }
 
             args.Handled = true;
@@ -56,7 +66,14 @@ public partial class App : System.Windows.Application
 
         AppDomain.CurrentDomain.UnhandledException += (_, args) =>
         {
-            try { AppLog.Write("unhandled exception: " + Verbose(args.ExceptionObject)); } catch { }
+            try
+        {
+            AppLog.Write("unhandled exception: " + Verbose(args.ExceptionObject));
+            AppLog.Flush();
+        }
+        catch
+        {
+        }
         };
 
         if (e.Args.Any(arg => arg.Equals("--probe", StringComparison.OrdinalIgnoreCase)))

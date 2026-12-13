@@ -403,6 +403,28 @@ internal sealed class VirtualTabletBackend : IDisposable
         }
     }
 
+
+    /// <summary>
+    /// Removes a device this program attached in an earlier run and never detached - a kill, a power cut, a crash.
+    /// Without it the machine keeps a tablet that appears in the game's list and never moves, and the only way out is
+    /// a reboot.
+    /// </summary>
+    public static void CleanUpLeftoverDevice()
+    {
+        try
+        {
+            var client = ClientPath;
+            if (client is null)
+                return;
+
+            TryDetachOurDevice(client);
+        }
+        catch (Exception exception)
+        {
+            AppLog.Write("leftover device cleanup failed: " + LogSafeException.Describe(exception));
+        }
+    }
+
     private static void TryDetachOurDevice(string client)
     {
         try

@@ -101,6 +101,12 @@ internal static class SettingsStore
     /// <summary>True when the stored profile could not be read and defaults were used instead.</summary>
     public static bool ProfileCorrupt { get; private set; }
 
+    /// <summary>True when the corrupt profile was replaced by its backup instead of the defaults.</summary>
+    public static bool RecoveredFromBackup { get; private set; }
+
+    /// <summary>Where the unreadable profile was moved, so a maintainer can see what went wrong.</summary>
+    public static string? CorruptProfilePath { get; private set; }
+
     /// <summary>
     /// Set by <c>--trace-reports</c>. Logs the tablet reports actually sent (throttled to 20 per second), so a
     /// report from a user's machine shows exactly what the game was told when a movement looked wrong.
@@ -116,6 +122,11 @@ internal static class SettingsStore
     {
         AppSettings settings;
         var storedProfileExisted = File.Exists(FilePath);
+
+        // A temporary file left behind by a kill during a save is never the profile: remove it so the folder does not
+        // accumulate debris and so nobody has to wonder which of the two files is real.
+        TryDeleteTemporaryFile();
+
         try
         {
             settings = storedProfileExisted
@@ -124,10 +135,20 @@ internal static class SettingsStore
         }
         catch (Exception ex)
         {
-            // A corrupt profile must not look like a fresh install (that would also change first-run
-            // behaviour): say what happened and start from defaults.
-            AppLog.Write("settings could not be read, using defaults: " + LogSafeException.Describe(ex));
+            // A corrupt profile must not look like a fresh install (that would also change first-run behaviour):
+            // set it aside, then try the backup, which until now was written and never read.
+            AppLog.Write("settings could not be read: " + LogSafeException.Describe(ex));
             ProfileCorrupt = true;
+            QuarantineCorruptProfile();
+
+            if (TryLoadBackup(out var recovered))
+            {
+                AppLog.Write("settings: recovered from settings.json.bak");
+                RecoveredFromBackup = true;
+                return recovered;
+            }
+
+            AppLog.Write("settings: no usable backup; starting from defaults");
             return new AppSettings { SchemaVersion = AppSettings.CurrentSchema, WasCreated = true };
         }
 
@@ -209,6 +230,61 @@ internal static class SettingsStore
         return settings;
     }
 
+
+    private static void TryDeleteTemporaryFile()
+    {
+        try
+        {
+            var temp = FilePath + ".tmp";
+            if (File.Exists(temp))
+                File.Delete(temp);
+        }
+        catch
+        {
+            // best effort: a leftover file is harmless, only untidy
+        }
+    }
+
+    /// <summary>Moves an unreadable profile aside instead of letting the next save overwrite the only good backup.</summary>
+    private static void QuarantineCorruptProfile()
+    {
+        try
+        {
+            var spoiled = FilePath + ".broken-" + DateTime.Now.ToString("yyyyMMdd-HHmmss");
+            File.Move(FilePath, spoiled, overwrite: true);
+            CorruptProfilePath = spoiled;
+            AppLog.Write("settings: kept the unreadable profile as " + Path.GetFileName(spoiled));
+        }
+        catch
+        {
+            // If it cannot be moved, leaving it is still better than deleting it.
+        }
+    }
+
+    /// <summary>Reads the previous profile. The backup was written on every save and read by nothing.</summary>
+    private static bool TryLoadBackup(out AppSettings settings)
+    {
+        settings = new AppSettings();
+        try
+        {
+            var backup = Path.Combine(DirectoryPath, "settings.json.bak");
+            if (!File.Exists(backup))
+                return false;
+
+            var restored = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(backup));
+            if (restored is null)
+                return false;
+
+            settings = restored;
+            return true;
+        }
+        catch (Exception ex)
+        {
+            AppLog.Write("settings: the backup could not be read either: " + LogSafeException.Describe(ex));
+            return false;
+        }
+    }
+
     /// <summary>Copies the profile that is about to be replaced, so a bad save can be undone by hand.</summary>
     private static void BackupExisting()
     {
@@ -246,7 +322,17 @@ internal static class SettingsStore
         Directory.CreateDirectory(DirectoryPath);
         BackupExisting();
         var temp = FilePath + ".tmp";
-        File.WriteAllText(temp, JsonSerializer.Serialize(settings, Options), new UTF8Encoding(false));
+
+        // Write, then push the bytes to the disk before the rename. Without the flush a power cut can leave the rename
+        // recorded and the contents not, i.e. an empty settings.json that looks like a corrupt profile.
+        using (var stream = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None))
+        using (var writer = new StreamWriter(stream, new UTF8Encoding(false)))
+        {
+            writer.Write(JsonSerializer.Serialize(settings, Options));
+            writer.Flush();
+            stream.Flush(flushToDisk: true);
+        }
+
         File.Move(temp, FilePath, true);
     }
 }
