@@ -48,6 +48,11 @@ public partial class MainWindow : Window
     private const int MaxVMultiAutoRetries = 3;
 
     private int _vmultiAutoRetries;
+
+    /// <summary>How long a lost foreground is tolerated before capture stops and the tablet detaches.</summary>
+    private static readonly TimeSpan DeactivationGrace = TimeSpan.FromMilliseconds(500);
+
+    private DateTime? _pendingDeactivationAtUtc;
     private bool _vmultiBlockedLogged;
     // Session counters: a single finger touch must leave hard evidence in the log.
     private long _frameCount;
@@ -687,8 +692,34 @@ public partial class MainWindow : Window
             _settings.WhitelistApplications,
             _settings.BlacklistApplications);
 
+        // A quick alt-tab used to detach the virtual tablet at once, and re-attaching it costs up to eight seconds
+        // while lazer's Tablet section flickers to "No tablet detected". Waiting a moment costs at most a stray pen
+        // sample and keeps the device in place for the round trip.
+        if (shouldBeActive)
+        {
+            _pendingDeactivationAtUtc = null;
+        }
+        else if (_serviceActive && _pendingDeactivationAtUtc is { } pending)
+        {
+            if (DateTime.UtcNow < pending)
+            {
+                UpdateActivationStatus();
+                return;
+            }
+        }
+        else if (_serviceActive && _pendingDeactivationAtUtc is null)
+        {
+            _pendingDeactivationAtUtc = DateTime.UtcNow.Add(DeactivationGrace);
+            AppLog.Write($"activation: waiting {DeactivationGrace.TotalMilliseconds:F0}ms before stopping, "
+                + "so a quick switch back does not re-attach the tablet");
+            UpdateActivationStatus();
+            return;
+        }
+
         if (shouldBeActive != _serviceActive)
         {
+            _pendingDeactivationAtUtc = null;
+
             // The interface says "whitelist miss: <program>", but that sentence never reached the log - and
             // "why is it not capturing?" is the most common question a log has to answer.
             AppLog.Write($"activation: -> {(shouldBeActive ? "active" : "inactive")} "
