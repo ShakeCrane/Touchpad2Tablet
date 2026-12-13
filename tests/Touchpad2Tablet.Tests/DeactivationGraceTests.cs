@@ -28,7 +28,8 @@ public class DeactivationGraceTests
         var source = Window();
 
         Assert.Contains("DeactivationGrace", source, StringComparison.Ordinal);
-        Assert.Contains("_pendingDeactivationAtUtc", source, StringComparison.Ordinal);
+        Assert.Contains("MonotonicClock.Deadline", source, StringComparison.Ordinal);
+        Assert.Contains("_pendingDeactivationMs", source, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -53,6 +54,6 @@ public class DeactivationGraceTests
         var start = source.IndexOf("if (shouldBeActive)", StringComparison.Ordinal);
         var block = source[start..(start + 200)];
 
-        Assert.Contains("_pendingDeactivationAtUtc = null;", block, StringComparison.Ordinal);
+        Assert.Contains("_pendingDeactivationMs = 0;", block, StringComparison.Ordinal);
     }
 }

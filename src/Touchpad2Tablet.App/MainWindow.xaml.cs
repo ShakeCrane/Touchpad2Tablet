@@ -52,7 +52,7 @@ public partial class MainWindow : Window
     /// <summary>How long a lost foreground is tolerated before capture stops and the tablet detaches.</summary>
     private static readonly TimeSpan DeactivationGrace = TimeSpan.FromMilliseconds(500);
 
-    private DateTime? _pendingDeactivationAtUtc;
+    private long _pendingDeactivationMs;
     private bool _vmultiBlockedLogged;
     // Session counters: a single finger touch must leave hard evidence in the log.
     private long _frameCount;
@@ -266,7 +266,7 @@ public partial class MainWindow : Window
     /// <summary>Why the last asynchronous tablet start failed, for the status card.</summary>
     private string? _lastTabletStartFailure;
     /// <summary>When the tablet backend should be tried again (zero when no retry is pending).</summary>
-    private DateTime _tabletRetryAtUtc;
+    private long _tabletRetryAtMs;
     /// <summary>How many consecutive tablet retries were attempted for this activation.</summary>
     private int _tabletRetryAttempts;
     /// <summary>Consecutive external-detach re-attach attempts, reset once the client is back.</summary>
@@ -274,7 +274,7 @@ public partial class MainWindow : Window
     private const int MaxTabletReattachAttempts = 3;
     private bool _receiverStartFailed;
     /// <summary>When the next capture-start attempt is allowed after a failure (5s cooldown).</summary>
-    private DateTime _receiverRetryAfterUtc = DateTime.MinValue;
+    private long _receiverRetryAfterMs;
     /// <summary>Last failure text, so a retry loop logs once per distinct cause instead of spamming.</summary>
     private string? _lastReceiverError;
     private bool _loading = true;
@@ -718,19 +718,19 @@ public partial class MainWindow : Window
         // sample and keeps the device in place for the round trip.
         if (shouldBeActive)
         {
-            _pendingDeactivationAtUtc = null;
+            _pendingDeactivationMs = 0;
         }
-        else if (_serviceActive && _pendingDeactivationAtUtc is { } pending)
+        else if (_serviceActive && _pendingDeactivationMs != 0)
         {
-            if (DateTime.UtcNow < pending)
+            if (!MonotonicClock.IsDue(_pendingDeactivationMs))
             {
                 UpdateActivationStatus();
                 return;
             }
         }
-        else if (_serviceActive && _pendingDeactivationAtUtc is null)
+        else if (_serviceActive && _pendingDeactivationMs == 0)
         {
-            _pendingDeactivationAtUtc = DateTime.UtcNow.Add(DeactivationGrace);
+            _pendingDeactivationMs = MonotonicClock.Deadline(DeactivationGrace.TotalMilliseconds);
             AppLog.Write($"activation: waiting {DeactivationGrace.TotalMilliseconds:F0}ms before stopping, "
                 + "so a quick switch back does not re-attach the tablet");
             UpdateActivationStatus();
@@ -739,7 +739,7 @@ public partial class MainWindow : Window
 
         if (shouldBeActive != _serviceActive)
         {
-            _pendingDeactivationAtUtc = null;
+            _pendingDeactivationMs = 0;
 
             // The interface says "whitelist miss: <program>", but that sentence never reached the log - and
             // "why is it not capturing?" is the most common question a log has to answer.
@@ -756,9 +756,9 @@ public partial class MainWindow : Window
 
             _serviceActive = shouldBeActive;
             _receiverStartFailed = false;
-            _receiverRetryAfterUtc = DateTime.MinValue;
+            _receiverRetryAfterMs = 0;
             _lastReceiverError = null;
-            _tabletRetryAtUtc = DateTime.MinValue;
+            _tabletRetryAtMs = 0;
             _tabletRetryAttempts = 0;
             if (_serviceActive)
             {
@@ -775,7 +775,7 @@ public partial class MainWindow : Window
             else
                 StopCapture();
         }
-        else if ((_serviceActive || _testListening) && _receiver is null && DateTime.UtcNow >= _receiverRetryAfterUtc)
+        else if ((_serviceActive || _testListening) && _receiver is null && MonotonicClock.IsDue(_receiverRetryAfterMs))
         {
             // A retry is a retry of what the player configured. Leaving the fallback latch in place made the timer
             // restart the virtual pen instead, and the tablet was never asked again.
@@ -1069,8 +1069,8 @@ public partial class MainWindow : Window
         _receiverStartFailed = false;
         _deviceRemoved = false;
         // A manual refresh is the user's way of saying "try again now".
-        if (_receiverRetryAfterUtc != DateTime.MinValue)
-            _receiverRetryAfterUtc = DateTime.MinValue;
+        if (_receiverRetryAfterMs != 0)
+            _receiverRetryAfterMs = 0;
         var oldPath = _settings.SelectedDevicePath;
         var oldSignature = _settings.SelectedDeviceSignature;
 
@@ -1908,7 +1908,7 @@ public partial class MainWindow : Window
                     if (_tabletRetryAttempts < 3)
                     {
                         _tabletRetryAttempts++;
-                        _tabletRetryAtUtc = DateTime.UtcNow.AddSeconds(5);
+                        _tabletRetryAtMs = MonotonicClock.Deadline(5_000);
                         AppLog.Write($"tablet backend retry {_tabletRetryAttempts}/3 scheduled in 5s");
                     }
                 }
@@ -2119,7 +2119,7 @@ public partial class MainWindow : Window
                 AppLog.Write("capture start failed: " + LogSafeException.Describe(ex));
             }
 
-            _receiverRetryAfterUtc = DateTime.UtcNow.AddSeconds(5);
+            _receiverRetryAfterMs = MonotonicClock.Deadline(5_000);
             FooterStatus.Text = "无法启动后台输入监听：" + ex.Message;
         }
 
@@ -2560,7 +2560,7 @@ public partial class MainWindow : Window
         {
             _deviceRemoved = false;
             _receiverStartFailed = false;
-            _receiverRetryAfterUtc = DateTime.MinValue;
+            _receiverRetryAfterMs = 0;
             StartBackgroundCapture();
         }
         else if (!_serviceActive)
@@ -2911,9 +2911,9 @@ public partial class MainWindow : Window
         CheckStaleContact();
         CheckTabletAttachment();
 
-        if (_tabletRetryAtUtc != DateTime.MinValue && DateTime.UtcNow >= _tabletRetryAtUtc)
+        if (_tabletRetryAtMs != 0 && MonotonicClock.IsDue(_tabletRetryAtMs))
         {
-            _tabletRetryAtUtc = DateTime.MinValue;
+            _tabletRetryAtMs = 0;
             
 
             AppLog.Write("retrying the virtual tablet backend");
@@ -3035,7 +3035,7 @@ public partial class MainWindow : Window
                     + "(the configured backend is unchanged and is retried in 60s)");
             }
 
-            _receiverRetryAfterUtc = DateTime.UtcNow.AddSeconds(60);
+            _receiverRetryAfterMs = MonotonicClock.Deadline(60_000);
             StopCapture();
             UpdateActivationStatus();
             return;
@@ -3044,7 +3044,7 @@ public partial class MainWindow : Window
         AppLog.Write($"virtual tablet detached externally (attempt {_tabletReattachAttempts}/"
             + $"{MaxTabletReattachAttempts}); stopping capture to re-attach");
         _receiverStartFailed = false;
-        _receiverRetryAfterUtc = DateTime.UtcNow.AddSeconds(2 * _tabletReattachAttempts);
+        _receiverRetryAfterMs = MonotonicClock.Deadline(2_000 * _tabletReattachAttempts);
         StopCapture();
         UpdateActivationStatus();
     }
@@ -3483,7 +3483,7 @@ public partial class MainWindow : Window
                 UpdateTouchTestButton();
                 _deviceRemoved = false;
                 _receiverStartFailed = false;
-                _receiverRetryAfterUtc = DateTime.MinValue;
+                _receiverRetryAfterMs = 0;
                 StartBackgroundCapture();
                 _diagnoseStartedSession = true;
             }
