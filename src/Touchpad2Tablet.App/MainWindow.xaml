@@ -531,7 +531,7 @@
 
                                     <TextBlock Text="对齐" Style="{StaticResource Eyebrow}" Margin="0,20,0,0"/>
                                     <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,10"
-                                               Text="按目标画面的宽高比，在触摸板上取一块居中的区域。想把触摸板当作某个形状的板子用时，先点这里再微调滑杆。"/>
+                                               Text="按目标画面的宽高比，在触摸板上取一块居中的区域。想把触摸板当作某个形状的板子用时，先点这里再微调滑杆。「铺满」只把边界与尺寸填回整块板，不改反转与旋转；想连反转/旋转一起清掉，用下面的「恢复完整区域」。"/>
                                     <WrapPanel>
                                         <Button Content="铺满" Click="AlignFill_Click"
                                                 Style="{StaticResource BaseButton}" Margin="0,0,8,6"/>

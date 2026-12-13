@@ -43,6 +43,12 @@ public partial class MainWindow : Window
     private VirtualTabletBackend? _tablet;
     private NativeMouseGate? _mouseGate;
     private bool _vmultiReconnectRequired;
+
+    /// <summary>How many times a failed VMulti device was reopened without asking the player.</summary>
+    private const int MaxVMultiAutoRetries = 3;
+
+    private int _vmultiAutoRetries;
+    private bool _vmultiBlockedLogged;
     // Session counters: a single finger touch must leave hard evidence in the log.
     private long _frameCount;
     private long _singleFrames;
@@ -1868,8 +1874,27 @@ public partial class MainWindow : Window
                 outputMessage = _lastTabletStartFailure ?? outputMessage;
             }
 
-            if (_serviceActive && !useTablet && !_vmultiReconnectRequired)
+            // Retry a few times before asking the player to press anything: the usual cause is a transient write
+            // failure while the window lost focus, and coming back should just work.
+            var vmultiBlocked = _vmultiReconnectRequired && _vmultiAutoRetries >= MaxVMultiAutoRetries;
+            if (vmultiBlocked && !_vmultiBlockedLogged)
+            {
+                _vmultiBlockedLogged = true;
+                AppLog.Write($"output: VMulti stayed unavailable after {_vmultiAutoRetries} automatic retries; "
+                    + "waiting for the player to press 'refresh and reconnect'");
+            }
+
+            if (_serviceActive && !useTablet && !vmultiBlocked)
+            {
+                if (_vmultiReconnectRequired)
+                {
+                    _vmultiAutoRetries++;
+                    _vmultiReconnectRequired = false;
+                    AppLog.Write($"output: retrying the VMulti device automatically ({_vmultiAutoRetries}/{MaxVMultiAutoRetries})");
+                }
+
                 VMultiOutputDevice.TryOpen(out _vmultiOutput, out outputMessage);
+            }
 
             var outputEnabled = _tablet is { IsRunning: true } || _vmultiOutput is not null;
             if (outputEnabled)
@@ -1878,6 +1903,10 @@ public partial class MainWindow : Window
                 // still report "start failed" and the status card would lie.
                 _receiverStartFailed = false;
                 _lastReceiverError = null;
+
+                // And it earns a fresh retry budget for the next interruption.
+                _vmultiAutoRetries = 0;
+                _vmultiBlockedLogged = false;
             }
 
             AppLog.Write($"capture start: device={SelectedDevice?.Name} output={outputEnabled} "
