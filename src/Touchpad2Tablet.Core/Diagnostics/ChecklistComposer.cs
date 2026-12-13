@@ -108,22 +108,22 @@ public static class ChecklistComposer
             }
             else if (facts.TabletRunning)
             {
-                rows.Add(new ChecklistRow(0, "虚拟数位板已挂载，lazer 的 Tablet 设置可用。"));
+                rows.Add(new ChecklistRow(0, "虚拟数位板已连上，lazer 的 Tablet 设置可用。"));
             }
             else if (mode == ActivationPolicy.Whitelist)
             {
                 rows.Add(new ChecklistRow(1,
-                    "虚拟数位板尚未挂载：它只在白名单里的程序（例如 osu!.exe）处于前台时挂载。"));
+                    "虚拟数位板还没连上：它只在白名单里的程序（例如 osu!.exe）处于前台时连上。"));
             }
             else if (mode == ActivationPolicy.AlwaysOn)
             {
                 rows.Add(new ChecklistRow(1,
-                    "虚拟数位板尚未挂载，而当前模式是「总是开启」，它本该已经挂上：到「诊断」页看驱动那一条。"));
+                    "虚拟数位板还没连上，而当前模式是「总是开启」，它本该已经挂上：到「诊断」页看驱动那一条。"));
             }
             else
             {
                 rows.Add(new ChecklistRow(1,
-                    "虚拟数位板尚未挂载，当前模式不会因为前台程序而暂停：到「诊断」页看驱动那一条。"));
+                    "虚拟数位板还没连上，当前模式不会因为前台程序而暂停：到「诊断」页看驱动那一条。"));
             }
         }
         else if (facts.VMultiConnected)
@@ -247,6 +247,6 @@ public static class ChecklistComposer
         if (problems > 0)
             return $"有 {problems} 项需要处理，" + (notes > 0 ? $"另有 {notes} 项提示。" : "其余正常。");
 
-        return notes > 0 ? $"链路可用，有 {notes} 项提示供参考。" : "链路正常：设备、输出与模式都匹配。";
+        return notes > 0 ? $"输入正常，有 {notes} 项提示供参考。" : "输入正常：设备、输出与模式都匹配。";
     }
 }

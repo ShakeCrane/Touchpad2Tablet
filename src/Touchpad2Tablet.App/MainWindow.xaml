@@ -660,7 +660,7 @@
                                 <TextBlock Text="已知边界" Style="{StaticResource Eyebrow}"/>
                                 <TextBlock Style="{StaticResource Hint}" Foreground="{StaticResource InkSoft}"
                                            Margin="0,8,0,0"
-                                           Text="当前触摸板只提供触点坐标与接触状态，没有真实笔压，压力是数字常量；倾斜恒为 0。虚拟数位板后端只在软件工作时挂载，失活立即卸载并抬起笔尖，桌面不会被虚拟笔影响。"/>
+                                           Text="当前触摸板只提供触点坐标与接触状态，没有真实笔压，压力是数字常量；倾斜恒为 0。虚拟数位板只在软件工作时才连上，停止工作时立即断开并抬起笔尖，桌面不会被它影响。"/>
                             </StackPanel>
                         </Border>
                         <TextBlock Text="启动与窗口行为" Style="{StaticResource Eyebrow}" Margin="0,20,0,0"/>

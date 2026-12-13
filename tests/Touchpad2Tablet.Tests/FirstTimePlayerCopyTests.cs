@@ -84,7 +84,7 @@ public class FirstTimePlayerCopyTests
         };
 
         var rows = ChecklistComposer.Compose(facts);
-        var mount = Assert.Single(rows, row => row.Text.Contains("尚未挂载"));
+        var mount = Assert.Single(rows, row => row.Text.Contains("还没连上"));
 
         Assert.DoesNotContain("只在白名单里的程序", mount.Text);
         Assert.Contains("总是开启", mount.Text, System.StringComparison.Ordinal);

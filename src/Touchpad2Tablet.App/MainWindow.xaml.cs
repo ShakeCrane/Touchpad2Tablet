@@ -868,7 +868,7 @@ public partial class MainWindow : Window
         else if (SelectedDevice is null)
             ServiceStatusText.Text = "当前模式允许工作，但尚未选择可用的触摸板。";
         else if (_receiver is not null && (_tablet is { IsRunning: true } || _vmultiOutput is not null))
-            ServiceStatusText.Text = (_tablet is { IsRunning: true } ? "虚拟数位板已挂载：" : "虚拟笔输出已连接：")
+            ServiceStatusText.Text = (_tablet is { IsRunning: true } ? "虚拟数位板已连上：" : "虚拟笔输出已连接：")
                 + (_settings.TipDownOnContact
                     ? "单指触摸=笔尖按下，离开或多指=抬笔。"
                     : "单指移动=笔尖位置，不按笔尖（仅移动）；需要点击请用键盘或打开“单指接触时按下笔尖”。");
@@ -2073,7 +2073,7 @@ public partial class MainWindow : Window
             if (outputEnabled)
             {
                 var tabletLive = _tablet is { IsRunning: true };
-                VMultiStatusText.Text = tabletLive ? "虚拟数位板已挂载" : "兼容 VMulti 已连接";
+                VMultiStatusText.Text = tabletLive ? "虚拟数位板已连上" : "兼容 VMulti 已连接";
                 VMultiDetailText.Text = outputMessage + " 触摸板单指接触将作为绝对坐标笔输入。当前触摸板不提供真实压感，按下时使用数字笔尖状态。";
                 InputPreviewText.Text = "虚拟笔输出已连接。单指移动控制笔尖，抬手时释放。";
                 FooterStatus.Text = tabletLive
@@ -3933,7 +3933,7 @@ public partial class MainWindow : Window
         // this panel to know what is actually mounted.
         if (_tablet is { IsRunning: true } tablet)
         {
-            VMultiStatusText.Text = "虚拟数位板已挂载";
+            VMultiStatusText.Text = "虚拟数位板已连上";
             VMultiDetailText.Text = tablet.Detail + " VMulti 作为备用后端保留，切回后此处会显示它的状态。";
             InstallVMultiButton.IsEnabled = false;
             return;
