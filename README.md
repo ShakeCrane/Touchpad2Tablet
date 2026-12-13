@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| 版本 | **v1.15.56**（安装程序 + 虚拟数位板后端；详见发布页） |
+| 版本 | **v1.16.0**（安装程序 + 虚拟数位板后端；详见发布页） |
 | 平台 | Windows 10 / 11 x64（Windows 11 26200 实测） |
 | 运行方式 | 单文件自包含 exe，无需安装 .NET；日常使用不需要管理员权限 |
 | 许可 | **MIT**，免费开源；第三方组件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
@@ -337,6 +337,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 
 ## 发布说明（按版本）
 
+- [docs/RELEASE-NOTES-v1.16.0.md](docs/RELEASE-NOTES-v1.16.0.md) — 1.15.x 系列收尾：八个角度的评审、一百多处修复、首次真正进游戏的验收
 - [docs/RELEASE-NOTES-v1.15.56.md](docs/RELEASE-NOTES-v1.15.56.md) — "已经在输出"现在要求真的有输出
 - [docs/RELEASE-NOTES-v1.15.55.md](docs/RELEASE-NOTES-v1.15.55.md) — 首屏先看「工作时机」，再谈"切到 osu! 就会生效"
 - [docs/RELEASE-NOTES-v1.15.54.md](docs/RELEASE-NOTES-v1.15.54.md) — 不再把 lazer 当成 stable（撤掉一条阻塞式错误指引）
