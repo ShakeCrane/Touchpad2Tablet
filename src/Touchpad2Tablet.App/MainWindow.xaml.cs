@@ -97,7 +97,11 @@ public partial class MainWindow : Window
     /// The area and transforms the frame path maps with, replaced as a whole on every change.
     /// Reading the four settings fields individually raced the UI thread; this does not.
     /// </summary>
-    private AreaSnapshot _areaSnapshot;
+    /// <summary>
+    /// The area snapshot behind a reference swap: a 48-byte struct assignment is not atomic, so a frame
+    /// could be mapped with the new left edge and the old width.
+    /// </summary>
+    private readonly AreaSnapshotHolder _areaSnapshot = new(CoordinateMapper.Snapshot(new AppSettings()));
 
     /// <summary>The contact the pen is currently pressing on; null means "no finger bound".</summary>
     private uint? _penContactId;
@@ -516,7 +520,7 @@ public partial class MainWindow : Window
         _loading = false;
 
         // Seeded before any frame can arrive, and refreshed on every SaveSettings.
-        _areaSnapshot = CoordinateMapper.Snapshot(_settings);
+        _areaSnapshot.Publish(CoordinateMapper.Snapshot(_settings));
     }
 
     private void MainWindow_Loaded(object sender, RoutedEventArgs e)
@@ -1695,7 +1699,7 @@ public partial class MainWindow : Window
         _settingsDirty = true;
 
         // One write of one immutable value: the frame thread either sees the old area or the new one.
-        _areaSnapshot = CoordinateMapper.Snapshot(_settings);
+        _areaSnapshot.Publish(CoordinateMapper.Snapshot(_settings));
 
         // Coalesce bursts: dragging a slider fires ValueChanged dozens of times per second, and a save is a
         // directory check, a backup copy, a write and a move - tens of milliseconds of synchronous disk work
@@ -2282,7 +2286,7 @@ public partial class MainWindow : Window
                     // The contact came back before the lift was confirmed: nothing was ever released, so a
                     // stroke that flickers through an empty frame stays one stroke.
                     _liftDeferredAtTick = long.MinValue;
-                    var mapped = CoordinateMapper.Map(points[0], _areaSnapshot);
+                    var mapped = CoordinateMapper.Map(points[0], _areaSnapshot.Read());
                     var tipDown = _penClicks.OnFrame(mapped.X, mapped.Y);
 
                     // VMulti/OS absolute input spans the whole virtual desktop, so restricting the pen to

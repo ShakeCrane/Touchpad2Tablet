@@ -27,7 +27,10 @@ public sealed class NativeMouseGate : IDisposable
     /// True once the hook thread has really exited and the hook is gone. False means the old hook is still
     /// installed and filtering: installing a second one would double-filter every mouse message.
     /// </summary>
-    public bool IsShutDown => _thread is null || !_thread.IsAlive;
+    public bool IsShutDown => Volatile.Read(ref _exited) != 0;
+
+    /// <summary>Set by the hook thread itself as it leaves, so "is it gone" does not depend on a Join race.</summary>
+    private int _exited;
 
 
     private const int WhMouseLl = 14;
@@ -186,7 +189,10 @@ public sealed class NativeMouseGate : IDisposable
 
         try { _ready.Set(); } catch (ObjectDisposedException) { }
         if (_hook == IntPtr.Zero)
+        {
+            Volatile.Write(ref _exited, 1);
             return;
+        }
 
         try
         {
@@ -203,6 +209,9 @@ public sealed class NativeMouseGate : IDisposable
                 UnhookWindowsHookEx(_hook);
                 _hook = IntPtr.Zero;
             }
+
+            // The last thing this thread does: from here on, "is the filter gone" has an honest answer.
+            Volatile.Write(ref _exited, 1);
         }
     }
 
@@ -303,6 +312,7 @@ public sealed class NativeMouseGate : IDisposable
             }
         }
 
+        var joined = true;
         if (_thread is { } thread && Thread.CurrentThread != thread)
         {
             if (!thread.Join(TimeSpan.FromSeconds(2)))
@@ -310,10 +320,14 @@ public sealed class NativeMouseGate : IDisposable
                 // The hook is still installed and will keep filtering every mouse message. Say so instead of
                 // silently forgetting it - a leaked global hook is invisible until input behaves oddly.
                 Log?.Invoke($"NativeMouseGate: hook thread did not stop; hook={_hook} still installed");
+                joined = false;
             }
         }
 
-        _thread = null;
+        // Only claim the thread is gone when it really is: nulling it after a timed-out join made IsShutDown always
+        // true and turned the caller's "keep the surviving hook" branch into dead code.
+        if (joined)
+            _thread = null;
 
         // Deliberately not disposed: a hook thread that lost the Join race would hit Set() on a
         // disposed event and take the process down. The handle is released with the process.
