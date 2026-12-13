@@ -64,7 +64,8 @@ public static class FirstStep
         bool osuInWhitelist = true,
         string? foregroundPath = null,
         bool modeAllowsActivation = true,
-        string? activationModeLabel = null)
+        string? activationModeLabel = null,
+        bool outputLive = true)
     {
         // A detached pad outranks everything else: the rest of the advice assumes a pad that can report.
         if (deviceRemoved)
@@ -103,6 +104,16 @@ public static class FirstStep
         if (!deviceSelected)
             return new FirstStepAdvice("没有找到可用的 Precision Touchpad：" + TouchpadAdvice.Check + TouchpadAdvice.ManualPick,
                 PickDevice, "重新扫描", Blocking: true);
+
+        if (capturing && !outputLive)
+        {
+            // Reading the pad is not the same as writing to the game: when the output backend is not up, "it is
+            // already outputting" is false, and the player is told to look at the wrong thing.
+            return new FirstStepAdvice(
+                "触摸板在读，但笔没有输出：输出方式还没连上。到「高级设置」确认输出方式，"
+                + "或在「开始」页点「安装驱动」把驱动装好。",
+                OpenAdvanced, "检查输出方式", Blocking: true);
+        }
 
         if (capturing)
         {
