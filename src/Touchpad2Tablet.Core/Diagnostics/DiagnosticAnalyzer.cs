@@ -133,7 +133,7 @@ public static class Actions
     {
         ResumeInput => "恢复输入",
         RescanDevices => "重新扫描设备",
-        StartTouchTest => "开启触点测试",
+        StartTouchTest => "开始触点测试",
         SwitchToTablet => driverInstalled ? "切到虚拟数位板" : "安装驱动并切换",
         SwitchToVirtualPen => "切回虚拟笔",
         OpenReport => "查看详细报告",
