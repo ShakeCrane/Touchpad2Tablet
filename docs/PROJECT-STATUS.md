@@ -39,7 +39,7 @@ osu!lazer，也可用于任何接受 Windows HID 笔的程序。托盘常驻，�
 - **stable 窗口与独占全屏**：笔点击精确命中 UI 元素（15.1% / 93.1% 画面变化，按钮进入悬停态）；
 - 前台切换（Alt+Tab）启停采集、运行模式卡片实时生效、外部卸载后自动重挂载、崩溃无残留；
 - **触点解码兼容性**：帧装配改为"以真正在接触的槽位为准"（`ContactCount` 只在多指时填、少报、混合模式三种情况都不再丢触点），并有 9 个单元测试固定行为；
-- **诊断报告 schema 16**（`runtime` 的 `framesWithNoContacts` / `captureSeconds` 让"没有帧""从不接触"两条结论能用自己的数据核对；另含 `status` / `counts` / `diagnose` / `effectiveBackend`）：原始输入注册结果（含 Win32 错误码）、被丢弃设备及理由、首末报告时间、原始坐标样本、软件自身 CPU/内存；
+- **诊断报告 schema 17**（`runtime` 的 `framesWithNoContacts` / `captureSeconds` 让"没有帧""从不接触"两条结论能用自己的数据核对；另含 `status` / `counts` / `diagnose` / `effectiveBackend`）：原始输入注册结果（含 Win32 错误码）、被丢弃设备及理由、首末报告时间、原始坐标样本、软件自身 CPU/内存；
 - **游戏时零绘制**：白名单程序在前台时预览完全不渲染（日志可证），只在切回窗口时恢复；
 - **独立触点测试**：设备测试页可单独开启"只读触点"的会话（`output=False`、不装鼠标过滤、与运行模式无关），真激活会自动抢占它；
 - **区域对齐预设**：铺满 / 16:9 / 4:3 / 1:1 / 按当前输出显示器（124×80mm 面板上点 16:9 → 保留 100%×87%）；
@@ -74,7 +74,7 @@ osu!lazer，也可用于任何接受 Windows HID 笔的程序。托盘常驻，�
 | **干净机运行**（无既有 VMulti/驱动） | 未验 | 无第二台机器；CI 只覆盖"干净机构建" |
 | 其他 PTP 芯片 | 未验 | 只有本机 Goodix TOPS010 一台 |
 
-## 4.5 报告字段速查（schema 16）
+## 4.5 报告字段速查（schema 17）
 
 报告是一份 JSON，但只有少数几个字段值得先看。**按下表从上往下读**，读完就能判断"卡在哪一步"。
 
@@ -91,7 +91,8 @@ osu!lazer，也可用于任何接受 Windows HID 笔的程序。托盘常驻，�
 | `runtime.captureSeconds` | 本会话已运行秒数 | 一直在增长 |
 | `runtime.mouseFilter` | 鼠标过滤状态 | 已安装/已启用 |
 | `runtime.foregroundApplication` | 取报告时前台程序的进程名（本程序时为 `null`） | 游戏在前台时应是 `osu!.exe` |
-| `settings.whitelist` / `whitelistCount` | 白名单内容与条数 | 至少 1 条，且含你的游戏 exe |
+| `settings.whitelistCount` | 白名单条数（**只写条数**：条目是程序路径，可能含用户名） | 通常 3 条 |
+| `settings.devicePathSelected` | 是否选过设备（**不写设备路径本身**） | true |
 | `settings.monitorCount` | 输出要横跨几块屏 | 单屏为 1 |
 
 **`runtime` 全部字段**（"结论依据"= 有结论读它；其余是测量值，用来解释数字，不触发结论）：

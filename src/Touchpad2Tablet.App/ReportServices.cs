@@ -62,7 +62,7 @@ internal static class DiagnosticReportService
         var version = Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "0.1.0";
         var report = new
         {
-            schemaVersion = 16,
+            schemaVersion = 17,
             generatedAtUtc = DateTimeOffset.UtcNow,
             application = new { name = "Touchpad2Tablet", version },
             system = new
@@ -167,16 +167,16 @@ internal static class DiagnosticReportService
                 },
                 axes = device.Axes.Select(axis => new
                 {
-                    axis.Link,
+                    link = axis.Link,
                     usage = $"0x{axis.Usage:X4}",
-                    axis.Min,
-                    axis.Max,
-                    axis.PhysicalMin,
-                    axis.PhysicalMax,
-                    axis.Units,
-                    axis.Exponent,
-                    axis.ReportId,
-                    axis.BitSize
+                    min = axis.Min,
+                    max = axis.Max,
+                    physicalMin = axis.PhysicalMin,
+                    physicalMax = axis.PhysicalMax,
+                    units = axis.Units,
+                    exponent = axis.Exponent,
+                    reportId = axis.ReportId,
+                    bitSize = axis.BitSize
                 }).ToArray()
             }).ToArray(),
             settings = new

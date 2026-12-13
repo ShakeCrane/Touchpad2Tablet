@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| 版本 | **v1.15.1**（安装程序 + 虚拟数位板后端；详见发布页） |
+| 版本 | **v1.15.2**（安装程序 + 虚拟数位板后端；详见发布页） |
 | 平台 | Windows 10 / 11 x64（Windows 11 26200 实测） |
 | 运行方式 | 单文件自包含 exe，无需安装 .NET；日常使用不需要管理员权限 |
 | 许可 | **MIT**，免费开源；第三方组件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
@@ -330,6 +330,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 
 ## 发布说明（按版本）
 
+- [docs/RELEASE-NOTES-v1.15.2.md](docs/RELEASE-NOTES-v1.15.2.md) — 报告 schema 17：轴字段统一命名，并在真实报告上核对隐私声明
 - [docs/RELEASE-NOTES-v1.15.1.md](docs/RELEASE-NOTES-v1.15.1.md) — "触摸板已断开"接进首屏、清单与托盘
 - [docs/RELEASE-NOTES-v1.15.0.md](docs/RELEASE-NOTES-v1.15.0.md) — **稳定版**：v1.14.x 把"界面说的每句话都能追到一次真实判定"
 - [docs/RELEASE-NOTES-v1.14.16.md](docs/RELEASE-NOTES-v1.14.16.md) — README 不再展示已经不存在的五页签界面
