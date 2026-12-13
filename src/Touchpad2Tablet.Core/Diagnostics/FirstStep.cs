@@ -25,13 +25,30 @@ public static class FirstStep
     /// </summary>
 
     /// <summary>
-    /// True for osu!stable's executable. Lazer ships as osu!.exe too on newer builds, so the name alone is not
-    /// enough - but the whitelist entry that lazer users have is "osu!lazer.exe" or "osu-lazer.exe", and stable's
-    /// process is "osu!.exe" exactly.
+    /// True only when the program in front is osu!stable, as far as it can be told.
+    ///
+    /// This used to answer yes for anything called <c>osu!</c> - and that is exactly what lazer's executable is called,
+    /// so a lazer player who alt-tabbed back to the window was told, in a blocking card, to switch away from the one
+    /// backend that works for them. When the difference cannot be seen, the answer is "not stable": a missing hint is
+    /// much cheaper than a wrong instruction.
     /// </summary>
-    private static bool IsStable(string processName) =>
-        processName.Trim().Equals("osu!.exe", StringComparison.OrdinalIgnoreCase)
-        || processName.Trim().Equals("osu!", StringComparison.OrdinalIgnoreCase);
+    public static bool IsStable(string? processName, string? executablePath = null)
+    {
+        if (string.IsNullOrWhiteSpace(processName))
+            return false;
+
+        var name = processName.Trim();
+        if (!name.Equals("osu!.exe", StringComparison.OrdinalIgnoreCase)
+            && !name.Equals("osu!", StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        // With no path there is no evidence of which game this is, and the two games share the executable name.
+        if (string.IsNullOrWhiteSpace(executablePath))
+            return false;
+
+        // Lazer installs into a folder whose name says so ("lazer" / "osulazer"); stable lives in "osu!\osu!.exe".
+        return !executablePath!.Contains("lazer", StringComparison.OrdinalIgnoreCase);
+    }
 
     public static FirstStepAdvice Choose(
         bool driverMissing,
@@ -44,7 +61,8 @@ public static class FirstStep
         bool foregroundMatchesRules = false,
         bool foregroundIsSelf = false,
         bool deviceRemoved = false,
-        bool osuInWhitelist = true)
+        bool osuInWhitelist = true,
+        string? foregroundPath = null)
     {
         // A detached pad outranks everything else: the rest of the advice assumes a pad that can report.
         if (deviceRemoved)
@@ -57,7 +75,7 @@ public static class FirstStep
         // osu!stable cannot see the virtual tablet at all (it has no tablet support), and lazer is the only reason
         // that backend exists. Telling a stable player "it is working" is the worst possible answer, because the
         // program says so while the game does nothing.
-        if (backendIsTablet && foregroundApplication is { } game && IsStable(game))
+        if (backendIsTablet && foregroundApplication is { } game && IsStable(game, foregroundPath))
         {
             return new FirstStepAdvice(
                 "前台是 osu!stable，它不认虚拟数位板：现在笔有输出，但 stable 收不到。请到「高级设置」把输出方式选成"
