@@ -161,7 +161,7 @@ internal sealed class VirtualTabletBackend : IDisposable
         // call Start(), so waiting here can never freeze the window.
         if (!StartGate.Wait(TimeSpan.FromSeconds(20)))
         {
-            Detail = "上一次虚拟数位板挂载还没结束，本次跳过。";
+            Detail = "上一次虚拟数位板连上还没结束，本次跳过。";
             return false;
         }
 
@@ -182,7 +182,7 @@ internal sealed class VirtualTabletBackend : IDisposable
         // because the port number gets reused.
         if (!WaitForShutdown(TimeSpan.FromSeconds(8)))
         {
-            Detail = "上一次卸载还没完成，本次不挂载虚拟数位板（避免端口号复用把新设备拆掉）。";
+            Detail = "上一次卸载还没完成，本次不连上虚拟数位板（避免端口号复用把新设备拆掉）。";
             return false;
         }
 
@@ -193,7 +193,7 @@ internal sealed class VirtualTabletBackend : IDisposable
         var client = ClientPath;
         if (client is null)
         {
-            Detail = "未安装 usbip-win2，无法使用虚拟数位板后端。";
+            Detail = "未安装 usbip-win2，无法使用虚拟数位板。";
             return false;
         }
 

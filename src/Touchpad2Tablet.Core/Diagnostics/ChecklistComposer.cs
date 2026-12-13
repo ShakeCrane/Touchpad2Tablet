@@ -97,7 +97,7 @@ public static class ChecklistComposer
             // A green "it is outputting" next to a game that cannot receive it is the single most misleading
             // thing this list could say.
             rows.Add(new ChecklistRow(2, "前台是 osu!stable，它不认虚拟数位板：笔有输出但游戏收不到。"
-                + "到「高级设置」把后端换成「VMulti 虚拟笔」。"));
+                + "到「高级设置」把输出方式换成「VMulti 虚拟笔」。"));
         }
         else if (facts.BackendIsTablet)
         {
@@ -133,7 +133,7 @@ public static class ChecklistComposer
         else
         {
             rows.Add(new ChecklistRow(2,
-                "没有连上兼容的 VMulti 虚拟笔：点「高级设置」里的「刷新并重连」，或改用虚拟数位板后端。"));
+                "没有连上兼容的 VMulti 虚拟笔：点「高级设置」里的「刷新并重连」，或改用虚拟数位板。"));
         }
 
         // 3. This session's numbers: "it feels laggy" is not something anyone can act on.

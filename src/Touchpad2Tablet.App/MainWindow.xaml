@@ -83,7 +83,7 @@
                                 Margin="16,2"/>
 
                         <StackPanel Grid.Column="2" VerticalAlignment="Center" MinWidth="92">
-                            <TextBlock Text="输出后端" FontSize="10.5"
+                            <TextBlock Text="输出方式" FontSize="10.5"
                                        Foreground="{StaticResource OnDarkFaint}"/>
                             <TextBlock x:Name="HeaderBackendText" Text="VMulti 虚拟笔" Margin="0,3,0,0"
                                        FontSize="12" Foreground="{StaticResource OnDark}"/>
@@ -561,9 +561,9 @@
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
                               Padding="24,18,24,12">
                     <StackPanel>
-                        <TextBlock Text="输出后端" Style="{StaticResource Eyebrow}"/>
+                        <TextBlock Text="输出方式" Style="{StaticResource Eyebrow}"/>
                         <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0"
-                                   Text="两个后端覆盖不同需求：VMulti 虚拟笔延迟低、对 osu!stable 与 lazer 都能用；虚拟数位板会让 lazer 的 Tablet 设置（区域、偏移、旋转、压力阈值）真正生效，但需要先装一次驱动。"/>
+                                   Text="两种输出方式覆盖不同需求：VMulti 虚拟笔延迟低、对 osu!stable 与 lazer 都能用；虚拟数位板会让 lazer 的 Tablet 设置（区域、偏移、旋转、压力阈值）真正生效，但需要先装一次驱动。"/>
 
                         <Grid Margin="0,14,0,0">
                             <Grid.ColumnDefinitions>
@@ -575,7 +575,7 @@
                             <Border Grid.Column="0" Style="{StaticResource Card}">
                                 <StackPanel>
                                     <DockPanel LastChildFill="True">
-                                        <TextBlock DockPanel.Dock="Left" Text="后端选择"
+                                        <TextBlock DockPanel.Dock="Left" Text="选择输出方式"
                                                    Style="{StaticResource Title}" VerticalAlignment="Center"
                                                    Margin="0,0,14,0"/>
                                         <ComboBox x:Name="BackendCombo" Width="250"
@@ -587,7 +587,7 @@
                                     </DockPanel>
 
                                     <TextBlock x:Name="BackendDetailText" Style="{StaticResource Hint}"
-                                               Margin="0,12,0,0" Text="正在检查后端可用性…"/>
+                                               Margin="0,12,0,0" Text="正在检查输出方式可用性…"/>
 
                                     <DockPanel Margin="0,16,0,0" LastChildFill="True">
                                         <TextBlock DockPanel.Dock="Left" Text="输出范围"
@@ -599,7 +599,7 @@
                                     </DockPanel>
                                     <TextBlock x:Name="MonitorDetailText" Style="{StaticResource Hint}"
                                                Margin="0,8,0,0"
-                                               Text="决定笔落在哪一个画面：整个虚拟桌面（多屏时横跨全部）、主显示器，或指定某一块显示器。对虚拟数位板后端，落点由游戏内的 Tablet 区域决定，这里只影响 VMulti/系统级输出。"/>
+                                               Text="决定笔落在哪一个画面：整个虚拟桌面（多屏时横跨全部）、主显示器，或指定某一块显示器。对虚拟数位板，落点由游戏内的 Tablet 区域决定，这里只影响 VMulti/系统级输出。"/>
 
                                     <Border x:Name="BackendWarningBox" Style="{StaticResource WarningBox}"
                                             Margin="0,12,0,0" Visibility="Collapsed">
