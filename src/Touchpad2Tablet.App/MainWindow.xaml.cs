@@ -2395,7 +2395,7 @@ public partial class MainWindow : Window
                     else
                     {
                         _tablet?.Release();
-                        if (SettingsStore.TraceReports)
+                        if (SettingsStore.TraceReports && NoteTraceThrottled())
                             AppLog.Write("tablet report: out of range");
                     }
 
@@ -3949,6 +3949,25 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             FooterStatus.Text = "无法打开 GitHub 报告页面：" + ex.Message;
+        }
+    }
+
+    /// <summary>
+    /// The documentation sends players to the log folder; until now the only way to get there was to open the report
+    /// folder and go up one level.
+    /// </summary>
+    private void OpenLogFolder_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var folder = AppLog.LogDirectory;
+            Directory.CreateDirectory(folder);
+            Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            AppLog.Write("open log folder failed: " + LogSafeException.Describe(ex));
+            FooterStatus.Text = "打不开日志目录：" + LogSafeException.Describe(ex);
         }
     }
 

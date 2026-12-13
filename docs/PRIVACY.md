@@ -38,7 +38,7 @@ log cannot grow without bound; older files are deleted automatically. With `--tr
 
 **Where.** `%LOCALAPPDATA%\Touchpad2Tablet\logs\app-*.log` (reports live beside it in `Reports\`).
 
-**Deleting.** Close the app and delete the `logs` folder (or individual files in it). Uninstalling keeps
+**Deleting.** The Diagnostics page has an **Open logs folder** button. Close the app and delete the `logs` folder (or individual files in it). Uninstalling keeps
 `%LOCALAPPDATA%\Touchpad2Tablet` on purpose, so settings survive a reinstall - delete the folder by hand if you want it
 gone. Nothing is uploaded automatically in any case.
 
