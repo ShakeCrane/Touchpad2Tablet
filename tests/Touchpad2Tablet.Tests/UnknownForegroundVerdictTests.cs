@@ -47,7 +47,7 @@ public class UnknownForegroundVerdictTests
     {
         var finding = Idle(Facts(null, isSelf: true));
 
-        Assert.Contains("本程序的窗口", finding.Message);
+        Assert.Contains("Touchpad2Tablet的窗口", finding.Message);
         Assert.DoesNotContain("没读到前台程序", finding.Message);
     }
 

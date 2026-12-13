@@ -196,7 +196,7 @@ public static class DiagnosticAnalyzer
         if (facts.EmergencyPaused && facts.Capturing && !facts.TestListening)
         {
             findings.Add(new(High, "emergency-paused",
-                "已暂停映射（Ctrl+Alt+F12）：触摸板回到系统原生行为，本软件不输出笔。", Actions.ResumeInput));
+                "已暂停映射（Ctrl+Alt+F12）：触摸板回到系统原生行为，Touchpad2Tablet不输出笔。", Actions.ResumeInput));
         }
 
         if (!string.IsNullOrEmpty(facts.ReceiverStartupError))
@@ -231,7 +231,7 @@ public static class DiagnosticAnalyzer
             {
                 // Looking at this window is not a fault: say why there is no capture, or the player reads it as one.
                 findings.Add(new(Info, "not-activated",
-                    "当前没有在采集：前台是本程序的窗口，按设计不采集。切到 osu! 就会开始；"
+                    "当前没有在采集：前台是Touchpad2Tablet的窗口，按设计不采集。切到 osu! 就会开始；"
                     + "想先确认触点能不能进来，就点下面的按钮。",
                     Actions.StartTouchTest));
             }
@@ -307,14 +307,14 @@ public static class DiagnosticAnalyzer
                     ? $"触点测试已运行 {facts.CaptureSeconds:F0} 秒，所有帧都被判为「没有触点在接触」："
                       + "该设备声明了 Confidence 位但可能从不置位。"
                     : $"触点测试已运行 {facts.CaptureSeconds:F0} 秒，所有帧都被判为「没有触点在接触」："
-                      + "设备的 Tip Switch 位可能没有按本软件预期的方式上报。"),
+                      + "设备的 Tip Switch 位可能没有按Touchpad2Tablet预期的方式上报。"),
                 Actions.OpenReport));
         }
 
         if (facts.DeclaredCountMismatches > 0 && facts.FramesDecoded > 0)
         {
             findings.Add(new(Info, "count-mismatch",
-                $"设备的接触计数与实测触点不一致 {facts.DeclaredCountMismatches} 次（属正常现象，本软件已不依赖该计数）。"));
+                $"设备的接触计数与实测触点不一致 {facts.DeclaredCountMismatches} 次（属正常现象，Touchpad2Tablet已不依赖该计数）。"));
         }
 
         if (string.Equals(facts.OutputBackend, "vmulti", StringComparison.OrdinalIgnoreCase))
@@ -367,7 +367,7 @@ public static class DiagnosticAnalyzer
         {
             findings.Add(new(Medium, "hotkey-unavailable",
                 $"紧急暂停热键 Ctrl+Alt+F12 被别的程序占用了（系统错误码 {facts.HotkeyError}）：笔输入照常工作，"
-                + "但热键按不动。可以在托盘菜单里暂停，或关掉占用它的程序后重启本程序。",
+                + "但热键按不动。可以在托盘菜单里暂停，或关掉占用它的程序后重启Touchpad2Tablet。",
                 Actions.OpenReport));
         }
 

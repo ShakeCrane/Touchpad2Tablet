@@ -635,7 +635,7 @@
                                                Style="{StaticResource Hint}" Margin="0,8,0,0"/>
                                     <Border Style="{StaticResource Panel}" Margin="0,14,0,0">
                                         <TextBlock Style="{StaticResource Hint}"
-                                                   Text="驱动不会随本软件分发。安装只在你点击按钮并确认 Windows 管理员授权后进行，可随时用系统设备管理器移除。"/>
+                                                   Text="驱动不会随Touchpad2Tablet分发。安装只在你点击按钮并确认 Windows 管理员授权后进行，可随时用系统设备管理器移除。"/>
                                     </Border>
                                 </StackPanel>
                             </Border>
@@ -651,7 +651,7 @@
                                           Content="过滤触摸板自身的相对鼠标移动（避免双重输入）"
                                           Click="OutputOption_Changed"/>
                                 <TextBlock Style="{StaticResource Hint}" Margin="0,12,0,0"
-                                               Text="触摸板没有「悬停」：手指一放上去就是接触。勾选「单指接触时按下笔尖」后，每次接触都等于按住左键——在 osu! 里能点击，但在菜单里会拖动滑块。不勾选（默认）就只移动、不点击，适合键盘击打、笔只负责瞄准的玩法。上面那个鼠标过滤只管本软件采集期间的触摸板，不碰实体鼠标的按键。"/>
+                                               Text="触摸板没有「悬停」：手指一放上去就是接触。勾选「单指接触时按下笔尖」后，每次接触都等于按住左键——在 osu! 里能点击，但在菜单里会拖动滑块。不勾选（默认）就只移动、不点击，适合键盘击打、笔只负责瞄准的玩法。上面那个鼠标过滤只管Touchpad2Tablet采集期间的触摸板，不碰实体鼠标的按键。"/>
                             </StackPanel>
                         </Border>
 

@@ -28,7 +28,7 @@ public class SelfForegroundVerdictTests
     {
         var finding = Assert.Single(DiagnosticAnalyzer.Analyze(Facts(true, false)), f => f.Code == "not-activated");
 
-        Assert.Contains("本程序的窗口", finding.Message);
+        Assert.Contains("Touchpad2Tablet的窗口", finding.Message);
         Assert.Contains("按设计不采集", finding.Message);
         Assert.DoesNotContain("不在白名单里", finding.Message);
     }
@@ -57,6 +57,6 @@ public class SelfForegroundVerdictTests
         var finding = Assert.Single(DiagnosticAnalyzer.Analyze(facts), f => f.Code == "not-activated");
 
         Assert.Contains("不在白名单里", finding.Message);
-        Assert.DoesNotContain("本程序的窗口", finding.Message);
+        Assert.DoesNotContain("Touchpad2Tablet的窗口", finding.Message);
     }
 }

@@ -16,7 +16,7 @@ public static class FilterAdvice
     public const string Missing = "现在触摸板的相对移动会和绝对笔抢光标。笔输入仍然可用。";
 
     /// <summary>The action: retry the install, and why it may have failed.</summary>
-    public const string Fix = "到「高级设置」里重试安装；若被安全软件拦截，请先放行本程序。";
+    public const string Fix = "到「高级设置」里重试安装；若被安全软件拦截，请先放行Touchpad2Tablet。";
 
     /// <summary>Why "not running yet" is not a problem when a session has not started.</summary>
     public const string WillStart = "已开启，会在开始采集时生效。";
