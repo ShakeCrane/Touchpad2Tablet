@@ -551,6 +551,25 @@ public partial class MainWindow : Window
             }));
         });
 
+        // Two copies take turns owning the single-instance lock, so the old build keeps the window while the new one
+        // seems to do nothing. Say it once, in the log, with file names only.
+        try
+        {
+            var running = Environment.ProcessPath ?? string.Empty;
+            var other = Touchpad2Tablet.Core.Diagnostics.DuplicateCopy.FindOther(
+                running,
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "Programs", "Touchpad2Tablet", "Touchpad2Tablet.exe"));
+
+            if (other is not null)
+                AppLog.Write("another copy of the program is installed: " + Path.GetFileName(other)
+                    + " in a different folder; only the one that starts first gets the touchpad");
+        }
+        catch (Exception ex)
+        {
+            AppLog.Write("duplicate copy check skipped: " + LogSafeException.Describe(ex));
+        }
+
         var minimized = Environment.GetCommandLineArgs().Any(arg =>
             arg.Equals("--minimized", StringComparison.OrdinalIgnoreCase));
 
@@ -776,9 +795,20 @@ public partial class MainWindow : Window
                 StartBackgroundCapture();
             }
             else
+            {
+                // Leaving the game while a listen-only test was running left the button saying "stop the test" and the
+                // capture never coming back: stopping the session does not clear that flag on its own.
+                if (_testListening)
+                {
+                    _testListening = false;
+                    UpdateTouchTestButton();
+                }
+
                 StopCapture();
+            }
         }
-        else if ((_serviceActive || _testListening) && _receiver is null && MonotonicClock.IsDue(_receiverRetryAfterMs))
+        else if ((_serviceActive || _testListening) && _receiver is null
+                 && (_receiverRetryAfterMs == 0 || MonotonicClock.IsDue(_receiverRetryAfterMs)))
         {
             // A retry is a retry of what the player configured. Leaving the fallback latch in place made the timer
             // restart the virtual pen instead, and the tablet was never asked again.
@@ -1837,7 +1867,12 @@ public partial class MainWindow : Window
             return;
 
         if (SelectedDevice is null)
+        {
+            // Nothing to read from: try again in a second instead of four times a second, and leave a trace of why the
+            // screen says "active" while nothing is being captured.
+            _receiverRetryAfterMs = MonotonicClock.Deadline(1_000);
             return;
+        }
 
         // A listen-only test must never mount the virtual tablet: that is an output device.
         var useTablet = _serviceActive
@@ -2567,6 +2602,17 @@ public partial class MainWindow : Window
     /// </summary>
     private void ToggleTouchTest_Click(object sender, RoutedEventArgs e)
     {
+        if (!_testListening && _serviceActive)
+        {
+            // A test while the real session is running would leave both flags set: the log would claim "preview only"
+            // while the tablet stayed mounted and the pen kept writing.
+            _testListening = false;
+            AppLog.Write("touch test: refused while the real session is active");
+            FooterStatus.Text = "现在正在为游戏输出，触点测试只在没有输出时可用；要单独测试就先切到别的程序。";
+            UpdateTouchTestButton();
+            return;
+        }
+
         _testListening = !_testListening;
         AppLog.Write(_testListening ? "touch test: listening (preview only)" : "touch test: stopped");
 
