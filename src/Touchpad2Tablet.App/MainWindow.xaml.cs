@@ -777,6 +777,15 @@ public partial class MainWindow : Window
         }
         else if ((_serviceActive || _testListening) && _receiver is null && DateTime.UtcNow >= _receiverRetryAfterUtc)
         {
+            // A retry is a retry of what the player configured. Leaving the fallback latch in place made the timer
+            // restart the virtual pen instead, and the tablet was never asked again.
+            if (_effectiveBackendOverride is not null)
+            {
+                _effectiveBackendOverride = null;
+                AppLog.Write("retry: clearing the temporary backend fallback so the configured one is tried again");
+                NotifyBackendOverrideChanged();
+            }
+
             StartBackgroundCapture();
         }
 
@@ -1656,6 +1665,15 @@ public partial class MainWindow : Window
 
         var tag = (BackendCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? "vmulti";
         _settings.OutputBackend = tag;
+
+        // The player just chose a backend; a fallback latched from an earlier failure must not outvote that choice.
+        if (_effectiveBackendOverride is not null)
+        {
+            _effectiveBackendOverride = null;
+            AppLog.Write("backend chosen: clearing the temporary fallback");
+            NotifyBackendOverrideChanged();
+        }
+
         SaveSettings();
         UpdateBackendDetail();
 
@@ -4290,6 +4308,10 @@ public partial class MainWindow : Window
             // The old verdict is about the driver that was broken; after a successful install it is stale, and keeping
             // it made the first screen ask for the install forever while the header said the driver was fine.
             VirtualTabletBackend.ClearDriverVerdict();
+
+            // A fallback that was latched because the driver was missing no longer applies once it is installed.
+            _effectiveBackendOverride = null;
+            NotifyBackendOverrideChanged();
             var installed = !(VirtualTabletBackend.ClientPath is null || VirtualTabletBackend.DriverUnresponsive);
                 FooterStatus.Text = installed
                     ? "驱动已安装。现在切到 osu! 试一次；游戏里仍没反应就按托盘「退出」再打开本程序（一般不用重启电脑）。"
