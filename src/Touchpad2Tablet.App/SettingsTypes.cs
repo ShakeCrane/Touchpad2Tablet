@@ -8,6 +8,7 @@ using Touchpad2Tablet.Core.Settings;
 using System.Diagnostics;
 using System.Text;
 using Touchpad2Tablet.Core.Input;
+using Touchpad2Tablet.Core.Diagnostics;
 
 namespace Touchpad2Tablet.App;
 
@@ -119,7 +120,7 @@ internal static class SettingsStore
         {
             // A corrupt profile must not look like a fresh install (that would also change first-run
             // behaviour): say what happened and start from defaults.
-            AppLog.Write("settings could not be read, using defaults: " + ex);
+            AppLog.Write("settings could not be read, using defaults: " + LogSafeException.Describe(ex));
             ProfileCorrupt = true;
             return new AppSettings { SchemaVersion = AppSettings.CurrentSchema, WasCreated = true };
         }
@@ -196,7 +197,7 @@ internal static class SettingsStore
             // If this write fails the migration simply runs again next launch. Worth a line in the log:
             // otherwise the profile silently stays on the old schema and nobody can tell why.
             try { Save(settings); }
-            catch (Exception ex) { AppLog.Write("could not save migrated settings: " + ex.Message); }
+            catch (Exception ex) { AppLog.Write("could not save migrated settings: " + LogSafeException.Describe(ex)); }
         }
 
         return settings;

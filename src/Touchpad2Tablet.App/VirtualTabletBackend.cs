@@ -4,6 +4,7 @@ using System.IO;
 using System.Text.RegularExpressions;
 using Touchpad2Tablet.Core.Hid;
 using Touchpad2Tablet.VirtualTablet;
+using Touchpad2Tablet.Core.Diagnostics;
 
 namespace Touchpad2Tablet.App;
 
@@ -128,7 +129,7 @@ internal sealed class VirtualTabletBackend : IDisposable
         }
         catch (Exception ex)
         {
-            detail = "无法检查虚拟数位板驱动：" + ex.Message;
+            detail = "无法检查虚拟数位板驱动：" + LogSafeException.Describe(ex);
             return false;
         }
     }
@@ -250,8 +251,8 @@ internal sealed class VirtualTabletBackend : IDisposable
         {
             // The message alone is not enough to fix anything: keep the type, and put the whole trace in the log
             // where a maintainer can actually see which call went wrong.
-            Detail = $"启动虚拟数位板失败：{ex.GetType().Name}: {ex.Message}";
-            AppLog.Write("virtual tablet start failed: " + ex);
+            Detail = $"启动虚拟数位板失败：{ex.GetType().Name}: {LogSafeException.Describe(ex)}";
+            AppLog.Write("virtual tablet start failed: " + LogSafeException.Describe(ex));
             Stop();
             return false;
         }
@@ -354,7 +355,7 @@ internal sealed class VirtualTabletBackend : IDisposable
                     }
                     catch (Exception ex)
                     {
-                        AppLog.Write("usbip detach failed (continuing with the listener teardown): " + ex.Message);
+                        AppLog.Write("usbip detach failed (continuing with the listener teardown): " + LogSafeException.Describe(ex));
                     }
                 }
             }

@@ -7,7 +7,17 @@ namespace Touchpad2Tablet.App;
 
 /// <summary>
 /// Small rolling text log so a failed activation can be diagnosed after the fact without a debugger.
-/// Bounded by file size and file count; never logs touch coordinates or foreground application paths.
+///
+/// Bounded by file size (2 MB) and file count (5), rotated daily. The line this replaced claimed it "never logs touch
+/// coordinates or foreground application paths" - both were untrue, and the device interface path was written on every
+/// start while the report promised never to include it. What it actually contains is written down for the reader in
+/// docs/PRIVACY.md ("Logs"), and LogPrivacyPromiseTests keeps the two in step:
+///
+///   - no device interface or instance paths (only whether one is selected),
+///   - no full paths from exceptions or the installer (type, HResult and method instead),
+///   - foreground application names *are* written, per activation, because "which program was in front" is the
+///     question the log exists to answer,
+///   - one pen coordinate per session, and a 20 Hz coordinate trace only with --trace-reports.
 /// </summary>
 internal static class AppLog
 {
