@@ -78,6 +78,12 @@ internal sealed class AppSettings
 
     /// <summary>Zero-based display index used when <see cref="OutputMonitorMode"/> is "index".</summary>
     public int OutputMonitorIndex { get; set; }
+
+    /// <summary>
+    /// The physical rectangle of the chosen display, e.g. "1920,0,2560x1440". The index above is renumbered whenever a
+    /// monitor is unplugged or the primary changes, which used to point a saved profile at a different screen silently.
+    /// </summary>
+    public string OutputMonitorIdentity { get; set; } = string.Empty;
 }
 
 internal static class SettingsStore

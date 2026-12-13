@@ -1607,16 +1607,30 @@ public partial class MainWindow : Window
         {
             _settings.OutputMonitorMode = "index";
             _settings.OutputMonitorIndex = int.TryParse(tag[6..], out var index) ? index : 0;
+
+            // Remember the display itself: the number is renumbered whenever a monitor is unplugged or the primary
+            // changes, and a saved profile used to follow the number to whatever screen took its place.
+            var monitors = MonitorLists();
+            _settings.OutputMonitorIdentity = _settings.OutputMonitorIndex >= 0
+                                             && _settings.OutputMonitorIndex < monitors.Count
+                ? Touchpad2Tablet.Core.Mapping.MonitorIdentity.For(
+                    monitors[_settings.OutputMonitorIndex].X,
+                    monitors[_settings.OutputMonitorIndex].Y,
+                    monitors[_settings.OutputMonitorIndex].Width,
+                    monitors[_settings.OutputMonitorIndex].Height)
+                : string.Empty;
         }
         else
         {
             _settings.OutputMonitorMode = tag;
             _settings.OutputMonitorIndex = 0;
+            _settings.OutputMonitorIdentity = string.Empty;
         }
 
         _monitorLists = null;
         SaveSettings();
-        AppLog.Write($"output monitor: mode={_settings.OutputMonitorMode} index={_settings.OutputMonitorIndex}");
+        AppLog.Write($"output monitor: mode={_settings.OutputMonitorMode} index={_settings.OutputMonitorIndex} "
+            + $"display={(string.IsNullOrEmpty(_settings.OutputMonitorIdentity) ? "<none>" : _settings.OutputMonitorIdentity)}");
         FooterStatus.Text = "输出范围已更新；触摸板的落点会按新的范围重新计算。";
         UpdateAreaPreview();
     }
@@ -2743,13 +2757,13 @@ public partial class MainWindow : Window
         {
             // Whole desktop: spread the range by each display's DIP size, not by raw physical pixels. On a 200%
             // monitor beside a 100% one the old stretch made the same finger travel cover twice the screen distance.
-            var monitors = MonitorLists();
-            if (monitors.Count <= 1)
+            var displayList = MonitorLists();
+            if (displayList.Count <= 1)
                 return (mapped, mapped);
 
             var bounds = PointerInterop.VirtualScreen();
-            var spans = new List<Touchpad2Tablet.Core.Mapping.MonitorSpan>(monitors.Count);
-            foreach (var monitor in monitors)
+            var spans = new List<Touchpad2Tablet.Core.Mapping.MonitorSpan>(displayList.Count);
+            foreach (var monitor in displayList)
                 spans.Add(new Touchpad2Tablet.Core.Mapping.MonitorSpan(monitor.X, monitor.Y, monitor.Width,
                     monitor.Height, monitor.Scale));
 
@@ -2758,7 +2772,33 @@ public partial class MainWindow : Window
         }
 
         var (vx, vy, vw, vh) = PointerInterop.VirtualScreen();
-        var (tx, ty, tw, th) = MonitorTargets.Resolve(mode, _settings.OutputMonitorIndex, MonitorLists());
+        var displays = MonitorLists();
+        var index = _settings.OutputMonitorIndex;
+
+        // The saved number may now name a different screen (a monitor was unplugged, or the primary changed).
+        // Prefer the display itself; say so when the number would have pointed elsewhere.
+        if (displays.Count > 0)
+        {
+            var spans = new List<Touchpad2Tablet.Core.Mapping.MonitorSpan>(displays.Count);
+            foreach (var monitor in displays)
+                spans.Add(new Touchpad2Tablet.Core.Mapping.MonitorSpan(monitor.X, monitor.Y, monitor.Width,
+                    monitor.Height, monitor.Scale));
+
+            var matched = Touchpad2Tablet.Core.Mapping.MonitorIdentity.Match(_settings.OutputMonitorIdentity, spans);
+            if (matched >= 0)
+            {
+                if (matched != index)
+                    AppLog.Write($"output monitor: saved display is now number {matched + 1}, "
+                        + $"not {index + 1}; using the display itself");
+                index = matched;
+            }
+            else if (!string.IsNullOrEmpty(_settings.OutputMonitorIdentity))
+            {
+                AppLog.Write($"output monitor: the saved display is not connected; falling back to number {index + 1}");
+            }
+        }
+
+        var (tx, ty, tw, th) = MonitorTargets.Resolve(mode, index, displays);
 
         var x = ((tx - vx) + (mapped.X * tw)) / Math.Max(1d, vw);
         var y = ((ty - vy) + (mapped.Y * th)) / Math.Max(1d, vh);
