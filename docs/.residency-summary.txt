@@ -1,0 +1,6 @@
+samples: 21  window: 10:13 → 10:33
+first: ws=199.2 priv=125.3 handles=798 threads=41
+peak : ws=242.5 priv=157.8
+tail : ws=232.8 → 232.8  priv=149.6 → 149.6
+tail spread: ws=0.0 MB  handles=0
+tail mean ws=232.8 MB over 10 samples
