@@ -30,7 +30,8 @@ public static class FirstStep
         bool capturing,
         string? foregroundApplication,
         bool tipDownOnContact = true,
-        bool foregroundMatchesRules = false)
+        bool foregroundMatchesRules = false,
+        bool foregroundIsSelf = false)
     {
         if (driverMissing)
         {
@@ -62,6 +63,13 @@ public static class FirstStep
                 null,
                 null,
                 Blocking: false);
+        }
+
+        if (foregroundIsSelf)
+        {
+            return new FirstStepAdvice(
+                "已经准备好了：现在切到 osu! 就会生效（osu! 已在白名单里）。你正看着这个窗口时它按设计不采集。",
+                null, null, Blocking: false);
         }
 
         if (string.IsNullOrWhiteSpace(foregroundApplication))

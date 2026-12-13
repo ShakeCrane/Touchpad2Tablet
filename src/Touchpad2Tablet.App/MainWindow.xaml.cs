@@ -707,7 +707,7 @@ public partial class MainWindow : Window
                 ? "Touchpad2Tablet 设置窗口（当前不匹配任何应用规则）"
                 : $"Touchpad2Tablet 设置窗口 · 上一个程序：{_lastExternalForegroundApplication.DisplayName}"
             : _foregroundApplication is null
-                ? "未识别到前台程序"
+                ? (_foregroundIsSelf ? "本程序窗口（按设计不采集）" : "未识别到前台程序")
                 : $"{_foregroundApplication.DisplayName} · {_foregroundApplication.ExecutablePath ?? "路径不可读"}";
 
         var mappingPaused = _serviceActive && !TouchpadControl.Enabled;
@@ -724,12 +724,19 @@ public partial class MainWindow : Window
 
         ActivationModeSummary.Text = $"当前模式：{mode}";
         ActivationStateText.Text = !_serviceActive
-            ? "当前状态：已暂停（你正在看这个窗口，按设计不采集）"
+            ? (_foregroundIsSelf
+                ? "当前状态：已暂停（你正在看这个窗口，按设计不采集）"
+                : "当前状态：已暂停（当前没有采集）")
             : TouchpadControl.Enabled ? "当前状态：允许工作" : "当前状态：紧急暂停";
         ActivationStateText.Foreground = _serviceActive ? OkTextBrush : PauseTextBrush;
 
         if (!_serviceActive)
-            ServiceStatusText.Text = "后台驻留正常。你正看着这个窗口，所以按设计暂停了；切到 osu! 就会自动开始。";
+        {
+            // Only say "you are looking at this window" when that is actually what the detector reported.
+            ServiceStatusText.Text = _foregroundIsSelf
+                ? "后台驻留正常。你正看着这个窗口，所以按设计暂停了；切到 osu! 就会自动开始。"
+                : "后台驻留正常。当前没有在采集（没有读到前台程序，或前台不在白名单里）；切到 osu! 就会开始。";
+        }
         else if (!TouchpadControl.Enabled)
             ServiceStatusText.Text = "已紧急暂停映射（Ctrl+Alt+F12 再按一次恢复）。";
         else if (SelectedDevice is null)
@@ -772,7 +779,13 @@ public partial class MainWindow : Window
 
         var name = _foregroundApplication?.DisplayName;
         if (string.IsNullOrEmpty(name))
+        {
+            // "未识别" next to a body that says "你正看着这个窗口" reads like two different problems.
+            if (_foregroundIsSelf)
+                return whitelist ? "白名单模式 · 本程序窗口在前台" : "黑名单模式 · 本程序窗口在前台";
+
             return whitelist ? "白名单模式 · 未识别前台程序" : "黑名单模式 · 未识别前台程序";
+        }
 
         return whitelist
             ? (_serviceActive ? $"白名单命中：{name}" : $"白名单未命中：{name}")
@@ -3819,6 +3832,7 @@ public partial class MainWindow : Window
         enumerationRan: _devicesEnumerated,
         capturing: _serviceActive && _receiver is not null,
         foregroundApplication: (_foregroundApplication ?? _lastExternalForegroundApplication)?.ProcessName,
+        foregroundIsSelf: _foregroundIsSelf,
         tipDownOnContact: _settings.TipDownOnContact,
         foregroundMatchesRules: _foregroundApplication is not null
             && ActivationPolicy.ShouldActivate(_settings.ActivationMode, _foregroundApplication.ProcessName,
