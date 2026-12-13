@@ -62,7 +62,9 @@ public static class FirstStep
         bool foregroundIsSelf = false,
         bool deviceRemoved = false,
         bool osuInWhitelist = true,
-        string? foregroundPath = null)
+        string? foregroundPath = null,
+        bool modeAllowsActivation = true,
+        string? activationModeLabel = null)
     {
         // A detached pad outranks everything else: the rest of the advice assumes a pad that can report.
         if (deviceRemoved)
@@ -118,8 +120,19 @@ public static class FirstStep
 
         if (foregroundIsSelf)
         {
+            // Whether switching to the game helps depends on the working timing; under "always off" or a blacklist it
+            // does not happen at all. Saying "it will work" there was the same kind of guess as the whitelist one.
+            if (!modeAllowsActivation)
+            {
+                var mode = activationModeLabel is { Length: > 0 } label ? label : "现在这一档";
+                return new FirstStepAdvice(
+                    $"现在不会自动工作：当前「工作时机」是「{mode}」。要让它只在 osu! 里工作时，"
+                    + "把「工作时机」改成「程序白名单」。",
+                    OpenAdvanced, "改工作时机", Blocking: true);
+            }
+
             return new FirstStepAdvice(
-                "已经准备好了：现在切到 osu! 就会生效（osu! 已在白名单里）。你正看着这个窗口时它按设计不采集。",
+                "已经准备好了：现在切到 osu! 就会生效（osu! 已在白名单里）。你正看着这个窗口时，它按设计不采集。",
                 null, null, Blocking: false);
         }
 

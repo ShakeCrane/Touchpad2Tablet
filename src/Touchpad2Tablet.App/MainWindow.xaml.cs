@@ -958,6 +958,20 @@ public partial class MainWindow : Window
     /// One short line for the header: which rule decided the current state. Reads the same state the
     /// service uses, so the header can never claim something the output path is not doing.
     /// </summary>
+
+    /// <summary>The working timing in the player's words, for sentences that have to name it.</summary>
+    private string DescribeActivationMode()
+    {
+        var mode = ActivationPolicy.Normalize(_settings.ActivationMode);
+        if (string.Equals(mode, ActivationPolicy.AlwaysOff, StringComparison.OrdinalIgnoreCase))
+            return "总是关闭";
+        if (string.Equals(mode, ActivationPolicy.AlwaysOn, StringComparison.OrdinalIgnoreCase))
+            return "总是开启";
+        if (string.Equals(mode, ActivationPolicy.Blacklist, StringComparison.OrdinalIgnoreCase))
+            return "程序黑名单";
+        return "程序白名单";
+    }
+
     private string DescribeActivationReason()
     {
         var mode = _settings.ActivationMode;
@@ -4337,6 +4351,8 @@ public partial class MainWindow : Window
         capturing: _serviceActive && _receiver is not null,
         foregroundApplication: (_foregroundApplication ?? _lastExternalForegroundApplication)?.ProcessName,
         foregroundPath: (_foregroundApplication ?? _lastExternalForegroundApplication)?.ExecutablePath,
+        modeAllowsActivation: ActivationPolicy.Normalize(_settings.ActivationMode) is not ("AlwaysOff" or "Blacklist"),
+        activationModeLabel: DescribeActivationMode(),
         foregroundIsSelf: _foregroundIsSelf,
         deviceRemoved: _deviceRemoved,
         osuInWhitelist: _settings.WhitelistApplications.Any(entry =>
