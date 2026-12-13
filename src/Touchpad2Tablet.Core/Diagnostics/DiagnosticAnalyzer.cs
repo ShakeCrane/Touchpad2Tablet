@@ -267,7 +267,7 @@ public static class DiagnosticAnalyzer
                 : "没有可用的 Precision Touchpad：最近一次枚举里被拒的第一个原因是「" + facts.FirstRejectionReason
                   + "」。" + TouchpadAdvice.Check;
             findings.Add(new(High, "no-touchpad", reason + (facts.DevicesRejected > 0
-                ? $"（共 {facts.DevicesRejected} 个 设备项被系统拒绝，明细见 discovery.rejected）"
+                ? $"（共 {facts.DevicesRejected} 个 设备项被系统拒绝）"
                 : ""), Actions.RescanDevices));
         }
 
@@ -374,7 +374,7 @@ public static class DiagnosticAnalyzer
         if (facts.SampleStale)
         {
             findings.Add(new(Medium, "stale-sample",
-                "lastPublished 来自已结束的会话：它描述的是过去，不是当前状态。"));
+                "这条数据是上一次运行留下的，不代表现在。"));
         }
 
         // The filter only matters for the virtual tablet backend, and only when input is actually being

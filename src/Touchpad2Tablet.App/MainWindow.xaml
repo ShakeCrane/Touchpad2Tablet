@@ -132,7 +132,7 @@
                                 <TextBlock Text="还差一步：安装虚拟数位板驱动" FontWeight="SemiBold"
                                            Foreground="{StaticResource WarnInk}"/>
                                 <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0" TextWrapping="Wrap"
-                                           Text="虚拟数位板需要一次管理员授权来安装驱动。装完 osu! 才能收到笔输入；不装也能看到触点，但游戏里没反应。它不读游戏内存、不改游戏文件，不会被当成作弊。想让 lazer 的 Tablet 区域设置生效，才必须选这个后端。"/>
+                                               Text="虚拟数位板要装一次驱动（会请求一次管理员授权）。不装：触摸板能看到触点，但游戏里一点反应都没有。装好之后，lazer 的 Tablet 区域设置才会生效；只有选虚拟数位板时这一项才有意义。它不读游戏内存、不改游戏文件。"/>
                                 <DockPanel LastChildFill="False" Margin="0,12,0,0">
                                     <Button x:Name="InstallDriverButton" DockPanel.Dock="Left"
                                             Content="安装驱动" Style="{StaticResource PrimaryButton}"
@@ -153,7 +153,7 @@
                                 <StackPanel>
                                     <TextBlock Text="推荐设置" Style="{StaticResource PageTitle}"/>
                                     <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0" TextWrapping="Wrap"
-                                               Text="只在游戏里生效、映射整块触摸板、清除旋转与反转、过滤触摸板自身的相对移动；驱动装好时用虚拟数位板。只改这些，别的一概不动。"/>
+                                               Text="只在游戏里生效、映射整块触摸板、清除旋转与反转、过滤触摸板自身的相对鼠标移动；驱动装好时用虚拟数位板。只改这些，别的一概不动。"/>
                                 </StackPanel>
                             </DockPanel>
                         </Border>
@@ -651,7 +651,7 @@
                                           Content="过滤触摸板自身的相对鼠标移动（避免双重输入）"
                                           Click="OutputOption_Changed"/>
                                 <TextBlock Style="{StaticResource Hint}" Margin="0,12,0,0"
-                                           Text="触摸板没有悬停状态：手指一落下就算接触。勾选“按下笔尖”时每次触摸都会点击，移动光标等于按住左键拖拽（osu! 内可正常击打，菜单里会拖动滑块）；不勾选时只移动不点击，适合键盘击打、仅需绝对定位的玩法，这也是默认值。过滤只作用于本软件工作期间的触点，不会拦截实体鼠标或其他数位板。"/>
+                                               Text="触摸板没有「悬停」：手指一放上去就是接触。勾选「单指接触时按下笔尖」后，每次接触都等于按住左键——在 osu! 里能点击，但在菜单里会拖动滑块。不勾选（默认）就只移动、不点击，适合键盘击打、笔只负责瞄准的玩法。上面那个鼠标过滤只管本软件采集期间的触摸板，不碰实体鼠标的按键。"/>
                             </StackPanel>
                         </Border>
 
