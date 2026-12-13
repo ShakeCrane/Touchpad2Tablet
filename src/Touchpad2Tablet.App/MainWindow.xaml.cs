@@ -1573,8 +1573,8 @@ public partial class MainWindow : Window
         }
 
         BackendDetailText.Text = VirtualTabletBackend.TryCheckDriver(out var detail)
-            ? "虚拟数位板驱动可用：激活时会临时挂载一块 8 字节报告的虚拟笔数位板，lazer 可识别并按你的区域/旋转设置工作；"
-              + "失活立即卸载，桌面不受影响。"
+            ? "虚拟数位板驱动可用：激活时会临时连上一块 8 字节报告的虚拟笔数位板，lazer 可识别并按你的区域/旋转设置工作；"
+              + "停止工作时立即断开，桌面不受影响。"
             : detail;
     }
 
@@ -3934,7 +3934,7 @@ public partial class MainWindow : Window
         if (_tablet is { IsRunning: true } tablet)
         {
             VMultiStatusText.Text = "虚拟数位板已连上";
-            VMultiDetailText.Text = tablet.Detail + " VMulti 作为备用后端保留，切回后此处会显示它的状态。";
+            VMultiDetailText.Text = tablet.Detail + " VMulti 作为备用输出方式保留，切回后此处会显示它的状态。";
             InstallVMultiButton.IsEnabled = false;
             return;
         }
@@ -4315,7 +4315,7 @@ public partial class MainWindow : Window
             var installed = !(VirtualTabletBackend.ClientPath is null || VirtualTabletBackend.DriverUnresponsive);
                 FooterStatus.Text = installed
                     ? "驱动已安装。现在切到 osu! 试一次；游戏里仍没反应就按托盘「退出」再打开本程序（一般不用重启电脑）。"
-                    : "驱动安装未完成，可以重试，或先用 VMulti 后端。";
+                    : "驱动安装未完成，可以重试，或先用 虚拟笔。";
                 AppLog.Write(installed
                     ? "driver install finished: usbip client found"
                     : "driver install finished but the usbip client is still missing");
@@ -4354,7 +4354,7 @@ public partial class MainWindow : Window
         BackendCombo.SelectedValue = "vmulti";
         UpdateDriverPrompt();
         UpdateChecklist(force: true);
-        FooterStatus.Text = "已改用 VMulti 后端（无需驱动，但 lazer 的 Tablet 设置不可用）。";
+        FooterStatus.Text = "已改用 虚拟笔（无需驱动，但 lazer 的 Tablet 设置不可用）。";
 
         if (_serviceActive)
         {
@@ -4408,7 +4408,7 @@ public partial class MainWindow : Window
         if (!string.Equals(_settings.OutputBackend, backend, StringComparison.OrdinalIgnoreCase))
         {
             _settings.OutputBackend = backend;
-            changes.Add($"输出后端切到{(backend == "tablet" ? "虚拟数位板" : "VMulti")}");
+            changes.Add($"输出方式切到{(backend == "tablet" ? "虚拟数位板" : "VMulti")}");
         }
 
         if (_settings.AreaLeft != RecommendedSettings.AreaLeft

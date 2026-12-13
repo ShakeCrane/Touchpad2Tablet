@@ -60,7 +60,7 @@ public static class FirstStep
         if (backendIsTablet && foregroundApplication is { } game && IsStable(game))
         {
             return new FirstStepAdvice(
-                "前台是 osu!stable，它不认虚拟数位板：现在笔有输出，但 stable 收不到。请到「高级设置」把后端换成"
+                "前台是 osu!stable，它不认虚拟数位板：现在笔有输出，但 stable 收不到。请到「高级设置」把输出方式选成"
                 + "「VMulti 虚拟笔」；虚拟数位板只有 lazer（或支持数位板的程序）才用得上。",
                 Actions.SwitchToVirtualPen, "切到 VMulti 虚拟笔", Blocking: true);
         }
@@ -71,7 +71,7 @@ public static class FirstStep
             return new FirstStepAdvice(
                 backendIsTablet
                     ? "先装驱动：" + DriverAdvice.Install + "装完回来打开游戏就生效。"
-                    : "当前是虚拟笔后端，但它的驱动还没装：现在进游戏同样不会有笔。到「高级设置」里点「下载并安装 VMulti」（同样要一次管理员授权），安完回来就能用。",
+                    : "当前是虚拟笔，但它的驱动还没装：现在进游戏同样不会有笔。到「高级设置」里点「下载并安装 VMulti」（同样要一次管理员授权），安完回来就能用。",
                 backendIsTablet ? InstallDriver : OpenAdvanced,
                 backendIsTablet ? "安装驱动" : "打开高级设置",
                 Blocking: true);

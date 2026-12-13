@@ -333,7 +333,7 @@ public static class DiagnosticAnalyzer
             // A clean machine gets here: the default backend is the virtual tablet and nothing is installed yet.
             // The page already said "one step left"; the report has to say it too.
             findings.Add(new(High, "driver-missing",
-                "选了虚拟数位板后端，但本机没有 USB/IP 客户端驱动：" + DriverAdvice.Consequence
+                "选了虚拟数位板，但本机没有 USB/IP 客户端驱动：" + DriverAdvice.Consequence
                 + DriverAdvice.Install,
                 Actions.SwitchToTablet));
         }
@@ -344,7 +344,7 @@ public static class DiagnosticAnalyzer
                  && !facts.VirtualTabletRunning)
         {
             findings.Add(new(Medium, "tablet-not-mounted",
-                "后端选了虚拟数位板，但它此刻没有挂载：游戏里不会出现 Tablet 设备。", Actions.SwitchToVirtualPen));
+                "输出方式选了虚拟数位板，但它此刻没有连上：游戏里不会出现 Tablet 设备。", Actions.SwitchToVirtualPen));
         }
 
         // Capturing with nothing to write to: the session looks alive but no pen can move. The page said so, the
@@ -352,7 +352,7 @@ public static class DiagnosticAnalyzer
         if (facts.Capturing && !facts.TestListening && !facts.OutputConnected)
         {
             findings.Add(new(Medium, "output-not-connected",
-                "在采集，但输出没有连上：笔不会动。点「刷新并重连」，或改用另一个后端。"));
+                "在采集，但输出没有连上：笔不会动。点「刷新并重连」，或改用另一个输出方式。"));
         }
 
         // A device that vanished mid-session is a different problem from a device that never existed.
@@ -394,7 +394,7 @@ public static class DiagnosticAnalyzer
             && !string.Equals(facts.EffectiveBackend, facts.OutputBackend, StringComparison.OrdinalIgnoreCase))
         {
             findings.Add(new(Info, "backend-fallback",
-                $"配置的后端是「{facts.OutputBackend}」，当前实际使用「{facts.EffectiveBackend}」"
+                $"配置的输出方式是「{facts.OutputBackend}」，当前实际使用「{facts.EffectiveBackend}」"
                 + "（临时降级，配置未被改写；恢复后会自动切回）。"));
         }
 

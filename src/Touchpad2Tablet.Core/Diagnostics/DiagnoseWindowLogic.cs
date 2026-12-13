@@ -41,7 +41,7 @@ public static class DiagnoseWindowLogic
         }
 
         return ($"30 秒内收到 {outcome.Frames} 帧，其中 {outcome.WithContact} 帧带触点："
-                + "输入链路正常，问题应在游戏侧（后端 / 映射 / 过滤）。",
+                + "输入链路正常，问题应在游戏侧（输出方式 / 映射 / 过滤）。",
             "diagnose-link-ok",
             DiagnosticAnalyzer.Info);
     }
