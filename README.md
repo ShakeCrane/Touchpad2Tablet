@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| 版本 | **v1.15.38**（安装程序 + 虚拟数位板后端；详见发布页） |
+| 版本 | **v1.15.39**（安装程序 + 虚拟数位板后端；详见发布页） |
 | 平台 | Windows 10 / 11 x64（Windows 11 26200 实测） |
 | 运行方式 | 单文件自包含 exe，无需安装 .NET；日常使用不需要管理员权限 |
 | 许可 | **MIT**，免费开源；第三方组件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
@@ -337,6 +337,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 
 ## 发布说明（按版本）
 
+- [docs/RELEASE-NOTES-v1.15.39.md](docs/RELEASE-NOTES-v1.15.39.md) — 后端回退锁能自己解开了
 - [docs/RELEASE-NOTES-v1.15.38.md](docs/RELEASE-NOTES-v1.15.38.md) — 回归评审：最近几版互相拆台的六处一次修掉
 - [docs/RELEASE-NOTES-v1.15.37.md](docs/RELEASE-NOTES-v1.15.37.md) — 「应用推荐设置」不再把玩家推进一条回不去的第一屏
 - [docs/RELEASE-NOTES-v1.15.36.md](docs/RELEASE-NOTES-v1.15.36.md) — 首屏那个「安装驱动」以前是死键
