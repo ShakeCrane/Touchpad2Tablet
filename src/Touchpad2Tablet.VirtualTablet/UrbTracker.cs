@@ -33,15 +33,35 @@ public sealed class UrbTracker
         }
     }
 
+    /// <summary>
+    /// How many waiting URBs are kept. A real HID client keeps one interrupt IN in flight, so this is far above any
+    /// legitimate use; it exists so a misbehaving client cannot grow this table without limit.
+    /// </summary>
+    public const int MaxPending = 64;
+
+    /// <summary>True once the table is full: the caller should refuse the submission instead of queueing more.</summary>
+    public bool IsFull
+    {
+        get
+        {
+            lock (_gate)
+                return _bySequence.Count >= MaxPending;
+        }
+    }
+
     /// <summary>Records a newly submitted URB. A repeated sequence number replaces the older entry.</summary>
-    public void Add(PendingUrb urb)
+    /// <returns>False when the table is full and the URB was not recorded.</returns>
+    public bool Add(PendingUrb urb)
     {
         lock (_gate)
         {
             if (_bySequence.Remove(urb.SequenceNumber, out var existing))
                 _order.Remove(existing);
+            else if (_bySequence.Count >= MaxPending)
+                return false;
 
             _bySequence[urb.SequenceNumber] = _order.AddLast(urb);
+            return true;
         }
     }
 

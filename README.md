@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| 版本 | **v1.15.7**（安装程序 + 虚拟数位板后端；详见发布页） |
+| 版本 | **v1.15.8**（安装程序 + 虚拟数位板后端；详见发布页） |
 | 平台 | Windows 10 / 11 x64（Windows 11 26200 实测） |
 | 运行方式 | 单文件自包含 exe，无需安装 .NET；日常使用不需要管理员权限 |
 | 许可 | **MIT**，免费开源；第三方组件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
@@ -330,6 +330,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 
 ## 发布说明（按版本）
 
+- [docs/RELEASE-NOTES-v1.15.8.md](docs/RELEASE-NOTES-v1.15.8.md) — 挂起 URB 表加上防御性上限（异常客户端不能无限排队）
 - [docs/RELEASE-NOTES-v1.15.7.md](docs/RELEASE-NOTES-v1.15.7.md) — 解码路径：轴表只走一遍、按钮缓冲只分配一次
 - [docs/RELEASE-NOTES-v1.15.6.md](docs/RELEASE-NOTES-v1.15.6.md) — "驱动装了吗"不再每 2 秒探测文件系统
 - [docs/RELEASE-NOTES-v1.15.5.md](docs/RELEASE-NOTES-v1.15.5.md) — 拔线后的重连探测移出 UI 线程
