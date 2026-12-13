@@ -17,7 +17,7 @@ external tablet are completely unaffected.
 
 | | |
 |---|---|
-| Version | **v1.15.26** (installer plus the virtual tablet backend; see the release page) |
+| Version | **v1.15.27** (installer plus the virtual tablet backend; see the release page) |
 | Platform | Windows 10 / 11 x64 (verified on Windows 11 26200) |
 | Distribution | Single self-contained exe; no .NET install; no admin rights for normal use |
 | Licence | **MIT**, free and open source; third-party notices in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
@@ -92,11 +92,17 @@ unmounts the virtual device immediately.
 ## Screens
 
 Dark, card-based, organised around one question: what is happening right now (working or not, why,
-which backend, which device).
+which backend, which device). There are four pages:
 
-| Mapping area (live preview) | Pen output (backend and click behaviour) |
+| Page | What it holds |
 |---|---|
-| ![Mapping area](docs/ui/new-1-转换范围.png) | ![Pen output](docs/ui/new-3-笔输出.png) |
+| Start | the current state, the one thing to do next, the device list, and the touch test |
+| Feel | mapping area with live preview, alignment presets, click behaviour, pen pressure |
+| Advanced | backend choice, activation rules, native-mouse filter, hotkey, autostart |
+| Diagnostics | touch canvas, check results, and the JSON report |
+
+The screenshots under `docs/ui/` are from an older five-page build; [docs/ui/README.md](docs/ui/README.md) says
+which of them still describe the current window.
 
 More in [docs/ui/README.md](docs/ui/README.md).
 
