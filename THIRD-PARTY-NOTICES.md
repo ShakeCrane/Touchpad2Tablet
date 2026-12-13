@@ -22,7 +22,7 @@ The submodule stays in the tree as the record of exactly which upstream commit t
 LGPL text that ships with the release. Building this repository does not need the submodule; producing a
 release does, because the licence file is copied from it.
 
-The LGPL license text is retained in the submodule at upstream/LICENSE. The third-party backend is kept separate from the original Touchpad2Tablet application code. The rest of Touchpad2Tablet remains under the repository's MIT License.
+The LGPL license text is kept in this repository as third_party/OTD-TouchPad-Support-LGPL-3.0.txt and ships with every release, so the licence obligation does not depend on the submodule being initialised. The same text is also present in the submodule at upstream/LICENSE. The third-party backend is kept separate from the original Touchpad2Tablet application code. The rest of Touchpad2Tablet remains under the repository's MIT License.
 
 ## HidSharp — HID device I/O
 
