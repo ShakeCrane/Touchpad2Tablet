@@ -85,6 +85,24 @@
 tools\residency-sample.ps1 60 <pid>
 ```
 
+## 3.46 长跑负载：v1.15.3–v1.15.8 去掉的五处常驻开销
+
+这一组改动的共同点是**当场看不出差别，跑几小时才显出差别**。逐条记录，便于以后回看为什么这么写。
+
+| # | 位置 | 改前 | 改后 | 为什么值得改 |
+|---|---|---|---|---|
+| 1 | `UpdateActivationStatus` | 短路条件 `current == _renderedStatus && SelectedDevice is not null`——**没有识别到触摸板时永不短路** | 设备名并入快照比较 | "没识别到触摸板"正是挂机几小时的状态，4 Hz 全量重绘 |
+| 2 | `UpdateChecklist` | `ForeignPen = FindForeignPen()` 在"有没有变化"比较**之前**执行，是 SetupAPI 全量 HID 枚举 | 比较之后再枚举 | 每秒被问 4 次，等于每秒 4 次全量枚举 |
+| 3 | `--trace-reports` 的 `out of range` 行 | **每个空帧写一行**（静止手指持续产生空帧），同步落盘 | 1 秒一次（`Interlocked.CompareExchange`，无锁） | 100+ 行/秒的同步写 + 进程级锁 |
+| 4 | `AppLog.Write` | 同步 open/append/close，进程级锁，**帧线程与 UI 线程共用** | 入队（有界 2000 行）+ 后台单线程 500 ms 批量落盘 | 帧线程会继承 UI 那一刻的磁盘延迟（杀毒、轮转） |
+| 5 | 拔线后的重连探测 | 每 2 秒在 **UI 线程**做完整 `TouchpadNative.Enumerate()` | `Task.Run` 探测，只有找到设备才 `BeginInvoke` 回 UI | "插着不在"几小时 = 几小时里每 2 秒卡一下 |
+| 6 | `VirtualTabletBackend.ClientPath` | 每次问都读环境变量 + 两次 `File.Exists`，而每 2 秒被问 4~5 次 | 缓存，安装后 `ForgetClientPath()` 失效 | 每 2 秒 15 次文件探测 |
+| 7 | `Decode` | 每报告走三遍轴表（嵌套 LINQ）+ 每槽 `new ushort[128]` | 轴表一次取全，缓冲每报告复用 | 每帧都发生 |
+
+**验证方式**：单元测试守住"写法没退回去"（`LongRunLoadTests`、`LogBufferTests`、`RecoveryProbeThreadingTests`、
+`ClientPathCacheTests`、`DecodeAllocationTests`、`UrbTrackerLimitTests`），而不是靠计时——
+这些改动的收益是"不卡"，而"不卡"没有稳定的可测数字。
+
 ## 3.5 体积与内存（v1.8.76 实测）
 
 | 项 | 数值 | 说明 |
