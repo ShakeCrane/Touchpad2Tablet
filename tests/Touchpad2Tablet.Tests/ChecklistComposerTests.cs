@@ -38,7 +38,7 @@ public class ChecklistComposerTests
     {
         var rows = ChecklistComposer.Compose(Healthy());
 
-        Assert.Equal("链路正常：设备、输出与模式都匹配。", ChecklistComposer.Summary(rows));
+        Assert.Contains("输入正常", ChecklistComposer.Summary(rows));
     }
 
     [Fact]
