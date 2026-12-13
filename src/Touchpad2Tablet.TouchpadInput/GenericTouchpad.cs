@@ -416,20 +416,26 @@ public static partial class TouchpadNative
         // One pass over the descriptor per report: the axes never change after enumeration, and this used to walk
         // the whole axis list (with its nested field predicates) three times for every frame.
         var allSlots = Slots(d).ToList();
-        var slotReportIds = allSlots.Select(slot => slot.ReportId).Distinct().ToList();
-        var slots = allSlots.Where(x => x.ReportId == raw[0]).ToList();
+        var slotReportIds = allSlots.Select(slot => slot.ReportId).ToList();
+
+        // The matching rule lives in SlotSelector so it can be tested without a touchpad. It is exactly the rule that
+        // broke on composite devices (a mouse collection in the same HID descriptor declares a second report id).
+        var match = SlotSelector.Decide(slotReportIds, raw.Length > 0 ? raw[0] : null);
+
+        var slots = match.Kind == SlotMatch.Direct
+            ? allSlots.Where(x => x.ReportId == match.ReportId).ToList()
+            : new List<TouchpadDevice.Axis>();
         var report = raw;
 
-        if (slots.Count == 0 && slotReportIds.Count == 1)
+        if (match.Kind == SlotMatch.Prepend)
         {
             // The buffer carries no report-id byte even though the descriptor declares one. Filtering the
             // slots was not enough: every HidP call below would then read the buffer at the wrong offset.
             // Prepend the id and decode against that copy.
-            var onlyId = slotReportIds[0];
             report = new byte[raw.Length + 1];
-            report[0] = onlyId;
+            report[0] = match.ReportId;
             Buffer.BlockCopy(raw, 0, report, 1, raw.Length);
-            slots = allSlots.Where(x => x.ReportId == onlyId).ToList();
+            slots = allSlots.Where(x => x.ReportId == match.ReportId).ToList();
             if (slots.Count > 0)
                 d.DecodeReportIds++;
         }
