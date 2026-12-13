@@ -4,7 +4,8 @@ using Touchpad2Tablet.Core.Input;
 namespace Touchpad2Tablet.App;
 
 /// <summary>One monitor in virtual-screen coordinates, as the pen mapping needs it.</summary>
-internal readonly record struct MonitorTarget(int X, int Y, int Width, int Height, bool IsPrimary, string Name)
+internal readonly record struct MonitorTarget(int X, int Y, int Width, int Height, bool IsPrimary,
+    string Name, double Scale)
 {
     public double Aspect => Height <= 0 ? 16d / 9d : Width / (double)Height;
 }
@@ -16,6 +17,29 @@ internal readonly record struct MonitorTarget(int X, int Y, int Width, int Heigh
 internal static class MonitorTargets
 {
     private const uint MonitorInfoPrimary = 0x00000001;
+
+    /// <summary>
+    /// Effective scale of one display (1.0 at 96 DPI, 2.0 at 192). Mixed-DPI layouts need it to spread the pen range
+    /// by DIP size instead of by raw pixels.
+    /// </summary>
+    private static double ScaleOf(IntPtr monitor)
+    {
+        try
+        {
+            if (GetDpiForMonitor(monitor, 0 /* MDT_EFFECTIVE_DPI */, out var dpiX, out _) == 0 && dpiX > 0)
+                return dpiX / 96d;
+        }
+        catch
+        {
+            // the shcore entry point is missing before Windows 8.1
+        }
+
+        return 1d;
+    }
+
+    [DllImport("shcore.dll")]
+    private static extern int GetDpiForMonitor(IntPtr monitor, int dpiType, out uint dpiX, out uint dpiY);
+
 
     public static IReadOnlyList<MonitorTarget> Enumerate()
     {
@@ -38,7 +62,8 @@ internal static class MonitorTargets
                     bounds.Right - bounds.Left,
                     bounds.Bottom - bounds.Top,
                     (info.Flags & MonitorInfoPrimary) != 0,
-                    name));
+                    name,
+                    ScaleOf(monitor)));
                 return true;
             }, IntPtr.Zero);
         }
@@ -50,7 +75,7 @@ internal static class MonitorTargets
         if (targets.Count == 0)
         {
             var (x, y, width, height) = PointerInterop.VirtualScreen();
-            targets.Add(new MonitorTarget(x, y, width, height, true, "主显示器"));
+            targets.Add(new MonitorTarget(x, y, width, height, true, "主显示器", 1d));
         }
 
         // Primary first, then left-to-right by position.
