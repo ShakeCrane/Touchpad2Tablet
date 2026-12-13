@@ -26,12 +26,12 @@
 | A10 | usbip 挂载/卸载可重复 | 10 轮**独立探针进程**的 attach/detach 全过，结束后无 `usbip` 进程、3240 无监听。**不含**应用进程内的反复挂载 | `tools\soak-attach.ps1 10` |
 | A11 | 反复刷新设备列表未检出泄漏 | 20 次刷新：净 **−7** 句柄（脚本判据：增量 ≤ 100 即 PASS，仅前后各一次快照，无趋势拟合）。更强的证据见 `docs/ACCEPTANCE.md` 的 60 分钟空转采样（句柄 780/36/50 不变） | `tools\leak-check.ps1` |
 | A12 | 反复开始/停止只读会话未检出明显泄漏 | 8 次循环：**+7 … +17**（≈1–2/次；脚本判据是合计 ≤ 64）。**只覆盖 output=False 的只读会话**，不覆盖数位板挂载/卸载会话 | `tools\session-cycle.ps1` |
-| A13 | 单元测试 **469** 例全通过 | `已通过! - 失败: 0，通过: 328`（2026-12-12，v1.8.52 树） | `tools\build-all.ps1` |
+| A13 | 单元测试 **473** 例全通过 | `已通过! - 失败: 0，通过: 328`（2026-12-12，v1.8.52 树） | `tools\build-all.ps1` |
 | A14 | 日志轮转真的生效，且文件数不超出上限 | 把当日日志填到 2,119,402 字节后触发一次写入：生成 1 个归档、当日文件重新从 998 字节开始，目录内 **5 个** `app-*.log` | `tools\log-rotation-test.ps1 [-Exe <path>]` |
 | A15 | 应用**自身**能反复挂载/卸载虚拟数位板 | **12 轮**"游戏获得焦点→挂载 / 切回→卸载"全部成功（12 attach / 12 detach），结束后无挂载设备、3240 无监听。句柄序列：挂载后 891→967（第 8 轮）后回落到 913，再 913→946；卸载后 835–969 之间往复。**有周期性回收、无单调增长**，但 N=12 只能说明"没有快速泄漏" | `tools\app-cycle-test.ps1 -Cycles 12` |
 | A16 | 一条命令跑完 10 项自检 | 8 个探针 + 2 项文档检查逐条 PASS，退出码 0 | `tools\self-check.ps1` |
 | A17 | 首屏那"一句话"必定是报告 `verdict[]` 里的一条 | 两条路径共用同一个 `BuildLiveFacts()` 与同一个分析器；"取哪一条"抽成 `DiagnosticAnalyzer.TopForHint`，并由 3 个单测守卫（含"info 永不占据首屏""按报告顺序取第一条 High/Medium"） | `dotnet test`（`DiagnosticAnalyzerTests`） |
-| A18 | 每帧端到端成本远低于设备上报间隔 | **空闲**（v1.8.52 复核）：`2000 frames in 0.04s = 46961 frames/s, p50=14.1us p95=19.3us`（8 ms 间隔的 **415 倍**余量；v1.8.29 首测为 55415 帧/秒 / p95 16.6µs，同一量级）；**游戏运行中**（游戏在该次扫描期间消耗 953 ms CPU）：`50788 frames/s, p50=12.3us p95=22.2us`（**360 倍**余量）。两者都走真实描述符 + 生产解码/映射/写入 | `Touchpad2Tablet.Diagnostics.exe frame-pipeline rate`、`tools\rate-under-load.ps1` |
+| A18 | 每帧端到端成本远低于设备上报间隔 | **空闲**（v1.8.52 复核）：`2000 frames in 0.04s = 47361 frames/s, p50=14.1us p95=19.3us`（8 ms 间隔的 **415 倍**余量；v1.8.29 首测为 55415 帧/秒 / p95 16.6µs，同一量级）；**游戏运行中**（游戏在该次扫描期间消耗 953 ms CPU）：`50788 frames/s, p50=12.3us p95=22.2us`（**360 倍**余量）。两者都走真实描述符 + 生产解码/映射/写入 | `Touchpad2Tablet.Diagnostics.exe frame-pipeline rate`、`tools\rate-under-load.ps1` |
 | A19 | 切换后端时的中断时长 | 采集运行中切换（AlwaysOn + 无游戏）：**切到虚拟数位板**日志间隔 **388 / 362 ms**，**切回虚拟笔** 50 / 49 ms（两组来回各两次）。壁钟时间更长是因为脚本的界面操作与 100 ms 轮询，以上数字取自日志时间戳 | `tools\backend-switch-test.ps1` |
 
 > 所有时序类数字的条件与判读方式集中在 [TIMINGS.md](TIMINGS.md)，避免不同条件之间被直接比较。
@@ -142,6 +142,7 @@
 | A124 | 安装包只装给当前用户；升级证据脚本不再写过期版本号；68 个工具脚本纳入解析检查 | 安装/升级评审剩下三条：①`.iss` 允许"为所有用户安装"，而**所有状态都是按用户存的**（`%LOCALAPPDATA%`、HKCU 启动项、HKCU 卸载登记）——all-users 会让一半状态落在管理员账户、一半落在用户账户，第二个用户还会继续启动一个已删除的副本；现在 `PrivilegesRequiredOverridesAllowed=commandline`（向导不再提供，命令行的 `/CURRENTUSER`、`/ALLUSERS` 仍可用）。②`upgrade-install-test.ps1` 断言 `$newApp -like '1.8.*'`，**每个后续版本都会失败**——改为从 csproj 读当前版本。③新增 `tools\tools-parse-check.ps1`：用 PowerShell 解析器检查 **68 个脚本**全部可解析（4 个新测试守住） | `tools\tools-parse-check.ps1`、`dotnet test`（`PackagingConsistencyTests`） |
 | A125 | 日志能回答"光标不动"最要紧的那两个问题了 | 支援评审逐条核对 70 条日志行，结论是**分不清"触摸板一条都没报"和"报了很多条但一条都没解出来"**，而且"白名单为什么没命中"只写在界面上、从不进日志。已修三处：①`stats:` 行加入 **`raw=`（设备上报数）与 `decoded=`**，并**取消"帧数没变就提前 return"**——零帧会话以前一行都不写，而零帧正是要查的会话；②`EvaluateActivationState` 在状态**变化时**写一条 `activation: -> active|inactive mode= fg= self= suspended= whitelist= reason=`；③`capture stop` 行在**清零之前**写出 `longestGap`/`slowWrites`/`raw`（以前清零后才写，停止后再生成的报告一律显示 0）。实测：触点测试期间每 2 秒一条 `stats: raw=0 frames=0 …`——以前这里是全空白。4 个测试 | `dotnet test`（`LogDiagnosabilityTests`）、`tools\log-exercise.ps1` 实测 |
 | A126 | 日志补上三处"支援时缺了就没法判断"的信息 | ①时间戳只有 `HH:mm:ss.fff`，跨午夜的日志无法拼接（队列里的行可能落进次日文件）——改为带日期；②虚拟数位板的 16 深队列**满了丢最旧且毫无痕迹**（"笔跳一下"很可能就是这里）——`VirtualTabletState.DroppedCount` 计数并经 `VirtualTabletBackend` 暴露，写进每两秒的 `stats:` 行（`outputDropped=`）；③白名单/黑名单增删与激活模式切换**完全没有日志**——玩家说"我加了 osu!"无从核实，现在写 `rule list: adding …` 与 `activation mode: …`。4 个测试（含"发布超过队列深度时必须计数"） | `dotnet test`（`LogContentTests`） |
+| A127 | 日志点名"第一次"：首个解码帧、首个触点、首笔写出 | 支援评审最后两条。"采集开始了"并不等于**触摸板报过**、也不等于**后端写过**。现在每会话各写一次：`input: first decoded frame +Nms (points=)`、`input: first contact +Nms`、`output: first pen write +Nms x= y= tip= backend=`（用 `Interlocked.CompareExchange` 保证"只写一次"，并在停止采集时**重置标记**，否则当天第二个会话什么都不写）。实测日志：带日期的行与 `outputDropped=0` 已出现；`first …` 行因为没人碰触摸板（`raw=0`）而未触发——这正是它该有的诚实表现。4 个测试 | `dotnet test`（`FirstMomentLoggingTests`）、`tools\log-exercise.ps1` 实测 |
 
 ## B. 仅代码级（**没有**在本机跑过）
 
