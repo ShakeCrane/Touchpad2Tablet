@@ -47,7 +47,7 @@ public sealed partial class TouchpadDevice
     public ushort? LastNormalizedX, LastNormalizedY;
     public int? LastAxisMinX, LastAxisMaxX;
 
-    public long SlotUsagesFailed, SlotValueMissing, NoContactsDecoded;
+    public long SlotUsagesFailed, SlotValueMissing, NoContactsDecoded, SlotsBeyondLimit;
 
     public long FramesDecoded, NoMatchingSlots, NoContactCountField, NoContactCountValue, MissingValues,
         DecodeReportIds, RawReports, EmptyFrames, MaxContactsSeen;
@@ -391,6 +391,12 @@ public static partial class TouchpadNative
         }
     }
 
+    /// <summary>Most contact slots looked at in one report. Real touchpads declare two to ten.</summary>
+    private const int MaxContactSlots = 16;
+
+    /// <summary>Most buttons read from one link. The buffer used to be fixed at 128 with no explanation on overflow.</summary>
+    private const int MaxButtonsPerLink = 128;
+
     static IEnumerable<TouchpadDevice.Axis> Slots(TouchpadDevice d) => d.Axes.Where(x => x.Usage == 0x30 && d.Axes.Any(y => y.Usage == 0x31 && y.Link == x.Link && y.ReportId == x.ReportId) && d.Fields.Any(f => f.Report == x.ReportId && f.Link == x.Link && f.Page == 13 && f.Usage == 0x51 && !f.Button) && d.Fields.Any(f => f.Report == x.ReportId && f.Link == x.Link && f.Page == 13 && f.Usage == 0x42 && f.Button) && d.Fields.Any(f => f.Report == x.ReportId && f.Page == 13 && f.Usage == 0x54 && !f.Button));
     static uint? Value(TouchpadDevice d, byte[] raw, ushort page, ushort link, ushort usage) => HidP_GetUsageValue(0, page, link, usage, out uint v, d.Descriptor, raw, (uint)raw.Length) == Success ? v : null;
     public static ushort NormalizeAxis(uint raw, TouchpadDevice.Axis axis)
@@ -466,9 +472,18 @@ public static partial class TouchpadNative
         var contacts = new List<(TouchPoint, bool)>();
         // One buffer for the whole report instead of one per contact slot: this ran on every frame, and the
         // contents are read and discarded before the next slot.
-        ushort[] buttons = new ushort[128];
+        ushort[] buttons = new ushort[MaxButtonsPerLink];
+        var visited = 0;
         foreach (var x in slots)
         {
+            // A descriptor can declare as many slots as it likes; walking thousands of them per frame would cost more
+            // than the pen is worth, and the ones beyond the limit cannot be fingers on a touchpad anyway.
+            if (++visited > MaxContactSlots)
+            {
+                d.SlotsBeyondLimit++;
+                break;
+            }
+
             var y = d.Axes.First(a => a.Usage == 0x31 && a.Link == x.Link && a.ReportId == x.ReportId);
             uint n = (uint)buttons.Length;
             if (HidP_GetUsages(0, 13, x.Link, buttons, ref n, d.Descriptor, report, (uint)report.Length) != Success)

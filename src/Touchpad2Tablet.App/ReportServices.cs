@@ -132,6 +132,7 @@ internal static class DiagnosticReportService
                     declaredCountMismatches = device.Frames.DeclaredCountMismatches,
                     slotUsagesFailed = device.SlotUsagesFailed,
                     slotValueMissing = device.SlotValueMissing,
+                    slotsBeyondLimit = device.SlotsBeyondLimit,
                     reportsWithNoDecodableContact = device.NoContactsDecoded,
 
                     firstReportAtUtc = device.FirstReportAtUtc,
