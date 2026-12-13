@@ -13,6 +13,9 @@ public sealed record ChecklistFacts
     public string? SelectedDeviceName { get; init; }
     public int DeviceCount { get; init; }
 
+    /// <summary>The pad disappeared while it was being read (unplugged, or the driver restarted).</summary>
+    public bool DeviceRemoved { get; init; }
+
     public bool BackendIsTablet { get; init; }
     public bool DriverInstalled { get; init; } = true;
     public bool TabletRunning { get; init; }
@@ -62,7 +65,12 @@ public static class ChecklistComposer
         var rows = new List<ChecklistRow>();
 
         // 1. Device
-        if (facts.SelectedDeviceName is { } deviceName)
+        if (facts.DeviceRemoved)
+        {
+            rows.Add(new ChecklistRow(2, "触摸板已经断开：插回去就行，程序每 2 秒自动重连；"
+                + "也可以点「重新检查」立刻重试。"));
+        }
+        else if (facts.SelectedDeviceName is { } deviceName)
         {
             rows.Add(new ChecklistRow(0, facts.DeviceCount > 1
                 ? $"已选择「{deviceName}」（共发现 {facts.DeviceCount} 个触摸板，可在「手感」页切换）"

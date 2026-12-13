@@ -15,7 +15,9 @@ public static class FirstStep
 {
     public const string InstallDriver = "install-driver";
     public const string OpenYourGame = "open-your-game";
-    public const string AddYourGame = "add-your-game";
+    
+        public const string RescanDevices = "rescan-devices";
+public const string AddYourGame = "add-your-game";
     public const string PickDevice = "pick-device";
 
     /// <summary>
@@ -31,8 +33,17 @@ public static class FirstStep
         string? foregroundApplication,
         bool tipDownOnContact = true,
         bool foregroundMatchesRules = false,
-        bool foregroundIsSelf = false)
+        bool foregroundIsSelf = false,
+        bool deviceRemoved = false)
     {
+        // A detached pad outranks everything else: the rest of the advice assumes a pad that can report.
+        if (deviceRemoved)
+        {
+            return new FirstStepAdvice(
+                "触摸板已经断开：插回去就行，程序每 2 秒自动重连，不用重启；也可以立刻点右边的「重新检查」重试。",
+                FirstStep.RescanDevices, "重新检查", Blocking: true);
+        }
+
         if (driverMissing)
         {
             return new FirstStepAdvice(

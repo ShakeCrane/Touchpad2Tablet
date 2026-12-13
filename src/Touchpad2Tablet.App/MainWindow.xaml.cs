@@ -397,7 +397,8 @@ public partial class MainWindow : Window
             capturing: _serviceActive,
             emergencyPaused: !TouchpadControl.Enabled,
             outputConnected: _tablet is { IsRunning: true } || _vmultiOutput is not null,
-            foreground: _foregroundApplication?.ProcessName);
+            foreground: _foregroundApplication?.ProcessName,
+            deviceRemoved: _deviceRemoved);
 
         if (_tray.Text != text)
             _tray.Text = text;
@@ -2427,6 +2428,7 @@ public partial class MainWindow : Window
         {
             SelectedDeviceName = SelectedDevice?.Name,
             DeviceCount = _devices.Count,
+            DeviceRemoved = _deviceRemoved,
 
             BackendIsTablet = string.Equals(_settings.OutputBackend, "tablet", StringComparison.OrdinalIgnoreCase),
             DriverInstalled = VirtualTabletBackend.ClientPath is not null,
@@ -3860,6 +3862,7 @@ public partial class MainWindow : Window
         capturing: _serviceActive && _receiver is not null,
         foregroundApplication: (_foregroundApplication ?? _lastExternalForegroundApplication)?.ProcessName,
         foregroundIsSelf: _foregroundIsSelf,
+        deviceRemoved: _deviceRemoved,
         tipDownOnContact: _settings.TipDownOnContact,
         foregroundMatchesRules: _foregroundApplication is not null
             && ActivationPolicy.ShouldActivate(_settings.ActivationMode, _foregroundApplication.ProcessName,
