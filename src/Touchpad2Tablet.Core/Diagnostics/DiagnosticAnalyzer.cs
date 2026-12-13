@@ -76,6 +76,12 @@ public sealed record DiagnosticFacts
     /// </summary>
     public bool ForegroundMatchesRules { get; init; }
 
+    /// <summary>
+    /// True when this window is the one in front. It is the most common state while the player reads the screen, and
+    /// describing it as "the foreground program is not whitelisted" is simply wrong.
+    /// </summary>
+    public bool ForegroundIsSelf { get; init; }
+
     /// <summary>False when another program already owns the emergency hotkey; input still works without it.</summary>
     public bool HotkeyAvailable { get; init; } = true;
 
@@ -219,6 +225,23 @@ public static class DiagnosticAnalyzer
                 findings.Add(new(Medium, "not-activated",
                     "当前没有在采集：前台程序在黑名单里。把它从黑名单移除就会生效；"
                     + "想先确认触点能不能进来，就点下面的按钮。",
+                    Actions.StartTouchTest));
+            }
+            else if (facts.ForegroundIsSelf)
+            {
+                // Looking at this window is not a fault: say why there is no capture, or the player reads it as one.
+                findings.Add(new(Info, "not-activated",
+                    "当前没有在采集：前台是本程序的窗口，按设计不采集。切到 osu! 就会开始；"
+                    + "想先确认触点能不能进来，就点下面的按钮。",
+                    Actions.StartTouchTest));
+            }
+            else if (string.IsNullOrEmpty(facts.ForegroundApplication))
+            {
+                // Nothing was read: a protected process, a locked desktop, or a switch that has not happened yet.
+                // Claiming "not whitelisted" here was a guess, and the guess is what the player would act on.
+                findings.Add(new(Info, "not-activated",
+                    "当前没有在采集，也没读到前台程序（受保护的程序或刚切换时可能这样）。"
+                    + "切到 osu! 就会开始；想先确认触点能不能进来，就点下面的按钮。",
                     Actions.StartTouchTest));
             }
             else if (facts.ForegroundMatchesRules)

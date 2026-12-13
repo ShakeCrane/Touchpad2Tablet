@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| 版本 | **v1.14.12**（安装程序 + 虚拟数位板后端；详见发布页） |
+| 版本 | **v1.14.13**（安装程序 + 虚拟数位板后端；详见发布页） |
 | 平台 | Windows 10 / 11 x64（Windows 11 26200 实测） |
 | 运行方式 | 单文件自包含 exe，无需安装 .NET；日常使用不需要管理员权限 |
 | 许可 | **MIT**，免费开源；第三方组件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
@@ -325,6 +325,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 
 ## 发布说明（按版本）
 
+- [docs/RELEASE-NOTES-v1.14.13.md](docs/RELEASE-NOTES-v1.14.13.md) — 实跑发现空闲结论仍在断言"不在白名单里"，已按"知道什么说什么"改写
 - [docs/RELEASE-NOTES-v1.14.12.md](docs/RELEASE-NOTES-v1.14.12.md) — 首屏只剩一张驱动卡；README 控件名与界面一致
 - [docs/RELEASE-NOTES-v1.14.11.md](docs/RELEASE-NOTES-v1.14.11.md) — 首次使用者评审提出的 5 处文案已修（含"按钮不存在"与"暂停像坏了"）
 - [docs/RELEASE-NOTES-v1.14.10.md](docs/RELEASE-NOTES-v1.14.10.md) — "观察窗结论 10 分钟后过期"变成可测规则

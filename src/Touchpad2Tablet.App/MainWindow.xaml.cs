@@ -2810,6 +2810,7 @@ public partial class MainWindow : Window
 
         return new DiagnosticFacts
         {
+            ForegroundIsSelf = _foregroundIsSelf,
             ForegroundMatchesRules = _foregroundApplication is not null
                 && ActivationPolicy.ShouldActivate(_settings.ActivationMode, _foregroundApplication.ProcessName,
                     _foregroundApplication.ExecutablePath, false,
