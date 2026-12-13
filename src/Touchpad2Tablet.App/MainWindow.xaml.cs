@@ -3973,7 +3973,9 @@ public partial class MainWindow : Window
                 if (process is not null)
                     await Task.Run(() => process.WaitForExit(240_000));
 
-                var installed = VirtualTabletBackend.ClientPath is not null;
+                // The filesystem just changed, so the cached answer is stale by definition.
+            VirtualTabletBackend.ForgetClientPath();
+            var installed = VirtualTabletBackend.ClientPath is not null;
                 FooterStatus.Text = installed
                     ? "驱动已安装。现在切到 osu! 试一次；游戏里仍没反应就按托盘「退出」再打开本程序（一般不用重启电脑）。"
                     : "驱动安装未完成，可以重试，或先用 VMulti 后端。";
