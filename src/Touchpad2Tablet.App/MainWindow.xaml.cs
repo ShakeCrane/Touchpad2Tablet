@@ -226,6 +226,9 @@ public partial class MainWindow : Window
     /// <summary>The device name on screen last, so changing device still repaints.</summary>
     private string _renderedDeviceName = string.Empty;
     private long _lastTraceLogMs;
+    private int _firstFrameLogged;
+    private int _firstContactLogged;
+    private int _firstWriteLogged;
     private int _deviceRecoveryProbeRunning;
     private (long AtTicks, string? Summary)? _externalTabletCache;
     /// <summary>Last position published to the virtual tablet, in device units.</summary>
@@ -2156,6 +2159,23 @@ public partial class MainWindow : Window
     {
         Interlocked.Increment(ref _frameCount);
         var points = frame.Points.ToArray();
+
+        // Two lines per session, at the moment they happen: how long the pad took to say anything at all, and how
+        // long it took to say something with a finger on it. "It never worked" and "it took four seconds" look the
+        // same in a statistics line every two seconds.
+        if (_captureStartedAtUtc is { } startedAt)
+        {
+            var sinceStartMs = (long)Math.Max(0, (DateTimeOffset.UtcNow - startedAt).TotalMilliseconds);
+
+            if (_firstFrameLogged == 0 && Interlocked.CompareExchange(ref _firstFrameLogged, 1, 0) == 0)
+                AppLog.Write($"input: first decoded frame +{sinceStartMs}ms (points={points.Length})");
+
+            if (points.Length > 0 && _firstContactLogged == 0
+                && Interlocked.CompareExchange(ref _firstContactLogged, 1, 0) == 0)
+            {
+                AppLog.Write($"input: first contact +{sinceStartMs}ms (points={points.Length})");
+            }
+        }
         if (points.Length == 0)
             Interlocked.Increment(ref _emptyFrames);
 
@@ -2240,7 +2260,18 @@ public partial class MainWindow : Window
                     {
                         var outX = (ushort)Math.Round(Math.Clamp(mappedForOutput.X, 0d, 1d) * 32767d);
                         var outY = (ushort)Math.Round(Math.Clamp(mappedForOutput.Y, 0d, 1d) * 32767d);
-                        output!.SendPen(outX, outY, tipDown, tipDown ? (ushort)_settings.PenPressure : (ushort)0);
+                        // The first write of a session, named: "capture started" does not prove the backend ever wrote,
+                // and the key that the game must receive is written exactly here.
+                if (_firstWriteLogged == 0 && Interlocked.CompareExchange(ref _firstWriteLogged, 1, 0) == 0)
+                {
+                    var sinceStart = _captureStartedAtUtc is { } start
+                        ? (long)Math.Max(0, (DateTimeOffset.UtcNow - start).TotalMilliseconds)
+                        : -1;
+                    AppLog.Write($"output: first pen write +{sinceStart}ms x={outX} y={outY} tip={(tipDown ? 1 : 0)} "
+                        + $"backend={EffectiveBackend}");
+                }
+
+                output!.SendPen(outX, outY, tipDown, tipDown ? (ushort)_settings.PenPressure : (ushort)0);
                     }
                     NoteSlowPenWrite(Stopwatch.GetTimestamp() - writeStarted);
 
@@ -3469,6 +3500,11 @@ public partial class MainWindow : Window
         // finished session read as live.
         _captureStartedAtUtc = null;
         _captureStartedCpuMs = null;
+
+        // The per-session "first ..." lines have to fire again in the next session, or the second session logs nothing.
+        Volatile.Write(ref _firstFrameLogged, 0);
+        Volatile.Write(ref _firstContactLogged, 0);
+        Volatile.Write(ref _firstWriteLogged, 0);
         TouchpadControl.Enabled = true;
         _longestPenGapMs = 0;
         Interlocked.Exchange(ref _slowPenWrites, 0);
