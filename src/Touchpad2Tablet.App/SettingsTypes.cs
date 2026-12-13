@@ -144,12 +144,19 @@ internal static class SettingsStore
             if (TryLoadBackup(out var recovered))
             {
                 AppLog.Write("settings: recovered from settings.json.bak");
-                RecoveredFromBackup = true;
-                return recovered;
-            }
 
-            AppLog.Write("settings: no usable backup; starting from defaults");
-            return new AppSettings { SchemaVersion = AppSettings.CurrentSchema, WasCreated = true };
+                // The backup goes through the same checks and the same migration as any other profile. Returning it
+                // straight from here skipped every clamp, the area repair and the schema step, so a recovery could run
+                // on values nothing had checked.
+                RecoveredFromBackup = true;
+                settings = recovered;
+            }
+            else
+            {
+                AppLog.Write("settings: no usable backup; starting from defaults");
+                settings = new AppSettings { SchemaVersion = AppSettings.CurrentSchema, WasCreated = true };
+                return settings;
+            }
         }
 
         if (!storedProfileExisted)
