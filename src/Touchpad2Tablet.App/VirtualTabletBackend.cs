@@ -66,6 +66,12 @@ internal sealed class VirtualTabletBackend : IDisposable
     /// custom driver locations exist, and a user should not have to move files into Program Files just to be
     /// found. When the variable points at nothing, the app behaves exactly like "driver not installed".
     /// </summary>
+    /// <summary>
+    /// True when the driver's files exist but the client did not answer a plain question. The first step card and the
+    /// checklist use this to offer the repair instead of insisting everything is fine.
+    /// </summary>
+    public static bool DriverUnresponsive { get; private set; }
+
     public static string? ClientPath
     {
         get
@@ -417,7 +423,27 @@ internal sealed class VirtualTabletBackend : IDisposable
             if (client is null)
                 return;
 
-            TryDetachOurDevice(client);
+            // "The file is there" is not "the driver works". A service that is present but stopped leaves a device
+            // the game sees and nothing ever moves; until now the interface kept saying the driver was installed, so
+            // the one button that could repair it was hidden.
+            var (exitCode, output) = RunClient(client, "port", TimeSpan.FromSeconds(8));
+            if (exitCode != 0)
+            {
+                DriverUnresponsive = true;
+                AppLog.Write($"driver: the client is present but did not answer (exit {exitCode}); "
+                    + "the interface will offer to install it again");
+                return;
+            }
+
+            foreach (var block in output.Split("Port ", StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (!block.Contains($"{TabletDescriptors.VendorId:x4}:{TabletDescriptors.ProductId:x4}",
+                        StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                DriverUnresponsive = false;
+                break;
+            }
         }
         catch (Exception exception)
         {

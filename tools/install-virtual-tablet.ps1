@@ -99,10 +99,18 @@ if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administra
     exit 0
 }
 
-if ($state.UsbipExe -and $state.DriverPresent)
+# "Installed" is not the same as "working". A driver whose service is not running leaves the machine with a device
+# that appears in the game and never moves, and this script used to say "already installed" and exit - which blocked
+# the one button that could have repaired it. Only skip when the file AND the running service are both there.
+if ($state.UsbipExe -and $state.DriverPresent -and $state.DriverRunning)
 {
-    Write-Step "already installed: usbip.exe at $($state.UsbipExe), driver running=$($state.DriverRunning)"
+    Write-Step "already installed and running: usbip.exe at $($state.UsbipExe)"
     exit 0
+}
+
+if ($state.UsbipExe -and $state.DriverPresent -and -not $state.DriverRunning)
+{
+    Write-Step "the driver files are present but the service is not running; repairing"
 }
 
 $installer = $null

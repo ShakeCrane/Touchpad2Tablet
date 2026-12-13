@@ -536,7 +536,17 @@ public partial class MainWindow : Window
             + $"dpi={PointerInterop.WindowDpi(new System.Windows.Interop.WindowInteropHelper(this).Handle)} (the size above is what this process sees)");
         // A previous run may have been killed while the tablet was attached. Clear that before anything else,
         // otherwise the game keeps a display that never reports.
-        _ = Task.Run(VirtualTabletBackend.CleanUpLeftoverDevice);
+                _ = Task.Run(() =>
+        {
+            VirtualTabletBackend.CleanUpLeftoverDevice();
+
+            // The answer decides whether the repair card is offered, so the screen has to be told.
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                UpdateDriverPrompt();
+                UpdateChecklist();
+            }));
+        });
 
         var minimized = Environment.GetCommandLineArgs().Any(arg =>
             arg.Equals("--minimized", StringComparison.OrdinalIgnoreCase));
@@ -4156,7 +4166,7 @@ public partial class MainWindow : Window
     /// The single answer to "what should this player do next", shared by every prompt on the first screen.
     /// </summary>
     private FirstStepAdvice CurrentFirstStep() => FirstStep.Choose(
-        driverMissing: VirtualTabletBackend.ClientPath is null,
+        driverMissing: VirtualTabletBackend.ClientPath is null || VirtualTabletBackend.DriverUnresponsive,
         backendIsTablet: string.Equals(_settings.OutputBackend, "tablet", StringComparison.OrdinalIgnoreCase),
         deviceSelected: SelectedDevice is not null,
         enumerationRan: _devicesEnumerated,
@@ -4178,7 +4188,7 @@ public partial class MainWindow : Window
             return;
 
         var wantsTablet = string.Equals(_settings.OutputBackend, "tablet", StringComparison.OrdinalIgnoreCase);
-        var missing = VirtualTabletBackend.ClientPath is null;
+        var missing = VirtualTabletBackend.ClientPath is null || VirtualTabletBackend.DriverUnresponsive;
 
         // Only a blocking first step is shown in this box. The same decision drives the first-run note below it,
         // so the two cannot ask for different things.
