@@ -3,6 +3,7 @@ using System.IO;
 using System.Text.Json;
 using System.Threading;
 using System.Windows;
+using Touchpad2Tablet.Core.Diagnostics;
 
 namespace Touchpad2Tablet.App;
 
@@ -19,6 +20,19 @@ public partial class App : System.Windows.Application
     private static string? _lastUiExceptionSignature;
     private static DateTime _lastUiExceptionAt;
 
+
+    /// <summary>
+    /// Exception text that is safe to publish: no paths, and the message only when tracing was asked for. This log is
+    /// pasted into public issues, and most failures here are file failures whose text starts with C:\Users\.
+    /// </summary>
+    private static string Verbose(Exception exception) =>
+        SettingsStore.TraceReports
+            ? LogSafeException.DescribeVerbose(exception)
+            : LogSafeException.Describe(exception);
+
+    private static string Verbose(object? fault) =>
+        fault is Exception exception ? Verbose(exception) : Convert.ToString(fault?.GetType().Name ?? "null");
+
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
@@ -34,7 +48,7 @@ public partial class App : System.Windows.Application
             {
                 _lastUiExceptionSignature = signature;
                 _lastUiExceptionAt = DateTime.UtcNow;
-                try { AppLog.Write("unhandled UI exception: " + args.Exception); } catch { }
+                try { AppLog.Write("unhandled UI exception: " + Verbose(args.Exception)); } catch { }
             }
 
             args.Handled = true;
@@ -42,7 +56,7 @@ public partial class App : System.Windows.Application
 
         AppDomain.CurrentDomain.UnhandledException += (_, args) =>
         {
-            try { AppLog.Write("unhandled exception: " + args.ExceptionObject); } catch { }
+            try { AppLog.Write("unhandled exception: " + Verbose(args.ExceptionObject)); } catch { }
         };
 
         if (e.Args.Any(arg => arg.Equals("--probe", StringComparison.OrdinalIgnoreCase)))

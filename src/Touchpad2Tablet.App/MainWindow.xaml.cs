@@ -479,7 +479,7 @@ public partial class MainWindow : Window
             }
             catch (Exception ex)
             {
-                AppLog.Write("startup entry repair failed: " + ex.Message);
+                AppLog.Write("startup entry repair failed: " + LogSafeException.Describe(ex));
             }
         }
 
@@ -669,7 +669,7 @@ public partial class MainWindow : Window
             }
             catch (Exception ex)
             {
-                AppLog.Write("touchpad recovery probe failed: " + ex.Message);
+                AppLog.Write("touchpad recovery probe failed: " + LogSafeException.Describe(ex));
             }
             finally
             {
@@ -1105,8 +1105,10 @@ public partial class MainWindow : Window
         DeviceCombo.SelectedIndex = selectedIndex;
         _loading = false;
 
+        // The device interface path is a stable machine fingerprint (and can carry a serial number), which the
+        // report has promised never to include. The log says the same thing without the path itself.
         AppLog.Write($"devices: found={_devices.Count} selectedIndex={DeviceCombo.SelectedIndex} "
-            + $"savedPath={(string.IsNullOrEmpty(_settings.SelectedDevicePath) ? "<none>" : _settings.SelectedDevicePath)}");
+            + $"savedPathSelected={!string.IsNullOrEmpty(_settings.SelectedDevicePath)}");
 
         if (SelectedDevice is { } selected)
         {
@@ -1751,7 +1753,7 @@ public partial class MainWindow : Window
             // hammered three times a second.
             _settingsDirty = true;
             FooterStatus.Text = "设置没能保存（" + ex.Message + "）。已写好，会自动重试；退出前请留意这句。";
-            AppLog.Write("settings save failed, retrying in 5s: " + ex);
+            AppLog.Write("settings save failed, retrying in 5s: " + LogSafeException.Describe(ex));
 
             if (_saveDebounce is not null)
             {
@@ -1809,7 +1811,7 @@ public partial class MainWindow : Window
             }
             catch (Exception ex)
             {
-                AppLog.Write("tablet backend: start threw " + ex);
+                AppLog.Write("tablet backend: start threw " + LogSafeException.Describe(ex));
             }
 
             var detail = backend.Detail;
@@ -2068,7 +2070,7 @@ public partial class MainWindow : Window
             if (!string.Equals(_lastReceiverError, ex.Message, StringComparison.Ordinal))
             {
                 _lastReceiverError = ex.Message;
-                AppLog.Write("capture start failed: " + ex);
+                AppLog.Write("capture start failed: " + LogSafeException.Describe(ex));
             }
 
             _receiverRetryAfterUtc = DateTime.UtcNow.AddSeconds(5);
@@ -3517,7 +3519,7 @@ public partial class MainWindow : Window
             if (DiagnoseCopyButton is not null)
                 DiagnoseCopyButton.Content = "复制失败，请稍后再试";
 
-            AppLog.Write("diagnose window summary copy failed: " + ex.Message);
+            AppLog.Write("diagnose window summary copy failed: " + LogSafeException.Describe(ex));
         }
     }
 
@@ -3614,7 +3616,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            AppLog.Write("receiver dispose failed: " + ex.Message);
+            AppLog.Write("receiver dispose failed: " + LogSafeException.Describe(ex));
         }
         receiver = null;
 
@@ -3752,7 +3754,7 @@ public partial class MainWindow : Window
         {
             // async void means there is no caller to observe the fault: an unhandled exception here would
             // take the whole process down mid-install. Report it instead.
-            AppLog.Write("InstallVMulti_Click failed: " + ex);
+            AppLog.Write("InstallVMulti_Click failed: " + LogSafeException.Describe(ex));
             FooterStatus.Text = $"安装出错：{ex.GetType().Name}: {ex.Message}";
         }
     }
@@ -4053,7 +4055,7 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             FooterStatus.Text = "检查更新失败：" + ex.Message;
-            AppLog.Write("update check threw: " + ex);
+            AppLog.Write("update check threw: " + LogSafeException.Describe(ex));
         }
         finally
         {
@@ -4143,7 +4145,8 @@ public partial class MainWindow : Window
                     Verb = "runas"
                 };
 
-                AppLog.Write("driver install started: " + script);
+                // The full path carries the user name when the app runs from a user folder.
+                AppLog.Write("driver install started: " + Path.GetFileName(script));
                 using var process = Process.Start(startInfo);
                 if (process is not null)
                     await Task.Run(() => process.WaitForExit(240_000));
@@ -4168,7 +4171,7 @@ public partial class MainWindow : Window
                 FooterStatus.Text = ex.HResult == 1223
                     ? "已取消安装（需要管理员授权才能装驱动）。"
                     : "安装驱动失败：" + ex.Message;
-                AppLog.Write("driver install failed: " + ex);
+                AppLog.Write("driver install failed: " + LogSafeException.Describe(ex));
             }
             finally
             {
@@ -4180,7 +4183,7 @@ public partial class MainWindow : Window
         {
             // async void means there is no caller to observe the fault: an unhandled exception here would
             // take the whole process down mid-install. Report it instead.
-            AppLog.Write("InstallDriver_Click failed: " + ex);
+            AppLog.Write("InstallDriver_Click failed: " + LogSafeException.Describe(ex));
             FooterStatus.Text = $"安装出错：{ex.GetType().Name}: {ex.Message}";
         }
     }
@@ -4486,7 +4489,7 @@ public partial class MainWindow : Window
         {
             // Defence in depth: even if something calls this from a foreign thread, losing one suspension is
             // better than taking the process down while the user is away from the keyboard.
-            AppLog.Write("session suspend failed: " + ex.GetType().Name + ": " + ex.Message);
+            AppLog.Write("session suspend failed: " + LogSafeException.Describe(ex));
         }
     }
 
@@ -4515,7 +4518,7 @@ public partial class MainWindow : Window
         if (_allowExit)
         {
             try { StopCapture(); }
-            catch (Exception ex) { AppLog.Write("exit: stopping capture failed: " + ex.Message); }
+            catch (Exception ex) { AppLog.Write("exit: stopping capture failed: " + LogSafeException.Describe(ex)); }
         }
 
         // 8 s: the backend itself allows 8 s for one detach, so waiting 3 s reported success while the
