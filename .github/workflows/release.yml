@@ -79,6 +79,27 @@ jobs:
           $hash = (Get-FileHash $setup.FullName -Algorithm SHA256).Hash
           Write-Host ("Created {0} ({1:N1} MB, sha256 {2})" -f $setup.Name, ($setup.Length / 1MB), $hash)
 
+      - name: Explain the two assets on the release page
+        shell: pwsh
+        run: |
+          # The release page is where a newcomer chooses between two files, and the notes are a changelog that never
+          # said which one to take. Prepend the answer; the changelog follows underneath.
+          $header = @'
+          **Which file do I download?**
+
+          - `Touchpad2Tablet-*-setup.exe` — the installer. Recommended: it installs into your user folder, adds a
+            Start-menu entry and an uninstaller, and offers to install the pen driver in the same wizard.
+          - `Touchpad2Tablet-*-win-x64.zip` — portable. Unpack and run. Unpacking does not install the pen driver, so
+            the first screen will ask for it.
+
+          Neither file is code-signed, so Windows says "unknown publisher"; the SHA-256 of each asset is listed below.
+
+          ---
+
+          '@
+          $notes = Get-Content release-package/RELEASE-NOTES.md -Raw
+          Set-Content release-package/RELEASE-NOTES.md -Value ($header + $notes) -NoNewline -Encoding utf8
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
