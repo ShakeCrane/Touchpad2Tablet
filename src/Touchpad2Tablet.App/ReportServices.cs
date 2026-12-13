@@ -378,10 +378,37 @@ internal static class DiagnosticReportService
         var json = JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true });
         var reportDirectory = ReportDirectory;
         Directory.CreateDirectory(reportDirectory);
+
+        // The log folder has trimmed itself to five files for a long time; this one only ever grew, one file per
+        // click, so a player who filed a few issues accumulated dozens of JSON files nobody ever cleaned up.
+        TrimOldReports(reportDirectory);
+
         var fileName = ReportFileName.For(DateTimeOffset.UtcNow);
         var filePath = Path.Combine(reportDirectory, fileName);
         File.WriteAllText(filePath, json, new UTF8Encoding(false));
         return (json, filePath);
+    }
+
+    /// <summary>How many generated reports are kept. Older ones are deleted; the newest always survives.</summary>
+    public const int MaxReportsKept = 20;
+
+    private static void TrimOldReports(string directory)
+    {
+        try
+        {
+            var files = new DirectoryInfo(directory).GetFiles("*.json")
+                .OrderByDescending(file => file.LastWriteTimeUtc)
+                .Skip(MaxReportsKept - 1)   // leave room for the one about to be written
+                .ToArray();
+
+            foreach (var file in files)
+                file.Delete();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // A report that cannot be written is worth reporting; a report that cannot be tidied is not.
+            AppLog.Write("report trim skipped: " + Touchpad2Tablet.Core.Diagnostics.LogSafeException.Describe(exception));
+        }
     }
 }
 

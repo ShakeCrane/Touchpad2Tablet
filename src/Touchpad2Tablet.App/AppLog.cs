@@ -21,6 +21,9 @@ namespace Touchpad2Tablet.App;
 /// </summary>
 internal static class AppLog
 {
+    /// <summary>The folder the rolling log files live in.</summary>
+    public static string LogDirectory => DirectoryPath;
+
     private const long MaxBytes = 2 * 1024 * 1024;
     private const int MaxFiles = 5;
     private static readonly object Sync = new();

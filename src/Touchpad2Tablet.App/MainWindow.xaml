@@ -778,6 +778,8 @@
                                                 Style="{StaticResource BaseButton}" Margin="0,0,8,6"/>
                                         <Button Content="打开报告目录" Click="OpenReportFolder_Click"
                                                 Style="{StaticResource BaseButton}" Margin="0,0,8,6"/>
+                                        <Button Content="打开日志目录" Click="OpenLogFolder_Click"
+                                                Style="{StaticResource BaseButton}" Margin="0,0,8,6"/>
                                     </WrapPanel>
 
                                     <Border Style="{StaticResource DarkSurface}" Margin="0,8,0,0" Height="180">
