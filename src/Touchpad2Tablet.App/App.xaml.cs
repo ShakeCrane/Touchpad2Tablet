@@ -1,4 +1,5 @@
 using AsusTouchpad;
+using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
 using System.Threading;
@@ -99,13 +100,10 @@ public partial class App : System.Windows.Application
         _instanceMutex = new Mutex(true, InstanceMutexName, out _ownsMutex);
         if (!_ownsMutex)
         {
-            try { _activationEvent.Set(); }
-            catch (ObjectDisposedException) { }
-            _activationEvent.Dispose();
-            _activationEvent = null;
-            _instanceMutex.Dispose();
-            _instanceMutex = null;
-            Shutdown();
+            // Another copy is already running, and the lock carries no version - so launching a freshly installed build
+            // while an old copy sits in the tray used to look like "the upgrade did nothing": this process simply
+            // exited and the old window came to the front. Say which copy is in the way.
+            ReportOtherInstanceAndExit();
             return;
         }
 
@@ -119,6 +117,84 @@ public partial class App : System.Windows.Application
             Name = "Touchpad2Tablet single-instance activation"
         };
         _activationThread.Start();
+    }
+
+
+    /// <summary>
+    /// Explains the hand-over, and says so out loud when the running copy is a different build. The single-instance lock
+    /// is deliberately not version-specific, so this is the only place the two versions can meet.
+    /// </summary>
+    private void ReportOtherInstanceAndExit()
+    {
+        try { _activationEvent?.Set(); }
+        catch (ObjectDisposedException) { }
+
+        var mine = typeof(App).Assembly.GetName().Version?.ToString() ?? "?";
+        var other = FindRunningInstance();
+
+        AppLog.Write($"single instance: another copy is already running "
+            + $"(this build {mine}, running {(other is null ? "unknown" : other.Value.Version)}"
+            + $"{(other is null ? string.Empty : " at " + System.IO.Path.GetFileName(other.Value.Path))})");
+
+        if (other is { } running && running.Version != mine)
+        {
+            // Different builds: the "upgrade did nothing" confusion is entirely about not knowing this.
+            try
+            {
+                System.Windows.MessageBox.Show(
+                    $"已经有一个旧版本在运行：{running.Version}\n这一次启动的是：{mine}\n\n"
+                    + "请先在托盘图标上右键「退出」，再重新打开这个新版本。",
+                    "Touchpad2Tablet", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch
+            {
+                // A message box that cannot be shown must not keep this process alive.
+            }
+        }
+
+        _activationEvent?.Dispose();
+        _activationEvent = null;
+        _instanceMutex?.Dispose();
+        _instanceMutex = null;
+        Shutdown();
+    }
+
+    /// <summary>Version and file name of the copy that owns the lock, if it can be found.</summary>
+    private static (string Version, string Path)? FindRunningInstance()
+    {
+        try
+        {
+            var current = Environment.ProcessId;
+            foreach (var process in Process.GetProcessesByName("Touchpad2Tablet"))
+            {
+                using (process)
+                {
+                    if (process.Id == current)
+                        continue;
+
+                    try
+                    {
+                        var path = process.MainModule?.FileName;
+                        if (path is null)
+                            continue;
+
+                        var version = FileVersionInfo.GetVersionInfo(path).FileVersion;
+                        if (!string.IsNullOrWhiteSpace(version))
+                            return (version!, path);
+                    }
+                    catch
+                    {
+                        // Access to another process's module can be refused; the next one may answer.
+                    }
+                }
+            }
+        }
+        catch
+        {
+            // Process enumeration is best effort.
+        }
+
+        return null;
     }
 
     private void WaitForActivationRequests()
