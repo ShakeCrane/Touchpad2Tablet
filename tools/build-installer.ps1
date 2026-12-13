@@ -29,12 +29,6 @@ if (-not $InnoSetup)
     if ($found) { $InnoSetup = $found.FullName }
 }
 
-if (-not $InnoSetup -or -not (Test-Path $InnoSetup))
-{
-    Write-Host 'ISCC.exe was not found. Install Inno Setup 6 (choco install innosetup) or pass -InnoSetup <path>.'
-    exit 3
-}
-
 Write-Host "staging into $stage"
 if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
 New-Item -ItemType Directory -Force -Path (Join-Path $stage 'tools') | Out-Null
@@ -50,7 +44,7 @@ Copy-Item (Join-Path $root 'tools\install-virtual-tablet.ps1') (Join-Path $stage
 
 # optional: licence texts, only present when the submodule is initialised
 $licences = @(
-    @{ From = 'third_party\OTD-TouchPad-Support\upstream\LICENSE'; To = 'LICENSE-OpenTabletDriver-LGPL-3.0.txt' },
+    @{ From = 'third_party\OTD-TouchPad-Support-LGPL-3.0.txt'; To = 'LICENSE-OpenTabletDriver-LGPL-3.0.txt' },
     @{ From = 'third_party\HidSharp\LICENSE.txt'; To = 'LICENSE-HidSharp-Apache-2.0.txt' },
     @{ From = 'third_party\HidSharp\NOTICE.txt'; To = 'NOTICE-HidSharp.txt' }
 )
@@ -64,6 +58,13 @@ foreach ($licence in $licences)
 
 $notes = Join-Path $root "docs\RELEASE-NOTES-v$Version.md"
 if (Test-Path $notes) { Copy-Item $notes (Join-Path $stage 'RELEASE-NOTES.md') }
+
+if (-not $InnoSetup -or -not (Test-Path $InnoSetup))
+{
+    Write-Host "stage is ready at $stage"
+    Write-Host 'ISCC.exe was not found. Install Inno Setup 6 (choco install innosetup) or pass -InnoSetup <path>.'
+    exit 3
+}
 
 Write-Host "running ISCC for v$Version"
 & $InnoSetup "/DAppVersion=v$Version" (Join-Path $root 'installer\touchpad2tablet.iss')

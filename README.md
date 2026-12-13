@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| 版本 | **v1.15.16**（安装程序 + 虚拟数位板后端；详见发布页） |
+| 版本 | **v1.15.17**（安装程序 + 虚拟数位板后端；详见发布页） |
 | 平台 | Windows 10 / 11 x64（Windows 11 26200 实测） |
 | 运行方式 | 单文件自包含 exe，无需安装 .NET；日常使用不需要管理员权限 |
 | 许可 | **MIT**，免费开源；第三方组件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
@@ -336,6 +336,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 
 ## 发布说明（按版本）
 
+- [docs/RELEASE-NOTES-v1.15.17.md](docs/RELEASE-NOTES-v1.15.17.md) — 发版不再依赖 submodule；缺 ISCC 时仍能拿到 stage
 - [docs/RELEASE-NOTES-v1.15.16.md](docs/RELEASE-NOTES-v1.15.16.md) — 钉住 .NET 10 SDK、补齐构建前提、本地可出安装包
 - [docs/RELEASE-NOTES-v1.15.15.md](docs/RELEASE-NOTES-v1.15.15.md) — 日志点名"首个解码帧 / 首个触点 / 首笔写出"
 - [docs/RELEASE-NOTES-v1.15.14.md](docs/RELEASE-NOTES-v1.15.14.md) — 日志带日期、后端丢样本计数、白名单与模式改动有记录
