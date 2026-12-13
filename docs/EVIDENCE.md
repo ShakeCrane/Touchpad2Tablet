@@ -26,7 +26,7 @@
 | A10 | usbip 挂载/卸载可重复 | 10 轮**独立探针进程**的 attach/detach 全过，结束后无 `usbip` 进程、3240 无监听。**不含**应用进程内的反复挂载 | `tools\soak-attach.ps1 10` |
 | A11 | 反复刷新设备列表未检出泄漏 | 20 次刷新：净 **−7** 句柄（脚本判据：增量 ≤ 100 即 PASS，仅前后各一次快照，无趋势拟合）。更强的证据见 `docs/ACCEPTANCE.md` 的 60 分钟空转采样（句柄 780/36/50 不变） | `tools\leak-check.ps1` |
 | A12 | 反复开始/停止只读会话未检出明显泄漏 | 8 次循环：**+7 … +17**（≈1–2/次；脚本判据是合计 ≤ 64）。**只覆盖 output=False 的只读会话**，不覆盖数位板挂载/卸载会话 | `tools\session-cycle.ps1` |
-| A13 | 单元测试 **461** 例全通过 | `已通过! - 失败: 0，通过: 328`（2026-12-12，v1.8.52 树） | `tools\build-all.ps1` |
+| A13 | 单元测试 **465** 例全通过 | `已通过! - 失败: 0，通过: 328`（2026-12-12，v1.8.52 树） | `tools\build-all.ps1` |
 | A14 | 日志轮转真的生效，且文件数不超出上限 | 把当日日志填到 2,119,402 字节后触发一次写入：生成 1 个归档、当日文件重新从 998 字节开始，目录内 **5 个** `app-*.log` | `tools\log-rotation-test.ps1 [-Exe <path>]` |
 | A15 | 应用**自身**能反复挂载/卸载虚拟数位板 | **12 轮**"游戏获得焦点→挂载 / 切回→卸载"全部成功（12 attach / 12 detach），结束后无挂载设备、3240 无监听。句柄序列：挂载后 891→967（第 8 轮）后回落到 913，再 913→946；卸载后 835–969 之间往复。**有周期性回收、无单调增长**，但 N=12 只能说明"没有快速泄漏" | `tools\app-cycle-test.ps1 -Cycles 12` |
 | A16 | 一条命令跑完 10 项自检 | 8 个探针 + 2 项文档检查逐条 PASS，退出码 0 | `tools\self-check.ps1` |
@@ -140,6 +140,7 @@
 | A122 | 20 分钟驻留曲线：交互后**完全持平**，不是泄漏 | 同一 pid（38644）21 个采样：起点 199.2 MB，**第 1 分钟跳到 242.5**（我当时用 UI Automation 切页签并生成了一份报告），之后回落到 232.8 并**最后 10 个采样完全一致**（工作集极差 0.0 MB、句柄极差 0）。结论：增长来自那次交互，不是时间函数。这也是为什么此前的采样一被我操作就"涨"——测量和操作不能同时进行 | `tools\residency-sample.ps1` + 逐采样比对 |
 | A123 | 换装目录后开机自启项会自愈；卸载保留的数据写在文档里 | 安装/升级评审：把程序装到新目录后，`HKCU\…\Run` 里的旧值仍指向已删的 exe，**每次登录静默失败**，而界面只把勾选框显示成"关"。现在启动时若 `StartWithWindows == true` 且 Run 值指向别处，会**重写为当前安装**并记一行日志；新增 `StartupManager.PointsSomewhereElse()`。另外 `QUICK-VERIFY` 新增"安装与卸载会留下什么"：明确**卸载保留 `%LOCALAPPDATA%\Touchpad2Tablet`**（设置/日志/报告），彻底清需手工删 | `dotnet test`（`InstallLifecycleTests`） |
 | A124 | 安装包只装给当前用户；升级证据脚本不再写过期版本号；68 个工具脚本纳入解析检查 | 安装/升级评审剩下三条：①`.iss` 允许"为所有用户安装"，而**所有状态都是按用户存的**（`%LOCALAPPDATA%`、HKCU 启动项、HKCU 卸载登记）——all-users 会让一半状态落在管理员账户、一半落在用户账户，第二个用户还会继续启动一个已删除的副本；现在 `PrivilegesRequiredOverridesAllowed=commandline`（向导不再提供，命令行的 `/CURRENTUSER`、`/ALLUSERS` 仍可用）。②`upgrade-install-test.ps1` 断言 `$newApp -like '1.8.*'`，**每个后续版本都会失败**——改为从 csproj 读当前版本。③新增 `tools\tools-parse-check.ps1`：用 PowerShell 解析器检查 **68 个脚本**全部可解析（4 个新测试守住） | `tools\tools-parse-check.ps1`、`dotnet test`（`PackagingConsistencyTests`） |
+| A125 | 日志能回答"光标不动"最要紧的那两个问题了 | 支援评审逐条核对 70 条日志行，结论是**分不清"触摸板一条都没报"和"报了很多条但一条都没解出来"**，而且"白名单为什么没命中"只写在界面上、从不进日志。已修三处：①`stats:` 行加入 **`raw=`（设备上报数）与 `decoded=`**，并**取消"帧数没变就提前 return"**——零帧会话以前一行都不写，而零帧正是要查的会话；②`EvaluateActivationState` 在状态**变化时**写一条 `activation: -> active|inactive mode= fg= self= suspended= whitelist= reason=`；③`capture stop` 行在**清零之前**写出 `longestGap`/`slowWrites`/`raw`（以前清零后才写，停止后再生成的报告一律显示 0）。实测：触点测试期间每 2 秒一条 `stats: raw=0 frames=0 …`——以前这里是全空白。4 个测试 | `dotnet test`（`LogDiagnosabilityTests`）、`tools\log-exercise.ps1` 实测 |
 
 ## B. 仅代码级（**没有**在本机跑过）
 
