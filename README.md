@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| 版本 | **v1.15.46**（安装程序 + 虚拟数位板后端；详见发布页） |
+| 版本 | **v1.15.47**（安装程序 + 虚拟数位板后端；详见发布页） |
 | 平台 | Windows 10 / 11 x64（Windows 11 26200 实测） |
 | 运行方式 | 单文件自包含 exe，无需安装 .NET；日常使用不需要管理员权限 |
 | 许可 | **MIT**，免费开源；第三方组件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
@@ -337,6 +337,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 
 ## 发布说明（按版本）
 
+- [docs/RELEASE-NOTES-v1.15.47.md](docs/RELEASE-NOTES-v1.15.47.md) — 解码器给每帧工作量设上限，超限写进报告
 - [docs/RELEASE-NOTES-v1.15.46.md](docs/RELEASE-NOTES-v1.15.46.md) — 连接数设上限；观察窗结论改用单调钟老化
 - [docs/RELEASE-NOTES-v1.15.45.md](docs/RELEASE-NOTES-v1.15.45.md) — 重试与宽限改用单调钟，改系统时间不再让软件假死
 - [docs/RELEASE-NOTES-v1.15.44.md](docs/RELEASE-NOTES-v1.15.44.md) — 堵住唯一"凭空按下一笔"的路径；设置加载拒绝 NaN

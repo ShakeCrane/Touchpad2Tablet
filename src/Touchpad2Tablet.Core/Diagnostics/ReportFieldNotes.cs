@@ -19,6 +19,7 @@ public static class ReportFieldNotes
         ["runtime.gatePromotedButtons"] = "其中因为是真实按键（左/右）而放行的条数",
         ["runtime.gateAtPen"] = "其中发生在笔尖位置的条数（这些才是需要被拦的）",
         ["runtime.gateAvailable"] = "鼠标过滤是否装上了；false 时触摸板的相对移动会与笔抢光标",
+    ["touchpads.slotsBeyondLimit"] = "这份报告只看了一个报文里前 16 个接触槽：超过的部分没有被解码（真实触摸板不会这么多）",
         ["runtime.effectiveBackend"] = "实际在用的输出后端；与 settings.outputBackend 不同说明发生了临时降级",
         ["runtime.slowPenWrites"] = "写笔耗时超过 4 ms 的次数（笔跟不上手指时这里会增长）",
         ["runtime.longestPenGapMs"] = "相邻两次写笔的最长间隔；正常应等于设备报告间隔",
