@@ -11,16 +11,16 @@ namespace Touchpad2Tablet.Tests;
 public class StablePlayerAdviceTests
 {
     private static FirstStepAdvice Advice(bool tablet, string? foreground, bool osuInWhitelist = true,
-        bool capturing = true) =>
+        bool capturing = true, string? path = null) =>
         FirstStep.Choose(driverMissing: false, backendIsTablet: tablet, deviceSelected: true, enumerationRan: true,
             capturing: capturing, foregroundApplication: foreground, tipDownOnContact: true,
             foregroundMatchesRules: true, foregroundIsSelf: false, deviceRemoved: false,
-            osuInWhitelist: osuInWhitelist);
+            osuInWhitelist: osuInWhitelist, foregroundPath: path);
 
     [Fact]
     public void StableWithTheTabletBackendIsToldToSwitch()
     {
-        var step = Advice(tablet: true, foreground: "osu!.exe");
+        var step = Advice(tablet: true, foreground: "osu!", path: @"C:\Games\osu!\osu!.exe");
 
         Assert.Contains("osu!stable", step.Sentence);
         Assert.Contains("VMulti", step.Sentence);
@@ -31,7 +31,7 @@ public class StablePlayerAdviceTests
     [Fact]
     public void LazerWithTheTabletBackendIsFine()
     {
-        var step = Advice(tablet: true, foreground: "osu!lazer.exe");
+        var step = Advice(tablet: true, foreground: "osu!");
 
         Assert.DoesNotContain("不认虚拟数位板", step.Sentence);
     }
@@ -77,5 +77,31 @@ public class StablePlayerAdviceTests
         var step = Advice(tablet: false, foreground: null, osuInWhitelist: true, capturing: false);
 
         Assert.Contains("已在白名单里", step.Sentence);
+    }
+
+    [Fact]
+    public void LazerIsNotMistakenForStable()
+    {
+        // lazer's executable is called "osu!" - exactly the name that used to mean "stable"
+        Assert.False(FirstStep.IsStable("osu!", @"C:\Users\someone\AppData\Roaming\osu\lazer\osu!.exe"));
+        Assert.False(FirstStep.IsStable("osu!", @"C:\Games\osulazer\current\osu!.exe"));
+    }
+
+    [Fact]
+    public void StableIsStillRecognised()
+    {
+        Assert.True(FirstStep.IsStable("osu!", @"C:\Games\osu!\osu!.exe"));
+
+        // without a path the two games are indistinguishable, so the answer is "not stable" rather than a guess
+        Assert.False(FirstStep.IsStable("osu!.exe"));
+    }
+
+    [Fact]
+    public void ANameThatSaysNothingIsNotStable()
+    {
+        // a missing hint is much cheaper than a wrong instruction
+        Assert.False(FirstStep.IsStable(null));
+        Assert.False(FirstStep.IsStable(string.Empty));
+        Assert.False(FirstStep.IsStable("chrome.exe"));
     }
 }

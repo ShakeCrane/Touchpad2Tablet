@@ -2757,8 +2757,10 @@ public partial class MainWindow : Window
             DeviceRemoved = _deviceRemoved,
 
             BackendIsTablet = string.Equals(_settings.OutputBackend, "tablet", StringComparison.OrdinalIgnoreCase),
-            ForegroundIsStable = string.Equals(_foregroundApplication?.ProcessName, "osu!.exe",
-                StringComparison.OrdinalIgnoreCase),
+            // The same rule the first-step card uses. It used to compare the process name against "osu!.exe", but
+            // ProcessName has no extension, so the red dot could never appear - a fact that is always false.
+            ForegroundIsStable = FirstStep.IsStable(_foregroundApplication?.ProcessName,
+                _foregroundApplication?.ExecutablePath),
             DriverInstalled = !(VirtualTabletBackend.ClientPath is null || VirtualTabletBackend.DriverUnresponsive),
             TabletRunning = _tablet is { IsRunning: true },
             VMultiConnected = _vmultiOutput is not null,
@@ -4334,6 +4336,7 @@ public partial class MainWindow : Window
         enumerationRan: _devicesEnumerated,
         capturing: _serviceActive && _receiver is not null,
         foregroundApplication: (_foregroundApplication ?? _lastExternalForegroundApplication)?.ProcessName,
+        foregroundPath: (_foregroundApplication ?? _lastExternalForegroundApplication)?.ExecutablePath,
         foregroundIsSelf: _foregroundIsSelf,
         deviceRemoved: _deviceRemoved,
         osuInWhitelist: _settings.WhitelistApplications.Any(entry =>
