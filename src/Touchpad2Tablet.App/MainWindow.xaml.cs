@@ -4349,6 +4349,7 @@ public partial class MainWindow : Window
         deviceSelected: SelectedDevice is not null,
         enumerationRan: _devicesEnumerated,
         capturing: _serviceActive && _receiver is not null,
+        outputLive: _tablet is { IsRunning: true } || _vmultiOutput is not null,
         foregroundApplication: (_foregroundApplication ?? _lastExternalForegroundApplication)?.ProcessName,
         foregroundPath: (_foregroundApplication ?? _lastExternalForegroundApplication)?.ExecutablePath,
         modeAllowsActivation: ActivationPolicy.Normalize(_settings.ActivationMode) is not ("AlwaysOff" or "Blacklist"),
