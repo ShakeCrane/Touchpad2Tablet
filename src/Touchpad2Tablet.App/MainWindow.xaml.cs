@@ -432,12 +432,47 @@ public partial class MainWindow : Window
             _tray.Text = text;
     }
 
-    /// <summary>The same flag the hotkey flips, reachable without the hotkey.</summary>
+    /// <summary>
+    /// The same brake the hotkey pulls, reachable without the hotkey.
+    ///
+    /// The hotkey also synthesises an empty frame, which is what makes the output path lift the pen. Doing only the flag
+    /// here left the pen held down until the next frame arrived - and a still finger produces no frames at all, so the
+    /// player sat in a state the interface calls "paused" while the game kept receiving a drag. The release is done
+    /// directly instead of relying on a frame that may never come.
+    /// </summary>
     private void ToggleEmergencyPause()
     {
         TouchpadControl.Enabled = !TouchpadControl.Enabled;
+        TouchpadControl.Reset();
+
+        var paused = !TouchpadControl.Enabled;
+        AppLog.Write(paused ? "emergency pause: on (pen released)" : "emergency pause: off");
+
+        if (paused)
+        {
+            ReleasePenNow();
+            _mouseGate?.ReleasePen();
+        }
+
         UpdateTrayPauseItem();
         UpdateActivationStatus();
+        UpdateChecklist(force: true);
+    }
+
+    /// <summary>Lifts the pen through whichever backend is live, without waiting for a frame.</summary>
+    private void ReleasePenNow()
+    {
+        try
+        {
+            _tablet?.Release();
+            _vmultiOutput?.Release();
+            _penContactId = null;
+            _penAwaitCleanContact = true;
+        }
+        catch (Exception ex)
+        {
+            AppLog.Write("pen release failed: " + LogSafeException.Describe(ex));
+        }
     }
 
     private void UpdateTrayPauseItem()
