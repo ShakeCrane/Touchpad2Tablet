@@ -4,7 +4,7 @@
         Title="Touchpad2Tablet"
         Icon="Assets/icon.png"
         Width="1100" Height="840"
-        MinWidth="940" MinHeight="700"
+        MinWidth="720" MinHeight="520"
         WindowStartupLocation="CenterScreen"
         Background="#151515"
         FontFamily="Segoe UI"
@@ -109,7 +109,7 @@
         <TabControl Grid.Row="1">
             <!-- ==================================================== 开始 -->
             <TabItem Header="开始">
-                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
                               Padding="24,18,24,12">
                     <StackPanel>
                         <!-- One sentence, one button: what to do next. A player who never read the README reads
@@ -335,7 +335,7 @@
             </TabItem>
             <!-- ==================================================== 手感 -->
             <TabItem Header="手感">
-                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
                               Padding="24,18,24,12">
                     <StackPanel>
                         <Border Style="{StaticResource Card}" Padding="20,16">
@@ -473,7 +473,7 @@
                                         <TextBlock Grid.Row="0" Grid.Column="0" Text="左边界"
                                                    Style="{StaticResource Label}"/>
                                         <Slider x:Name="AreaLeftSlider" Grid.Row="0" Grid.Column="1"
-                                                Minimum="0" Maximum="95" Value="0"
+                                AutomationProperties.Name="触摸板左边界" Minimum="0" Maximum="95" Value="0"
                                                 ValueChanged="Range_ValueChanged"/>
                                         <TextBlock x:Name="AreaLeftValue" Grid.Row="0" Grid.Column="2" Text="0%"
                                                    Style="{StaticResource ValueChip}"/>
@@ -481,7 +481,7 @@
                                         <TextBlock Grid.Row="1" Grid.Column="0" Text="上边界"
                                                    Style="{StaticResource Label}"/>
                                         <Slider x:Name="AreaTopSlider" Grid.Row="1" Grid.Column="1"
-                                                Minimum="0" Maximum="95" Value="0"
+                                AutomationProperties.Name="触摸板上边界" Minimum="0" Maximum="95" Value="0"
                                                 ValueChanged="Range_ValueChanged"/>
                                         <TextBlock x:Name="AreaTopValue" Grid.Row="1" Grid.Column="2" Text="0%"
                                                    Style="{StaticResource ValueChip}"/>
@@ -489,7 +489,7 @@
                                         <TextBlock Grid.Row="2" Grid.Column="0" Text="区域宽度"
                                                    Style="{StaticResource Label}"/>
                                         <Slider x:Name="AreaWidthSlider" Grid.Row="2" Grid.Column="1"
-                                                Minimum="5" Maximum="100" Value="100"
+                                AutomationProperties.Name="触摸板区域宽度" Minimum="5" Maximum="100" Value="100"
                                                 ValueChanged="Range_ValueChanged"/>
                                         <TextBlock x:Name="AreaWidthValue" Grid.Row="2" Grid.Column="2" Text="100%"
                                                    Style="{StaticResource ValueChip}"/>
@@ -497,7 +497,7 @@
                                         <TextBlock Grid.Row="3" Grid.Column="0" Text="区域高度"
                                                    Style="{StaticResource Label}"/>
                                         <Slider x:Name="AreaHeightSlider" Grid.Row="3" Grid.Column="1"
-                                                Minimum="5" Maximum="100" Value="100"
+                                AutomationProperties.Name="触摸板区域高度" Minimum="5" Maximum="100" Value="100"
                                                 ValueChanged="Range_ValueChanged"/>
                                         <TextBlock x:Name="AreaHeightValue" Grid.Row="3" Grid.Column="2" Text="100%"
                                                    Style="{StaticResource ValueChip}"/>
@@ -558,7 +558,7 @@
 
             <!-- ==================================================== 高级设置 -->
             <TabItem Header="高级设置">
-                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
                               Padding="24,18,24,12">
                     <StackPanel>
                         <TextBlock Text="输出后端" Style="{StaticResource Eyebrow}"/>
@@ -709,7 +709,7 @@
                     </Grid.ColumnDefinitions>
 
                     <!-- 左：触点测试 -->
-                    <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
                         <StackPanel>
                             <TextBlock Text="触点测试" Style="{StaticResource Eyebrow}"/>
 
@@ -749,7 +749,7 @@
                     </ScrollViewer>
 
                     <!-- 右：智能检查 + 报告 -->
-                    <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
                         <StackPanel>
                             <TextBlock Text="检查结果" Style="{StaticResource Eyebrow}"/>
 
