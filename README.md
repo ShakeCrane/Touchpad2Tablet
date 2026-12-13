@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| 版本 | **v1.15.13**（安装程序 + 虚拟数位板后端；详见发布页） |
+| 版本 | **v1.15.14**（安装程序 + 虚拟数位板后端；详见发布页） |
 | 平台 | Windows 10 / 11 x64（Windows 11 26200 实测） |
 | 运行方式 | 单文件自包含 exe，无需安装 .NET；日常使用不需要管理员权限 |
 | 许可 | **MIT**，免费开源；第三方组件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
@@ -330,6 +330,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 
 ## 发布说明（按版本）
 
+- [docs/RELEASE-NOTES-v1.15.14.md](docs/RELEASE-NOTES-v1.15.14.md) — 日志带日期、后端丢样本计数、白名单与模式改动有记录
 - [docs/RELEASE-NOTES-v1.15.13.md](docs/RELEASE-NOTES-v1.15.13.md) — 日志现在能区分"没上报"与"上报了但没解出"
 - [docs/RELEASE-NOTES-v1.15.12.md](docs/RELEASE-NOTES-v1.15.12.md) — 安装包只装给当前用户；68 个工具脚本纳入解析检查
 - [docs/RELEASE-NOTES-v1.15.11.md](docs/RELEASE-NOTES-v1.15.11.md) — 开机自启项换目录后自愈；卸载保留的数据写进文档；驻留曲线确认无泄漏

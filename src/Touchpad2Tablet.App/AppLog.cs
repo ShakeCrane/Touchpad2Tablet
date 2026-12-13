@@ -38,7 +38,7 @@ internal static class AppLog
     {
         try
         {
-            Buffer.Add($"{DateTime.Now:HH:mm:ss.fff} {message}");
+            Buffer.Add($"{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff} {message}");
             EnsureWriter();
             Pending.Set();
         }
@@ -116,7 +116,7 @@ internal static class AppLog
                 var dropped = Buffer.Dropped;
                 if (dropped > _reportedDropped)
                 {
-                    text.Append($"{DateTime.Now:HH:mm:ss.fff} log: {dropped - _reportedDropped} line(s) dropped "
+                    text.Append($"{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff} log: {dropped - _reportedDropped} line(s) dropped "
                                 + "(the disk could not keep up)" + Environment.NewLine);
                     _reportedDropped = dropped;
                 }
