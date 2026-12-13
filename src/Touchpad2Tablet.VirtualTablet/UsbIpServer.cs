@@ -15,6 +15,9 @@ public sealed class UsbIpServer : IAsyncDisposable
     public const int DefaultPort = 3240;
 
     /// <summary>Largest transfer buffer honoured, so a bogus length cannot exhaust memory.</summary>
+    /// <summary>How many client sessions may be open at once. The real client uses two or three.</summary>
+    private const int MaxConnections = 8;
+
     private const int MaxTransferLength = 1 << 20;
 
     /// <summary>Largest answer produced for one control request, including zero padding.</summary>
@@ -211,6 +214,16 @@ public sealed class UsbIpServer : IAsyncDisposable
             {
                 // The listener socket is gone; there is nothing left to accept on.
                 return;
+            }
+
+            // A connection that never sends, or never reads its replies, would otherwise live forever: every one of
+            // them runs its own completion loop drawing pen reports from the same queue, so a stale socket can quietly
+            // steal the samples the real client should be receiving. The real client uses a handful.
+            if (Volatile.Read(ref _openConnections) >= MaxConnections)
+            {
+                Trace?.Invoke("connection refused: too many open sessions");
+                client.Dispose();
+                continue;
             }
 
             try

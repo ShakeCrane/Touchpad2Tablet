@@ -183,6 +183,9 @@ public partial class MainWindow : Window
     /// </summary>
     private DiagnosticFinding? _lastDiagnoseFinding;
     private DateTimeOffset? _lastDiagnoseAtUtc;
+
+    /// <summary>When the last window conclusion was taken, on the clock that only moves forward.</summary>
+    private long _lastDiagnoseAtMs;
     private (long Frames, long WithContact, long Empty, long Single, long Multi, int? ReportLength) _lastDiagnoseStats;
 
     /// <summary>
@@ -3525,7 +3528,7 @@ public partial class MainWindow : Window
 
     /// <summary>The observation-window conclusion, but only while it still describes the recent past.</summary>
     private DiagnosticFinding? RecentDiagnoseFinding() =>
-        DiagnoseFindingCache.Recent(DateTimeOffset.UtcNow, _lastDiagnoseAtUtc, _lastDiagnoseFinding);
+        DiagnoseFindingCache.RecentMonotonic(MonotonicClock.NowMs, _lastDiagnoseAtMs, _lastDiagnoseFinding);
 
     /// <summary>
     /// The header used to show only what was wrong, so "everything is fine" had to be inferred from silence. This
@@ -3577,6 +3580,7 @@ public partial class MainWindow : Window
         _diagnoseSummary = BuildDiagnoseSummary(verdict, in outcome);
 
         _lastDiagnoseAtUtc = DateTimeOffset.UtcNow;
+        _lastDiagnoseAtMs = MonotonicClock.NowMs;
         _lastDiagnoseStats = (frames, withContact, outcome.Empty, outcome.Single, outcome.Multi, reportLength);
         // The useful next step for a window that found nothing is to share the numbers, not to rescan.
         _lastDiagnoseFinding = verdictSeverity == DiagnosticAnalyzer.Info

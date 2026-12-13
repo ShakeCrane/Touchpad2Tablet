@@ -17,6 +17,18 @@ public static class DiagnoseFindingCache
     public static bool IsRecent(DateTimeOffset nowUtc, DateTimeOffset? observedAtUtc) =>
         observedAtUtc is { } at && nowUtc - at < Lifetime;
 
+    /// <summary>
+    /// The same rule measured with a clock that only moves forward. A wall clock set back an hour made an old
+    /// conclusion look newer than it is, which is the one direction that matters: a stale finding kept a fresh report
+    /// marked as a problem.
+    /// </summary>
+    public static bool IsRecentMonotonic(long nowMs, long observedAtMs) =>
+        observedAtMs != 0 && nowMs >= observedAtMs && nowMs - observedAtMs < Lifetime.TotalMilliseconds;
+
+    /// <summary>The conclusion to keep when the age is measured monotonically, or null once it has expired.</summary>
+    public static DiagnosticFinding? RecentMonotonic(long nowMs, long observedAtMs, DiagnosticFinding? finding) =>
+        finding is not null && IsRecentMonotonic(nowMs, observedAtMs) ? finding : null;
+
     /// <summary>The conclusion to keep, or null once it has expired.</summary>
     public static DiagnosticFinding? Recent(DateTimeOffset nowUtc, DateTimeOffset? observedAtUtc,
         DiagnosticFinding? finding) =>
