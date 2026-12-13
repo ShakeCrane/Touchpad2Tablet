@@ -52,8 +52,9 @@ public class FirstScreenSimplicityTests
     {
         var xaml = Xaml();
 
-        Assert.Contains("不会被当成作弊", xaml, StringComparison.Ordinal);
-        Assert.Contains("不装也能看到触点", xaml, StringComparison.Ordinal);
+        Assert.Contains("不读游戏内存", xaml, StringComparison.Ordinal);
+        Assert.Contains("游戏里一点反应都没有", xaml, StringComparison.Ordinal);
+        Assert.Contains("能看到触点", xaml, StringComparison.Ordinal);
     }
 
     [Fact]
