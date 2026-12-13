@@ -135,6 +135,7 @@
 | A117 | `ClientPath`（"驱动装了没有"）不再每 2 秒探测文件系统 | 性能评审的一条：`UpdateLiveHint` 每 2 秒问 4~5 次"驱动装了吗"，而 `ClientPath` 每次都读环境变量 + 两次 `File.Exists`——全在 UI 线程。现在缓存解析结果，安装完成后调 `ForgetClientPath()` 让缓存失效（文件系统刚变过，不失效就会报错的结论）。3 个测试 | `dotnet test`（`ClientPathCacheTests`） |
 | A118 | 解码路径上两处每帧浪费已去掉 | 性能评审：`Decode` 每个报告把**整个轴表走三遍**（`Slots(d)` 内含嵌套 LINQ 谓词，分别用于"有哪些 reportId""本报告用哪些槽""回退时再去一遍"）；以及**每个触点槽分配一次** `new ushort[128]`。现在轴表一次取全（`allSlots`）复用于三处，按钮缓冲一次分配、每个报告复用。2 个测试（轴表只走一遍、缓冲只分配一次） | `dotnet test`（`DecodeAllocationTests`） |
 | A119 | 挂起 URB 表加上防御性上限（性能评审最后一条） | `UrbTracker` 随客户端挂起的中断 IN URB 增长；正常 HID 客户端只挂 1 个，异常客户端可以一直挂。现在 `MaxPending = 64`，满了以后 `Add` 返回 false，服务器**回一个 stall 而不是继续排队**（客户端会立刻知道，而不是越等越久）。同一序号重发仍按"替换"处理，不会被误判为满。4 个测试 + USB/IP 自检 29 项仍全过 | `dotnet test`（`UrbTrackerLimitTests`）、`tools\self-check.ps1` |
+| A120 | 性能改动全部记账，并重跑全量自检与验收 | `TIMINGS.md` 新增 3.46 节：把 v1.15.3–v1.15.8 去掉的**七处常驻开销**逐条记下（改前/改后/为什么值得改），并说明**验证方式是"写法没退回去"的测试**而不是计时——这些改动的收益是"不卡"，而"不卡"没有稳定的可测数字。同轮：`self-check` 9 项全过、`acceptance-run` 记录被测版本 **1.15.8.0**、真实报告核对 PASS | `tools\self-check.ps1`、`tools\acceptance-run.ps1`、`tools\report-verdict-check.ps1` |
 
 ## B. 仅代码级（**没有**在本机跑过）
 
