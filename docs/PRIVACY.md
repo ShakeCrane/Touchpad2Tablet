@@ -18,11 +18,11 @@ A report is created only after the user clicks “Generate diagnostic report”.
 
 ## Excluded
 
-- Full HID device path and device instance path.
+- Full HID device path or device instance path (only whether a device is selected is written).
 - Device serial number.
 - Windows user name and computer name.
-- Raw HID input reports or touch-coordinate history.
-- Foreground application executable paths or the whitelist/blacklist contents.
+- Raw HID input reports (a short SHA-256 fingerprint of the first report is written instead) or touch-coordinate history (one recent sample is written, not the sequence).
+- Foreground application executable paths (the process name is written) or the whitelist/blacklist contents (only the number of entries is written).
 - IP address, network identifiers, browser data or files from the user's computer.
 
 ## Submission

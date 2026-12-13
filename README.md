@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| 版本 | **v1.14.16**（安装程序 + 虚拟数位板后端；详见发布页） |
+| 版本 | **v1.15.0**（安装程序 + 虚拟数位板后端；详见发布页） |
 | 平台 | Windows 10 / 11 x64（Windows 11 26200 实测） |
 | 运行方式 | 单文件自包含 exe，无需安装 .NET；日常使用不需要管理员权限 |
 | 许可 | **MIT**，免费开源；第三方组件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
@@ -256,7 +256,7 @@ powershell -ExecutionPolicy Bypass -File tools\install-virtual-tablet.ps1
 | 想立刻停 | `Ctrl+Alt+F12`，或托盘 → 总是关闭 / 退出 |
 | **关了窗口鼠标还是被接管** | 默认"关闭到托盘"：窗口关了但**程序还在跑**。再双击图标打开窗口，或右键托盘图标 → 退出 |
 
-诊断报告：「设备测试」→「生成诊断报告」。报告只含型号、VID/PID、轴范围与当前设置，不含路径、序列号、用户名与触摸轨迹。
+诊断报告：「设备测试」→「生成诊断报告」。报告含型号、VID/PID、轴范围、当前设置、白名单**条数**、一批计数与耗时，以及最近一个坐标样本和首帧报告的**指纹**（不含字节、不含轨迹历史）；不含设备完整路径、白名单里的程序名、序列号、用户名、计算机名与网络信息。
 
 ## 隐私
 
@@ -330,6 +330,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 
 ## 发布说明（按版本）
 
+- [docs/RELEASE-NOTES-v1.15.0.md](docs/RELEASE-NOTES-v1.15.0.md) — **稳定版**：v1.14.x 把"界面说的每句话都能追到一次真实判定"
 - [docs/RELEASE-NOTES-v1.14.16.md](docs/RELEASE-NOTES-v1.14.16.md) — README 不再展示已经不存在的五页签界面
 - [docs/RELEASE-NOTES-v1.14.15.md](docs/RELEASE-NOTES-v1.14.15.md) — 验证手册点名的控件全部与屏幕对齐（5 处名字不一致已改）
 - [docs/RELEASE-NOTES-v1.14.14.md](docs/RELEASE-NOTES-v1.14.14.md) — 首屏四处状态文案统一读同一个事实（实跑核对）
