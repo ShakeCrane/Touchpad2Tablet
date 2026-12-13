@@ -26,12 +26,12 @@
 | A10 | usbip 挂载/卸载可重复 | 10 轮**独立探针进程**的 attach/detach 全过，结束后无 `usbip` 进程、3240 无监听。**不含**应用进程内的反复挂载 | `tools\soak-attach.ps1 10` |
 | A11 | 反复刷新设备列表未检出泄漏 | 20 次刷新：净 **−7** 句柄（脚本判据：增量 ≤ 100 即 PASS，仅前后各一次快照，无趋势拟合）。更强的证据见 `docs/ACCEPTANCE.md` 的 60 分钟空转采样（句柄 780/36/50 不变） | `tools\leak-check.ps1` |
 | A12 | 反复开始/停止只读会话未检出明显泄漏 | 8 次循环：**+7 … +17**（≈1–2/次；脚本判据是合计 ≤ 64）。**只覆盖 output=False 的只读会话**，不覆盖数位板挂载/卸载会话 | `tools\session-cycle.ps1` |
-| A13 | 单元测试 **481** 例全通过 | `已通过! - 失败: 0，通过: 328`（2026-12-12，v1.8.52 树） | `tools\build-all.ps1` |
+| A13 | 单元测试 **484** 例全通过 | `已通过! - 失败: 0，通过: 328`（2026-12-12，v1.8.52 树） | `tools\build-all.ps1` |
 | A14 | 日志轮转真的生效，且文件数不超出上限 | 把当日日志填到 2,119,402 字节后触发一次写入：生成 1 个归档、当日文件重新从 998 字节开始，目录内 **5 个** `app-*.log` | `tools\log-rotation-test.ps1 [-Exe <path>]` |
 | A15 | 应用**自身**能反复挂载/卸载虚拟数位板 | **12 轮**"游戏获得焦点→挂载 / 切回→卸载"全部成功（12 attach / 12 detach），结束后无挂载设备、3240 无监听。句柄序列：挂载后 891→967（第 8 轮）后回落到 913，再 913→946；卸载后 835–969 之间往复。**有周期性回收、无单调增长**，但 N=12 只能说明"没有快速泄漏" | `tools\app-cycle-test.ps1 -Cycles 12` |
 | A16 | 一条命令跑完 10 项自检 | 8 个探针 + 2 项文档检查逐条 PASS，退出码 0 | `tools\self-check.ps1` |
 | A17 | 首屏那"一句话"必定是报告 `verdict[]` 里的一条 | 两条路径共用同一个 `BuildLiveFacts()` 与同一个分析器；"取哪一条"抽成 `DiagnosticAnalyzer.TopForHint`，并由 3 个单测守卫（含"info 永不占据首屏""按报告顺序取第一条 High/Medium"） | `dotnet test`（`DiagnosticAnalyzerTests`） |
-| A18 | 每帧端到端成本远低于设备上报间隔 | **空闲**（v1.8.52 复核）：`2000 frames in 0.04s = 48161 frames/s, p50=14.1us p95=19.3us`（8 ms 间隔的 **415 倍**余量；v1.8.29 首测为 55415 帧/秒 / p95 16.6µs，同一量级）；**游戏运行中**（游戏在该次扫描期间消耗 953 ms CPU）：`50788 frames/s, p50=12.3us p95=22.2us`（**360 倍**余量）。两者都走真实描述符 + 生产解码/映射/写入 | `Touchpad2Tablet.Diagnostics.exe frame-pipeline rate`、`tools\rate-under-load.ps1` |
+| A18 | 每帧端到端成本远低于设备上报间隔 | **空闲**（v1.8.52 复核）：`2000 frames in 0.04s = 48461 frames/s, p50=14.1us p95=19.3us`（8 ms 间隔的 **415 倍**余量；v1.8.29 首测为 55415 帧/秒 / p95 16.6µs，同一量级）；**游戏运行中**（游戏在该次扫描期间消耗 953 ms CPU）：`50788 frames/s, p50=12.3us p95=22.2us`（**360 倍**余量）。两者都走真实描述符 + 生产解码/映射/写入 | `Touchpad2Tablet.Diagnostics.exe frame-pipeline rate`、`tools\rate-under-load.ps1` |
 | A19 | 切换后端时的中断时长 | 采集运行中切换（AlwaysOn + 无游戏）：**切到虚拟数位板**日志间隔 **388 / 362 ms**，**切回虚拟笔** 50 / 49 ms（两组来回各两次）。壁钟时间更长是因为脚本的界面操作与 100 ms 轮询，以上数字取自日志时间戳 | `tools\backend-switch-test.ps1` |
 
 > 所有时序类数字的条件与判读方式集中在 [TIMINGS.md](TIMINGS.md)，避免不同条件之间被直接比较。
@@ -146,6 +146,7 @@
 | A128 | 陌生人重建：钉住 SDK、补齐前提、能本地出安装包 | 源码重建评审给出"clone 到 setup.exe"全过程，指出三处必卡：**仓库没有 `global.json`**（本机实测取到 .NET 11 SDK，CI 钉 10.0.x）、README/QUICK-VERIFY 都**没写需要 .NET 10 SDK**（照文档走会在自检的探针构建处报 `NETSDK1045`）、**本地没有任何出安装包的入口**（stage 目录要手抄 CI 的 YAML，ISCC 未装时只有 CI 会报错）。已加：①`global.json` 钉 `10.0.100 / latestFeature`（实测 `dotnet --version` 从 11.0.100 变成 10.0.400）；②README 与 QUICK-VERIFY 写明 SDK 与 `git clone --recursive`（submodule 只影响许可证拷贝，不影响编译）；③新增 `tools\build-installer.ps1`：搭 stage（6 个必需文件 + 可选许可证）再调 ISCC，缺 ISCC 时给出**可照做的提示**而不是继续跑；④`THIRD-PARTY-NOTICES` 里"从 submodule 编译"的说法与实际（vendored 拷贝）矛盾，已改正；⑤`TouchpadInput.csproj` 补上其他项目都有的 `EnableWindowsTargeting`（跨平台构建用）；⑥文档里 `-o staging` 改为与 CI/工具一致的 `publish\win-x64` | 脚本实跑（缺 ISCC 时按设计退出并提示） |
 | A129 | 发版不再依赖 submodule；缺 ISCC 时仍能拿到 stage | 评审最后一条：`release.yml`/`build.yml` 从 `third_party/OTD-TouchPad-Support/upstream/LICENSE` 拷 LGPL 文本，submodule 没初始化时**发版在拷许可证处失败**。现在该文本作为普通文件提交在 `third_party/OTD-TouchPad-Support-LGPL-3.0.txt`（7817 字节），两个 workflow 与本地脚本都改用它；`THIRD-PARTY-NOTICES` 写明它随每个版本分发。顺带把 `tools\build-installer.ps1` 改成**先搭 stage 再检查 ISCC**——没有 Inno Setup 的人也能拿到 `stage\` 目录检查内容（实测：12 个文件就位后打印"stage is ready"并提示安装 ISCC）。3 个测试 | `dotnet test`（`LicenceShippingTests`）、脚本实跑 |
 | A130 | osu! 实战评审的第一批：stable 玩家不再被告知"正在输出" | 评审指出**界面文案里 lazer 出现 9 次、stable 只有 1 次**，而 stable 根本看不到虚拟数位板（它没有数位板支持），默认后端却正是虚拟数位板——于是 stable 玩家最可能撞上"程序说在工作、游戏里什么都没有"。已修三处：①`FirstStep` 新增**稳定版分支**：`backend=tablet` 且前台是 `osu!.exe` 时，明确说"stable 不认虚拟数位板，请切 VMulti"（**阻塞项**，优先于"已经在输出"）；②检查清单在同样情形下给**红点**而不是绿点"正在输出"；③"打开 osu! 就会自动生效（osu! 已在白名单里）"以前**不看白名单就断言**，现在传入 `osuInWhitelist`，列表被改过时改说"白名单里没有 osu!，打开也不会生效"。5 个测试 | `dotnet test`（`StablePlayerAdviceTests`） |
+| A131 | 虚拟笔失败后会自动重试，"铺满"也说清了不清什么 | 评审：`_vmultiReconnectRequired` 一旦置位就**永久挡住**自动重连（`StartBackgroundCapture` 里的 `! _vmultiReconnectRequired`），于是"切出去查资料再切回来"时若抖动里写失败一次，之后**再也不动**，必须自己去「高级设置」找「刷新并重连」。现在：失败后最多**自动重试 3 次**（每次重新打开设备并记一行 `output: retrying the VMulti device automatically (n/3)`），只有连续 3 次都不成才等玩家按按钮（并记一行说明）；一次成功的启动会**重置配额**。另外「铺满」只写四个数字、不清反转/旋转，而旁边「恢复完整区域」会清——界面此前一字未提，现在写在按钮上方。3 个测试 | `dotnet test`（`RecoveryAndHintTests`） |
 
 ## B. 仅代码级（**没有**在本机跑过）
 
