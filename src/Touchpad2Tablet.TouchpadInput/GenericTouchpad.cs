@@ -137,12 +137,49 @@ public static class TouchpadDiscovery
     /// <summary>Entries kept per report; the count of the rest is still recorded.</summary>
     public const int RejectedListLimit = 24;
 
+    /// <summary>
+    /// One enumeration's counters, kept apart from the shared statics until the pass finishes.
+    ///
+    /// Two enumerations can overlap - the reconnect probe runs on the thread pool while the window refreshes devices -
+    /// and before this they both cleared and incremented the same static numbers, so a report could claim "0 devices
+    /// were rejected" while another pass had just rejected several.
+    /// </summary>
+    public sealed class Pass
+    {
+        public long RawDevices;
+        public long NonHidDevices;
+        public long HidDevices;
+        public long Accepted;
+        public long RejectedNotListed;
+    }
+
+    [ThreadStatic]
+    private static Pass? _currentPass;
+
+    /// <summary>The pass this thread is filling in, created on first use.</summary>
+    public static Pass CurrentPass => _currentPass ??= new Pass();
+
+    /// <summary>Clears the list at the start of a pass; the numbers live on <see cref="CurrentPass"/>.</summary>
     public static void Reset()
     {
         lock (Rejected)
             Rejected.Clear();
-        RawDevices = NonHidDevices = HidDevices = Accepted = RejectedNotListed = 0;
+        _currentPass = new Pass();
         DiscoveredAtUtc = DateTimeOffset.UtcNow;
+    }
+
+    /// <summary>Copies a finished pass into the shared statics, once, so readers see a consistent set.</summary>
+    public static void Publish(Pass pass)
+    {
+        lock (Rejected)
+        {
+            RawDevices = pass.RawDevices;
+            NonHidDevices = pass.NonHidDevices;
+            HidDevices = pass.HidDevices;
+            Accepted = pass.Accepted;
+            RejectedNotListed = pass.RejectedNotListed;
+            DiscoveredAtUtc = DateTimeOffset.UtcNow;
+        }
     }
 
     public static void Reject(uint vendor, uint product, ushort page, ushort usage, string reason)
@@ -152,7 +189,7 @@ public static class TouchpadDiscovery
             if (Rejected.Count < RejectedListLimit)
                 Rejected.Add(new RejectedTouchpad(vendor, product, page, usage, reason));
             else
-                RejectedNotListed++;
+                CurrentPass.RejectedNotListed++;
         }
     }
 }
@@ -173,17 +210,17 @@ public static partial class TouchpadNative
         if (GetRawInputDeviceList(list, ref count, (uint)Marshal.SizeOf<RawDevice>()) == uint.MaxValue)
             throw new System.ComponentModel.Win32Exception();
         TouchpadDiscovery.Reset();
-        TouchpadDiscovery.RawDevices = count;
+        TouchpadDiscovery.CurrentPass.RawDevices = count;
 
         foreach (var raw in list.Take((int)count))
         {
             if (raw.Type != 2)
             {
-                TouchpadDiscovery.NonHidDevices++;
+                TouchpadDiscovery.CurrentPass.NonHidDevices++;
                 continue;
             }
 
-            TouchpadDiscovery.HidDevices++;
+            TouchpadDiscovery.CurrentPass.HidDevices++;
             IntPtr info = Marshal.AllocHGlobal(64);
             TouchpadDevice? dev = null;
             try
@@ -264,7 +301,7 @@ public static partial class TouchpadNative
                 dev.Signature = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(dev.InputLength + string.Join("|", dev.Fields))));
                 result.Add(dev);
                 dev = null;
-                TouchpadDiscovery.Accepted++;
+                TouchpadDiscovery.CurrentPass.Accepted++;
             }
             catch (Exception ex)
             {
@@ -276,6 +313,9 @@ public static partial class TouchpadNative
                 Marshal.FreeHGlobal(info);
             }
         }
+
+        // One consistent set of numbers for whoever reads them next; overlapping passes cannot interleave now.
+        TouchpadDiscovery.Publish(TouchpadDiscovery.CurrentPass);
 
         return result;
     }
