@@ -43,11 +43,16 @@ public class DriverHealthTests
     }
 
     [Fact]
-    public void BothPlacesThatDecideUseTheSameRule()
+    public void EveryPlaceThatDecidesUsesTheSameRule()
     {
         var window = File.ReadAllText(Path.Combine(Root(), "src", "Touchpad2Tablet.App", "MainWindow.xaml.cs"));
         var rule = "VirtualTabletBackend.ClientPath is null || VirtualTabletBackend.DriverUnresponsive";
 
-        Assert.Equal(2, window.Split(rule).Length - 1);
+        Assert.True(window.Split(rule).Length - 1 >= 2, "the rule should be used wherever the driver is judged");
+
+        // and nothing may still ask only about the file: that was the bug
+        var partial = window.Split("VirtualTabletBackend.ClientPath is null").Length - 1;
+        var full = window.Split(rule).Length - 1;
+        Assert.Equal(full, partial);
     }
 }

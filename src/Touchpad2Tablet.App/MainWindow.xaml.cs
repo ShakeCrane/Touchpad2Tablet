@@ -1152,7 +1152,7 @@ public partial class MainWindow : Window
         AppLog.Write($"environment: session={Process.GetCurrentProcess().SessionId} "
             + $"dpi={PointerInterop.SystemDpi()} screen={PointerInterop.VirtualScreen()} "
             + $"touchpads={_devices.Count} backend={_settings.OutputBackend} "
-            + $"driver={(VirtualTabletBackend.ClientPath is null ? "missing" : "present")} "
+            + $"driver={(VirtualTabletBackend.ClientPath is null || VirtualTabletBackend.DriverUnresponsive ? "missing" : "present")} "
             + $"selected={(SelectedDevice is { } picked ? $"{picked.Vendor:X4}:{picked.Product:X4}" : "none")}");
     }
 
@@ -3336,7 +3336,7 @@ public partial class MainWindow : Window
             // With the driver present the combo is the one path that updates the setting, the checklist and
             // the capture state; without it, the same button has to start the install flow instead.
             case Actions.SwitchToTablet:
-                if (VirtualTabletBackend.ClientPath is null)
+                if (VirtualTabletBackend.ClientPath is null || VirtualTabletBackend.DriverUnresponsive)
                     InstallDriver_Click(this, new RoutedEventArgs());
                 else
                     BackendCombo.SelectedValue = "tablet";
@@ -3350,6 +3350,11 @@ public partial class MainWindow : Window
             // wired here, so the first instruction a new player follows did nothing but write a log line.
             case FirstStep.InstallDriver:
                 InstallDriver_Click(this, new RoutedEventArgs());
+                break;
+
+            // The advice points at the advanced tab, so the button has to take the reader there.
+            case FirstStep.OpenAdvanced:
+                AdvancedTab.IsSelected = true;
                 break;
 
             // The evidence lives in the report, so the button takes the reader there instead of guessing.
@@ -4353,7 +4358,13 @@ public partial class MainWindow : Window
             }
         }
 
-        var backend = VirtualTabletBackend.ClientPath is not null ? "tablet" : "vmulti";
+        // Falling back to the virtual pen because the tablet driver is missing is reasonable, but it must be said out
+        // loud: the virtual pen needs its own driver, so the player is not "ready" after this button either.
+        var tabletDriverMissing = VirtualTabletBackend.ClientPath is null || VirtualTabletBackend.DriverUnresponsive;
+        var backend = tabletDriverMissing ? "vmulti" : "tablet";
+        if (tabletDriverMissing)
+            changes.Add("还没装驱动，暂时用虚拟笔（它也要装一次驱动，在「高级设置」里）");
+
         if (!string.Equals(_settings.OutputBackend, backend, StringComparison.OrdinalIgnoreCase))
         {
             _settings.OutputBackend = backend;

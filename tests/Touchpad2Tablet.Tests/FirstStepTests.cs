@@ -27,13 +27,16 @@ public class FirstStepTests
     }
 
     [Fact]
-    public void AFallbackBackendWithNoDriverIsNotBlocking()
+    public void AFallbackBackendWithNoDriverSaysHowToInstallIt()
     {
         var step = FirstStep.Choose(true, backendIsTablet: false, deviceSelected: true, enumerationRan: true,
-            capturing: true, foregroundApplication: "osu!lazer.exe");
+            capturing: false, foregroundApplication: "osu!lazer.exe");
 
-        Assert.False(step.Blocking);
-        Assert.Null(step.ActionId);
+        // VMulti is not a way around installing a driver - it has its own, and pretending otherwise sent the player
+        // into a game that could not receive anything.
+        Assert.True(step.Blocking);
+        Assert.Equal(FirstStep.OpenAdvanced, step.ActionId);
+        Assert.Contains("高级设置", step.Sentence);
     }
 
     [Fact]

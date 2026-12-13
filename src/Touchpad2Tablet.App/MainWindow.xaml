@@ -557,7 +557,7 @@
             </TabItem>
 
             <!-- ==================================================== 高级设置 -->
-            <TabItem Header="高级设置">
+            <TabItem x:Name="AdvancedTab" Header="高级设置">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
                               Padding="24,18,24,12">
                     <StackPanel>
