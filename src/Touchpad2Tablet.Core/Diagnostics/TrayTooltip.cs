@@ -12,10 +12,14 @@ public static class TrayTooltip
     /// <summary>WinForms keeps the shell's tooltip short; staying under this avoids silent truncation.</summary>
     public const int MaxLength = 60;
 
-    public static string Build(bool capturing, bool emergencyPaused, bool outputConnected, string? foreground)
+    public static string Build(bool capturing, bool emergencyPaused, bool outputConnected, string? foreground,
+        bool deviceRemoved = false)
     {
-        var state = !capturing
-            ? "未在采集"
+        // A detached pad is the one state where "未在采集" reads as a setting rather than an accident.
+        var state = deviceRemoved
+            ? "触摸板已断开"
+            : !capturing
+                ? "未在采集"
             : emergencyPaused
                 ? "已暂停（Ctrl+Alt+F12 恢复）"
                 : outputConnected ? "工作中" : "仅预览（无笔输出）";
