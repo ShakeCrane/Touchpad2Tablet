@@ -223,6 +223,9 @@ public partial class MainWindow : Window
     private string? _checklistSignature;
     /// <summary>Snapshot of everything <see cref="UpdateActivationStatus"/> renders.</summary>
     private (bool Active, bool MappingEnabled, int Output, string Mode, uint ForegroundPid, bool DeviceRemoved, string BackendOverride) _renderedStatus;
+    /// <summary>The device name on screen last, so changing device still repaints.</summary>
+    private string _renderedDeviceName = string.Empty;
+    private long _lastTraceLogMs;
     private (long AtTicks, string? Summary)? _externalTabletCache;
     /// <summary>Last position published to the virtual tablet, in device units.</summary>
     private ushort _tabletX;
@@ -688,10 +691,14 @@ public partial class MainWindow : Window
             // without it the header kept claiming the configured backend after a fallback.
             _effectiveBackendOverride ?? string.Empty);
 
-        if (current == _renderedStatus && SelectedDevice is not null)
+        // Putting the device into the snapshot removed the old "&& SelectedDevice is not null" guard:
+        // on a machine with no pad recognised that guard disabled the short circuit for good and the window
+        // rendered the whole page four times a second for as long as it was open.
+        if (current == _renderedStatus && _renderedDeviceName == (SelectedDevice?.Name ?? string.Empty))
             return;
 
         _renderedStatus = current;
+        _renderedDeviceName = SelectedDevice?.Name ?? string.Empty;
         // The filter is the only thing that stops the touchpad's own relative movement from
         // fighting the absolute pen, so it must be live exactly while this software is working.
         _mouseGate?.SetEnabled(_serviceActive && _receiver is not null);
@@ -2065,6 +2072,20 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Whatever "lift" means for the current backend, in one place.</summary>
+    /// <summary>
+    /// One trace line per second at most. A stationary finger produces an empty frame per poll, and each line is a
+    /// synchronous file append behind a lock the UI thread also takes.
+    /// </summary>
+    private bool NoteTraceThrottled()
+    {
+        var now = Environment.TickCount64;
+        var last = Volatile.Read(ref _lastTraceLogMs);
+        if (now - last < 1000)
+            return false;
+
+        return Interlocked.CompareExchange(ref _lastTraceLogMs, now, last) == last;
+    }
+
     private void ApplyLift()
     {
         if (_tablet is { IsRunning: true } tabletOnLift && _tabletHasPosition)
@@ -2072,7 +2093,7 @@ public partial class MainWindow : Window
         else
         {
             _tablet?.Release();
-            if (SettingsStore.TraceReports)
+            if (SettingsStore.TraceReports && NoteTraceThrottled())
                 AppLog.Write("tablet report: out of range");
         }
 
@@ -2462,9 +2483,12 @@ public partial class MainWindow : Window
             TestListening = _testListening,
             OutputLive = _vmultiOutput is not null || _tablet is { IsRunning: true },
 
-            ForeignPen = FindForeignPen()
+            // Filled in after the change check: this is a full SetupAPI enumeration and the checklist is
+            // asked to update four times a second.
+            ForeignPen = null
         };
 
+        facts = facts with { ForeignPen = FindForeignPen() };
         var rows = ChecklistComposer.Compose(facts);
         var summary = ChecklistComposer.Summary(rows);
 
@@ -4308,6 +4332,7 @@ public partial class MainWindow : Window
 
         SystemEvents.SessionSwitch -= MainWindow_SessionSwitch;
         SystemEvents.PowerModeChanged -= MainWindow_PowerModeChanged;
+        SystemEvents.DisplaySettingsChanged -= MainWindow_DisplaySettingsChanged;
 
         _statsTimer.Stop();
         _activationTimer.Stop();
