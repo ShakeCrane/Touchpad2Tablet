@@ -16,7 +16,7 @@
 
 | | |
 |---|---|
-| 版本 | **v1.14.15**（安装程序 + 虚拟数位板后端；详见发布页） |
+| 版本 | **v1.14.16**（安装程序 + 虚拟数位板后端；详见发布页） |
 | 平台 | Windows 10 / 11 x64（Windows 11 26200 实测） |
 | 运行方式 | 单文件自包含 exe，无需安装 .NET；日常使用不需要管理员权限 |
 | 许可 | **MIT**，免费开源；第三方组件许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
@@ -99,11 +99,16 @@ Precision Touchpad（Raw Input 触点）
 
 深色、卡片式，信息密度按「一眼看清当前状态」来排：顶部永远是「是否在工作 / 为什么 / 用哪个后端 / 哪个设备」。
 
-| 转换范围（实时预览） | 笔输出（后端与点击语义） |
-|---|---|
-| ![转换范围](docs/ui/new-1-转换范围.png) | ![笔输出](docs/ui/new-3-笔输出.png) |
+界面是四个页签，每页只回答一个问题：
 
-更多截图与索引见 [docs/ui/README.md](docs/ui/README.md)。
+| 页签 | 这一页回答的问题 | 上面有什么 |
+|---|---|---|
+| **开始** | 现在能不能用？不能用的话下一步点什么？ | 顶部一条结论 + 一个按钮；工作时机（四选一）；白名单；「应用推荐设置」 |
+| **手感** | 触摸板的哪一块映射到屏幕？ | 实时预览、边界与尺寸四个滑杆、反转与旋转、恢复完整区域 |
+| **高级设置** | 两个后端怎么选、点击怎么算？ | 笔输出行为（后端、单指接触是否按下笔尖、是否过滤触摸板自身的移动）、输出范围、日志与更新 |
+| **诊断** | 出问题时凭什么判断？ | 检查结果清单、触点测试、诊断报告、提交入口 |
+
+早期版本的截图留在 [docs/ui/README.md](docs/ui/README.md) 里作历史对照；界面以你屏幕上的为准。
 
 > 虚拟数位板与 lazer：osu!lazer 会把它识别为 `Waltop Slim Tablet 5.8"` 并加载 `GeniusReportParserV2`。启动日志里的 `Failed to set device feature: 02-04-00` 是 OTD 初始化报告的 warning（本设备没有 feature report），不影响识别与输入。复验步骤见 `docs/VERIFY.md` §3.10。
 
@@ -325,6 +330,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 
 ## 发布说明（按版本）
 
+- [docs/RELEASE-NOTES-v1.14.16.md](docs/RELEASE-NOTES-v1.14.16.md) — README 不再展示已经不存在的五页签界面
 - [docs/RELEASE-NOTES-v1.14.15.md](docs/RELEASE-NOTES-v1.14.15.md) — 验证手册点名的控件全部与屏幕对齐（5 处名字不一致已改）
 - [docs/RELEASE-NOTES-v1.14.14.md](docs/RELEASE-NOTES-v1.14.14.md) — 首屏四处状态文案统一读同一个事实（实跑核对）
 - [docs/RELEASE-NOTES-v1.14.13.md](docs/RELEASE-NOTES-v1.14.13.md) — 实跑发现空闲结论仍在断言"不在白名单里"，已按"知道什么说什么"改写
