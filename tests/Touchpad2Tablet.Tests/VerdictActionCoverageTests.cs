@@ -69,7 +69,9 @@ public class VerdictActionCoverageTests
         var handlerStart = window.IndexOf("private void LiveHintAction_Click(", StringComparison.Ordinal);
         Assert.True(handlerStart > 0, "LiveHintAction_Click was not found");
 
-        var body = window.Substring(handlerStart, Math.Min(3000, window.Length - handlerStart));
+        var end = window.IndexOf("\n    private ", handlerStart + 1, StringComparison.Ordinal);
+        Assert.True(end > handlerStart);
+        var body = window[handlerStart..end];
 
         var missing = DefinedActions()
             .Where(action => !body.Contains(ActionConstantFor(action), StringComparison.Ordinal))

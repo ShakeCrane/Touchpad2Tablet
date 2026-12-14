@@ -86,14 +86,13 @@ internal static class DiagnosticReportService
                 expectedUsagePage = "0x000D",
                 expectedUsage = "0x0005",
                 inputReportLength = device.InputLength,
+                descriptorCheck = device.DescriptorStatus,
                 physicalWidthMm = device.Width,
                 physicalHeightMm = device.Height,
                 // Which one the app is listening to, and whether it is the integrated panel or a USB
                 // receiver: two "touchpads" in a report without that distinction cannot be triaged.
                 selected = string.Equals(device.Path, settings.SelectedDevicePath, StringComparison.OrdinalIgnoreCase),
-                connection = device.Path.Contains("VID_", StringComparison.OrdinalIgnoreCase)
-                    ? "usb"
-                    : "integrated (HIDI2C)",
+                connection = device.Connection.ToString(),
                 structure = new
                 {
                     contactLinks = device.Axes.Where(a => a.Usage == 0x30).Select(a => a.Link).Distinct().Count(),

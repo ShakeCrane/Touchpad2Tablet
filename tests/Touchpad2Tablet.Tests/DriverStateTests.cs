@@ -21,6 +21,31 @@ public class DriverStateTests
     }
 
     [Fact]
+    public void OfferAutoSelectionOnlyIfThereIsAnotherCandidate()
+    {
+        var facts = new DiagnosticFacts { TestListening = true, Capturing = true, CaptureSeconds = 16,
+            HandleMismatchDrops = 40, DevicesAccepted = 2 };
+        static string? ActionFor(DiagnosticFacts f) =>
+            Assert.Single(DiagnosticAnalyzer.Analyze(f), item => item.Code == "no-raw-reports").Action;
+        Assert.Equal(Actions.AutoTouchpad, ActionFor(facts));
+        Assert.Equal(Actions.OpenReport, ActionFor(facts with { DevicesAccepted = 1 }));
+        Assert.Equal(Actions.OpenReport, ActionFor(facts with { AutomaticTouchpad = true }));
+    }
+
+    [Fact]
+    public void ExplainDeviceSelectionOnlyWhenRelevant()
+    {
+        static string Draft(DiagnosticFacts facts) => Uri.UnescapeDataString(
+            IssueDraft.Build(new Version(1, 19), 1, null, null, facts, false, false, null));
+        var facts = new DiagnosticFacts { AutomaticTouchpad = true, DevicesAccepted = 2, DescriptorStatus = "ok" };
+        Assert.Contains("source=auto", Draft(facts));
+        Assert.Contains("descriptor=ok", Draft(facts));
+        Assert.DoesNotContain("source=", Draft(facts with { DevicesAccepted = 1 }));
+        Assert.DoesNotContain("descriptor=", Draft(facts with { PenWrites = 1 }));
+        Assert.DoesNotContain("private", Draft(facts with { DescriptorStatus = "private" }));
+    }
+
+    [Fact]
     public void OnlyClassifyRejectionsWithoutCopyingFreeText()
     {
         var facts = new DiagnosticFacts { EnumerationRan = true, DevicesRejected = 28,

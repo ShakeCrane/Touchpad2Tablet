@@ -39,6 +39,7 @@ internal sealed class AppSettings
     public bool FirstRunAcknowledged { get; set; }
 
     public int SchemaVersion { get; set; }
+    public bool AutomaticTouchpad { get; set; }
     public string SelectedDevicePath { get; set; } = "";
     public string SelectedDeviceSignature { get; set; } = "";
     public bool StartWithWindows { get; set; } = false;
@@ -160,8 +161,8 @@ internal static class SettingsStore
             else
             {
                 AppLog.Write("settings: no usable backup; starting from defaults");
-                settings = new AppSettings { SchemaVersion = AppSettings.CurrentSchema, WasCreated = true };
-                return settings;
+                settings = new AppSettings();
+                storedProfileExisted = false;
             }
         }
 
@@ -174,6 +175,7 @@ internal static class SettingsStore
 
             // Out of the box the virtual tablet is the intended backend. If its driver is missing the app
             // keeps the choice (so the UI can offer to install it) but says so loudly in the log.
+            settings.AutomaticTouchpad = true;
             settings.GamePresetRevision = 1;
             settings.OutputMonitorMode = "game";
             settings.AutomaticGameOutput = true;
@@ -183,12 +185,13 @@ internal static class SettingsStore
                 : "first run: virtual tablet selected but the USB/IP driver is missing; "
                   + "the setup page offers to install it");
 
-            return settings;
+            if (!ForceSafeMode) return settings;
         }
 
         settings.GameOutputs ??= new();
         if (ForceSafeMode)
         {
+            settings.AutomaticTouchpad = false;
             settings.AutomaticGameOutput = false;
             var saved = $"{settings.AreaLeft:F0},{settings.AreaTop:F0} {settings.AreaWidth:F0}x{settings.AreaHeight:F0}"
                 + $" rot={settings.RotationDegrees:F0} inv={settings.InvertX}/{settings.InvertY}"
@@ -220,11 +223,11 @@ internal static class SettingsStore
 
         // A list with blanks, nulls or tens of thousands of entries is either hand-edited or a bug elsewhere. Blanks
         // can never match anything, and the scan runs four times a second on the UI thread.
-        settings.WhitelistApplications = settings.WhitelistApplications
+        settings.WhitelistApplications = (settings.WhitelistApplications ?? new(RecommendedSettings.Whitelist))
             .Where(entry => !string.IsNullOrWhiteSpace(entry))
             .Take(MaxRuleEntries)
             .ToList();
-        settings.BlacklistApplications = settings.BlacklistApplications
+        settings.BlacklistApplications = (settings.BlacklistApplications ?? new())
             .Where(entry => !string.IsNullOrWhiteSpace(entry))
             .Take(MaxRuleEntries)
             .ToList();

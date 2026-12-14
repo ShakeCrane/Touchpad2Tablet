@@ -13,6 +13,8 @@ public sealed record DiagnosticFacts
     public string Game { get; init; } = "";
     public string Route { get; init; } = "";
     public string PenDriver { get; init; } = "";
+    public bool AutomaticTouchpad { get; init; }
+    public string? DescriptorStatus { get; init; }
     public int? ReportBytes { get; init; }
     public bool FollowsGameDisplay { get; init; }
     public bool TipEnabled { get; init; }
@@ -122,6 +124,7 @@ public sealed record DiagnosticFinding(string Severity, string Code, string Mess
 public static class Actions
 {
     public const string ResumeInput = "resume-input";
+    public const string AutoTouchpad = "auto-touchpad";
     public const string RescanDevices = "rescan-devices";
     public const string StartTouchTest = "start-touch-test";
     public const string SwitchToTablet = "switch-to-tablet";
@@ -139,6 +142,7 @@ public static class Actions
     public static string? Label(string? action, bool driverInstalled = true) => action switch
     {
         ResumeInput => "恢复输入",
+        AutoTouchpad => "自动识别触摸板",
         RescanDevices => "重新扫描设备",
         StartTouchTest => "开始触点测试",
         SwitchToTablet => driverInstalled ? "切到虚拟数位板" : "安装驱动并切换",
@@ -274,7 +278,7 @@ public static class DiagnosticAnalyzer
                 : "没有可用的 Precision Touchpad：最近一次枚举里被拒的第一个原因是「" + facts.FirstRejectionReason
                   + "」。" + TouchpadAdvice.Check;
             findings.Add(new(High, "no-touchpad", reason + (facts.DevicesRejected > 0
-                ? $"（共 {facts.DevicesRejected} 个 设备项被系统拒绝）"
+                ? $"（已排除 {facts.DevicesRejected} 个不匹配的设备项）"
                 : ""), Actions.RescanDevices));
         }
 
@@ -289,7 +293,8 @@ public static class DiagnosticAnalyzer
                       + $"（{facts.HandleMismatchDrops} 次丢弃）：选中的设备集合不是输出触点的那个。"
                     : $"触点测试已运行 {facts.CaptureSeconds:F0} 秒，一个触点都没收到。"
                       + "如果刚才手指确实在触摸板上，说明这个设备没有在报触点。",
-                facts.Capturing ? Actions.OpenReport : Actions.RescanDevices));
+                facts.HandleMismatchDrops > 0 && facts.DevicesAccepted > 1 && !facts.AutomaticTouchpad
+                    ? Actions.AutoTouchpad : Actions.OpenReport));
         }
 
         if (facts.RawReports > 0 && facts.FramesDecoded == 0)

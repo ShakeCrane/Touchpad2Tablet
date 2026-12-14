@@ -279,6 +279,8 @@ public partial class App : System.Windows.Application
                     vendorId = $"0x{device.Vendor:X4}",
                     productId = $"0x{device.Product:X4}",
                     inputReportLength = device.InputLength,
+                    connection = device.Connection.ToString(),
+                    descriptorCheck = DescriptorCheck.Run(device),
                     widthMm = device.Width,
                     heightMm = device.Height,
                     axes = device.Axes
