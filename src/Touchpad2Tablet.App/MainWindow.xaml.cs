@@ -53,6 +53,10 @@ public partial class MainWindow : Window
     private static readonly TimeSpan DeactivationGrace = TimeSpan.FromMilliseconds(500);
 
     private long _pendingDeactivationMs;
+    private readonly object _outputLock = new();
+    private bool CanPublish => _serviceActive && TouchpadControl.Enabled && Volatile.Read(ref _pendingDeactivationMs) == 0;
+    private string DisplayMode => TouchpadControl.Enabled ? _settings.ActivationMode : ActivationPolicy.AlwaysOff;
+    private bool _syncingMode;
     private bool _vmultiBlockedLogged;
     // Session counters: a single finger touch must leave hard evidence in the log.
     private long _frameCount;
@@ -87,7 +91,7 @@ public partial class MainWindow : Window
     private ForegroundApplication? _foregroundApplication;
     private ForegroundApplication? _lastExternalForegroundApplication;
     private bool _foregroundIsSelf;
-    private bool _serviceActive;
+    private volatile bool _serviceActive;
     /// <summary>Set while the session is locked or the machine is suspending.</summary>
     private bool _sessionSuspended;
     /// <summary>Environment.TickCount64 of the last frame that produced a pen write.</summary>
@@ -462,24 +466,36 @@ public partial class MainWindow : Window
             _mouseGate?.ReleasePen();
         }
 
+        SyncActivationModeOptions();
+        UpdateTrayModeChecks();
         UpdateTrayPauseItem();
         UpdateActivationStatus();
+        UpdateIndicator();
+        UpdateDriverPrompt();
         UpdateChecklist(force: true);
     }
 
     /// <summary>Lifts the pen through whichever backend is live, without waiting for a frame.</summary>
     private void ReleasePenNow()
     {
-        try
+        _liftTimer?.Stop();
+        lock (_outputLock)
         {
-            _tablet?.Release();
-            _vmultiOutput?.Release();
+            _liftDeferredAtTick = long.MinValue;
+            _tabletHasPosition = false;
+            _penHeldStale = true;
+            _penClicks.TryEndContact(out _, out _);
             _penContactId = null;
-            _penAwaitCleanContact = true;
-        }
-        catch (Exception ex)
-        {
-            AppLog.Write("pen release failed: " + LogSafeException.Describe(ex));
+            _penAwaitCleanContact = false;
+            try
+            {
+                _tablet?.Release();
+                _vmultiOutput?.Release();
+            }
+            catch (Exception ex)
+            {
+                AppLog.Write("pen release failed: " + LogSafeException.Describe(ex));
+            }
         }
     }
 
@@ -491,6 +507,7 @@ public partial class MainWindow : Window
         var paused = !TouchpadControl.Enabled;
         _trayPauseItem.Text = paused ? "恢复映射" : "暂停映射";
         _trayPauseItem.Checked = paused;
+        _trayPauseItem.Enabled = _settings.ActivationMode != ActivationPolicy.AlwaysOff;
     }
 
     private void AddTrayMode(Forms.ToolStripMenuItem parent, string mode, string label)
@@ -504,7 +521,7 @@ public partial class MainWindow : Window
     private void UpdateTrayModeChecks()
     {
         foreach (var (mode, item) in _trayModeItems)
-            item.Checked = string.Equals(_settings.ActivationMode, mode, StringComparison.OrdinalIgnoreCase);
+            item.Checked = string.Equals(DisplayMode, mode, StringComparison.OrdinalIgnoreCase);
     }
 
     private void LoadSettings()
@@ -573,6 +590,7 @@ public partial class MainWindow : Window
     private void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
         EnableDarkTitleBar();
+        InitializePauseShortcut();
         // Core cannot see the app's log, so hand it the sink: otherwise the gate's only warning is compiled out.
         NativeMouseGate.Log = message => AppLog.Write(message);
 
@@ -713,10 +731,11 @@ public partial class MainWindow : Window
             _indicator ??= new GameIndicator(() => { HomeTab.IsSelected = true; ShowFromTray(); },
                 (x, y) => { _settings.IndicatorX = x; _settings.IndicatorY = y; SaveSettings(); });
             _indicator.Present(game, _settings.IndicatorX, _settings.IndicatorY, !TouchpadControl.Enabled,
-                _vmultiOutput is not null || _tablet is { IsRunning: true }, _receiver?.HotkeyRegistered);
+                _receiver is not null && _vmultiOutput is not null, _receiver is not null && _tablet is { IsRunning: true }, _pauseShortcut);
         }
         catch (Exception ex)
         {
+            _indicator?.Hide();
             _indicatorFailed = true;
             AppLog.Write("indicator unavailable: " + LogSafeException.Describe(ex));
         }
@@ -813,6 +832,7 @@ public partial class MainWindow : Window
     }
 
     private volatile GameDisplay? _gameDisplay;
+    private GameDisplay? _lastGameDisplay;
 
     private void FollowGameDisplay(bool active)
     {
@@ -824,8 +844,8 @@ public partial class MainWindow : Window
         if (_foregroundApplication is not { } game)
             return;
         var current = MonitorTargets.ForWindow(ForegroundApplicationDetector.WindowFor(game.ProcessId));
-        if (current is not null && current != _gameDisplay)
-            _gameDisplay = current;
+        _gameDisplay = current;
+        if (current is not null) _lastGameDisplay = current;
     }
 
     private bool GameNeedsPen() => RecommendedSettings.NeedsVirtualPen(
@@ -842,11 +862,11 @@ public partial class MainWindow : Window
             _settings.BlacklistApplications);
 
         // A quick alt-tab used to detach the virtual tablet at once, and re-attaching it costs up to eight seconds
-        // while lazer's Tablet section flickers to "No tablet detected". Waiting a moment costs at most a stray pen
-        // sample and keeps the device in place for the round trip.
+        // while lazer's Tablet section flickers to "No tablet detected". Release input immediately and keep
+        // just the device connection for a brief round trip.
         if (shouldBeActive)
         {
-            _pendingDeactivationMs = 0;
+            Volatile.Write(ref _pendingDeactivationMs, 0);
         }
         else if (_serviceActive && _pendingDeactivationMs != 0)
         {
@@ -858,7 +878,9 @@ public partial class MainWindow : Window
         }
         else if (_serviceActive && _pendingDeactivationMs == 0)
         {
-            _pendingDeactivationMs = MonotonicClock.Deadline(DeactivationGrace.TotalMilliseconds);
+            Volatile.Write(ref _pendingDeactivationMs, MonotonicClock.Deadline(DeactivationGrace.TotalMilliseconds));
+            ReleasePenNow();
+            _mouseGate?.ReleasePen();
             AppLog.Write($"activation: waiting {DeactivationGrace.TotalMilliseconds:F0}ms before stopping, "
                 + "so a quick switch back does not re-attach the tablet");
             UpdateActivationStatus();
@@ -880,8 +902,6 @@ public partial class MainWindow : Window
 
         if (shouldBeActive != _serviceActive || routeChanged)
         {
-            _pendingDeactivationMs = 0;
-
             if (shouldBeActive)
                 _activationRequestedAtUtc = DateTimeOffset.UtcNow;
             else
@@ -910,6 +930,7 @@ public partial class MainWindow : Window
                 _vmultiAutoRetries = 0;
             }
             _serviceActive = shouldBeActive;
+            Volatile.Write(ref _pendingDeactivationMs, 0);
             // The interface says "whitelist miss: <program>", but that sentence never reached the log - and
             // "why is it not capturing?" is the most common question a log has to answer.
             AppLog.Write($"activation: -> {(shouldBeActive ? "active" : "inactive")} "
@@ -954,7 +975,7 @@ public partial class MainWindow : Window
         {
             // A retry is a retry of what the player configured. Leaving the fallback latch in place made the timer
             // restart the virtual pen instead, and the tablet was never asked again.
-            if (_effectiveBackendOverride is not null)
+            if (_effectiveBackendOverride is not null && !_vmultiReconnectRequired)
             {
                 _effectiveBackendOverride = null;
                 AppLog.Write("retry: clearing the temporary backend fallback so the configured one is tried again");
@@ -987,6 +1008,9 @@ public partial class MainWindow : Window
         // Putting the device into the snapshot removed the old "&& SelectedDevice is not null" guard:
         // on a machine with no pad recognised that guard disabled the short circuit for good and the window
         // rendered the whole page four times a second for as long as it was open.
+        UpdatePauseShortcut();
+        _mouseGate?.SetEnabled(CanPublish && _receiver is not null && outputKind != 0
+            && (_settings.SuppressNativeMouseMove || outputKind == 2));
         if (current == _renderedStatus && _renderedDeviceName == (SelectedDevice?.Name ?? string.Empty))
             return;
 
@@ -994,8 +1018,6 @@ public partial class MainWindow : Window
         _renderedDeviceName = SelectedDevice?.Name ?? string.Empty;
         // The filter is the only thing that stops the touchpad's own relative movement from
         // fighting the absolute pen, so it must be live exactly while this software is working.
-        _mouseGate?.SetEnabled(_serviceActive && _receiver is not null && TouchpadControl.Enabled && outputKind != 0
-            && (_settings.SuppressNativeMouseMove || outputKind == 2));
         var mode = ActivationPolicy.Normalize(_settings.ActivationMode) switch
         {
             ActivationPolicy.AlwaysOn => "总是开启",
@@ -1012,11 +1034,12 @@ public partial class MainWindow : Window
                 ? (_foregroundIsSelf ? "Touchpad2Tablet窗口（按设计不采集）" : "未识别到前台程序")
                 : $"{_foregroundApplication.DisplayName} · {_foregroundApplication.ExecutablePath ?? "路径不可读"}";
 
-        var mappingPaused = _serviceActive && !TouchpadControl.Enabled;
+        var mappingPaused = !TouchpadControl.Enabled;
+        ResumeModeButton.Visibility = mappingPaused ? Visibility.Visible : Visibility.Collapsed;
+        ResumeModeButton.Content = $"恢复{mode}";
         var hasOutput = _tablet is { IsRunning: true } || _vmultiOutput is not null;
-        StatusBadge.Text = !_serviceActive
-            ? "已暂停"
-            : mappingPaused ? "紧急暂停"
+        StatusBadge.Text = mappingPaused ? "临时关闭"
+            : !_serviceActive ? "已暂停"
             : hasOutput ? "工作中" : "仅预览";
         StatusDot.Fill = _serviceActive && !mappingPaused && hasOutput ? OkDotBrush : PauseDotBrush;
         HeaderReasonText.Text = DescribeActivationReason();
@@ -1024,23 +1047,23 @@ public partial class MainWindow : Window
         UpdateTrayTooltip();
         ExpireFooterStatus();
 
-        ActivationModeSummary.Text = $"当前模式：{mode}";
-        ActivationStateText.Text = !_serviceActive
+        ActivationModeSummary.Text = mappingPaused ? "已临时关闭" : $"当前模式：{mode}";
+        ActivationStateText.Text = mappingPaused ? "" : !_serviceActive
             ? (_foregroundIsSelf
                 ? "设置窗口中暂停采集"
                 : "等待游戏进入前台")
             : TouchpadControl.Enabled ? "当前状态：允许工作" : "当前状态：紧急暂停";
         ActivationStateText.Foreground = _serviceActive ? OkTextBrush : PauseTextBrush;
 
-        if (!_serviceActive)
+        if (mappingPaused)
+            ServiceStatusText.Text = $"已临时关闭。恢复后将继续使用{mode}。";
+        else if (!_serviceActive)
         {
             // Only say "you are looking at this window" when that is actually what the detector reported.
             ServiceStatusText.Text = _foregroundIsSelf
                 ? "后台驻留正常。你正看着这个窗口，所以按设计暂停了；切到 osu! 就会自动开始。"
                 : "后台驻留正常。当前没有在采集（没有读到前台程序，或前台不在白名单里）；切到 osu! 就会开始。";
         }
-        else if (!TouchpadControl.Enabled)
-            ServiceStatusText.Text = "已紧急暂停映射（Ctrl+Alt+F12 再按一次恢复）。";
         else if (SelectedDevice is null)
             ServiceStatusText.Text = "当前模式允许工作，但尚未选择可用的触摸板。";
         else if (_receiver is not null && (_tablet is { IsRunning: true } || _vmultiOutput is not null))
@@ -1115,10 +1138,10 @@ public partial class MainWindow : Window
     /// </summary>
     private void ActivationModeOption_Checked(object sender, RoutedEventArgs e)
     {
-        if (_loading || sender is not RadioButton { Tag: string mode })
+        if (_loading || _syncingMode || sender is not RadioButton { Tag: string mode })
             return;
 
-        if (string.Equals(_settings.ActivationMode, mode, StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(DisplayMode, mode, StringComparison.OrdinalIgnoreCase))
             return;
 
         SetActivationMode(mode);
@@ -1127,11 +1150,13 @@ public partial class MainWindow : Window
 
     private void SyncActivationModeOptions()
     {
-        var mode = _settings.ActivationMode;
+        _syncingMode = true;
+        var mode = DisplayMode;
         ModeAlwaysOn.IsChecked = string.Equals(mode, ActivationPolicy.AlwaysOn, StringComparison.OrdinalIgnoreCase);
         ModeWhitelist.IsChecked = string.Equals(mode, ActivationPolicy.Whitelist, StringComparison.OrdinalIgnoreCase);
         ModeBlacklist.IsChecked = string.Equals(mode, ActivationPolicy.Blacklist, StringComparison.OrdinalIgnoreCase);
         ModeAlwaysOff.IsChecked = string.Equals(mode, ActivationPolicy.AlwaysOff, StringComparison.OrdinalIgnoreCase);
+        _syncingMode = false;
     }
 
     private void SetActivationMode(string mode)
@@ -1141,6 +1166,7 @@ public partial class MainWindow : Window
             return;
 
         _settings.ActivationMode = mode;
+        if (!TouchpadControl.Enabled) ToggleEmergencyPause();
         AppLog.Write("activation mode: " + ActivationPolicy.Normalize(mode));
         SyncActivationModeOptions();
         SaveSettings();
@@ -1705,6 +1731,16 @@ public partial class MainWindow : Window
         // The display the pen is mapped to is the one whose shape the aim should match.
         var (_, _, width, height) = MonitorTargets.Resolve(
             _settings.OutputMonitorMode, _settings.OutputMonitorIndex, MonitorLists());
+        if (_settings.OutputMonitorMode == "game")
+        {
+            if (_lastGameDisplay is not { } screen)
+            {
+                FooterStatus.Text = "请先切到游戏一次，以便识别游戏所在的显示器。";
+                return;
+            }
+            width = (int)Math.Round(width * screen.Width);
+            height = (int)Math.Round(height * screen.Height);
+        }
         ApplyAspectPreset(height > 0 ? width / (double)height : 16d / 9d,
             $"已对齐：当前输出显示器的宽高比（{width}×{height}）");
     }
@@ -2047,7 +2083,8 @@ public partial class MainWindow : Window
         // _receiverStartFailed is deliberately not part of this guard: the cooldown timestamp set by
         // the failure path is what paces retries, otherwise one transient error disables input for
         // the rest of the session (which is exactly what happened in the field).
-        if ((!_serviceActive && !_testListening) || _receiver is not null || _deviceRemoved)
+        if ((!_serviceActive && !_testListening) || _receiver is not null || _deviceRemoved
+            || (!_testListening && !CanPublish))
             return;
 
         if (SelectedDevice is null)
@@ -2214,7 +2251,7 @@ public partial class MainWindow : Window
                 }
 
                 if (!VMultiOutputDevice.TryOpen(out _vmultiOutput, out outputMessage)
-                    && _vmultiAutoRetries < MaxVMultiAutoRetries && PreferredBackend == "vmulti")
+                    && _vmultiAutoRetries < MaxVMultiAutoRetries && EffectiveBackend == "vmulti")
                 {
                     _vmultiReconnectRequired = true;
                     _receiverRetryAfterMs = MonotonicClock.Deadline(1000 << _vmultiAutoRetries);
@@ -2258,7 +2295,7 @@ public partial class MainWindow : Window
             // Enable it here as well: UpdateActivationStatus() short-circuits when its rendered snapshot did
             // not change, which happens on every restart with identical settings, and then the new hook
             // would sit installed but switched off (measured once as "installed" with zero suppressions).
-            _mouseGate.SetEnabled(gateRequired && outputEnabled);
+            _mouseGate.SetEnabled(gateRequired && outputEnabled && CanPublish);
         }
                 if (useTablet && !_settings.SuppressNativeMouseMove)
                     AppLog.Write("mouse gate installed (forced): the virtual tablet is an absolute pen and "
@@ -2271,10 +2308,10 @@ public partial class MainWindow : Window
                     FooterStatus.Text = FilterAdvice.Name + "不可用：" + FilterAdvice.Missing + gateError;
             }
 
-            // The receiver only reads Raw Input and owns the Ctrl+Alt+F12 emergency toggle.
+            // The window owns the shortcut so a paused player can resume even after leaving the game.
             // Relative-movement suppression is handled by NativeMouseGate: the upstream low-level
             // hook cannot tell the virtual pen apart from a real mouse, which froze the cursor.
-            _receiver = new TouchpadReceiver(device, integration: true, suppressRelative: false);
+            _receiver = new TouchpadReceiver(device, integration: false, suppressRelative: false);
             _captureStartedAtUtc = DateTimeOffset.UtcNow;
             _lastReceiverError = null;
 
@@ -2310,19 +2347,6 @@ public partial class MainWindow : Window
             // without this the abandoned thread could drive the pen of the session that replaced it.
             var generation = Interlocked.Increment(ref _frameGeneration);
             _receiver.Frame += frame => Receiver_Frame(frame, generation);
-            _receiver.MappingToggled += () => Dispatcher.BeginInvoke(new Action(() =>
-            {
-                if (generation != Volatile.Read(ref _frameGeneration)) return;
-                if (!TouchpadControl.Enabled)
-                {
-                    ReleasePenNow();
-                    _mouseGate?.ReleasePen();
-                }
-                AppLog.Write(TouchpadControl.Enabled ? "hotkey: resumed" : "hotkey: paused");
-                UpdateActivationStatus();
-                UpdateIndicator();
-                UpdateLiveHint();
-            }));
             _receiver.Error += error => Receiver_Error(error, generation);
             _receiver.Removed += () => Receiver_Removed(generation);
 
@@ -2526,6 +2550,7 @@ public partial class MainWindow : Window
 
     private void ApplyLift()
     {
+        if (!CanPublish) return;
         if (_tablet is { IsRunning: true } tabletOnLift && _tabletHasPosition)
             tabletOnLift.Hover(_tabletX, _tabletY);
         else
@@ -2573,7 +2598,8 @@ public partial class MainWindow : Window
         var contactCount = frame.ContactCount;
         var output = _vmultiOutput;
 
-        if (_serviceActive && (output is not null || _tablet is { IsRunning: true }))
+        lock (_outputLock)
+        if (CanPublish && generation == Volatile.Read(ref _frameGeneration) && (output is not null || _tablet is { IsRunning: true }))
         {
             try
             {
@@ -3191,6 +3217,7 @@ public partial class MainWindow : Window
             _tabletRetryAtMs = 0;
             
 
+            _vmultiReconnectRequired = false;
             AppLog.Write("retrying the virtual tablet backend");
             StopCapture();
             EvaluateActivationState();
@@ -3232,7 +3259,7 @@ public partial class MainWindow : Window
     /// </summary>
     private void CheckStaleContact()
     {
-        if (_penHeldStale)
+        if (!CanPublish || _penHeldStale)
             return;
 
         var writes = Interlocked.Read(ref _penWrites);
@@ -3326,7 +3353,8 @@ public partial class MainWindow : Window
         UpdateActivationStatus();
     }
 
-    private void HandleVMultiOutputFailure(Exception exception)    {
+    private void HandleVMultiOutputFailure(Exception exception)
+    {
         if (_vmultiReconnectRequired)
             return;
 
@@ -3410,7 +3438,8 @@ public partial class MainWindow : Window
     private DiagnosticFacts BuildLiveFacts(bool sampleStale = false)
     {
         var devices = _devices;
-        var rejected = TouchpadDiscovery.Rejected;
+        RejectedTouchpad[] rejected;
+        lock (TouchpadDiscovery.Rejected) rejected = TouchpadDiscovery.Rejected.ToArray();
 
         return new DiagnosticFacts
         {
@@ -3443,8 +3472,8 @@ public partial class MainWindow : Window
             EnumerationRan = TouchpadDiscovery.DiscoveredAtUtc is not null,
             DeviceRemoved = _deviceRemoved,
             OutputConnected = _vmultiOutput is not null || _tablet is { IsRunning: true },
-            HotkeyAvailable = _receiver?.HotkeyRegistered ?? true,
-            HotkeyError = _receiver?.HotkeyError ?? 0,
+            HotkeyAvailable = _pauseShortcut ?? true,
+            HotkeyError = _pauseShortcutError,
             ForegroundApplication = _foregroundApplication?.ProcessName,
             // Through the cache: this runs every two seconds via UpdateLiveHint, and a full display enumeration
             // each time is a Win32 call nobody asked for.
@@ -3452,12 +3481,13 @@ public partial class MainWindow : Window
             DevicesRejected = (int)(TouchpadDiscovery.HidDevices - TouchpadDiscovery.Accepted),
             // Prefer a device that got past the usage-page check: those are digitizers that failed later,
             // which is far more informative than a mouse being rejected for not being a touchpad.
-            FirstRejectionReason = rejected.FirstOrDefault(r => !r.Reason.StartsWith("usage page", StringComparison.Ordinal))?.Reason
+            FirstRejectionReason = rejected.FirstOrDefault(r => r.UsagePage == 13 && r.Usage == 5)?.Reason
                 ?? rejected.FirstOrDefault()?.Reason,
 
             OutputBackend = PreferredBackend,
             VirtualTabletRunning = _tablet is { IsRunning: true },
-            UsbIpClientFound = !(VirtualTabletBackend.ClientPath is null || VirtualTabletBackend.DriverUnresponsive),
+            UsbIpClientFound = VirtualTabletBackend.ClientInstalled,
+            UsbIpUnresponsive = VirtualTabletBackend.DriverUnresponsive,
 
             CaptureSeconds = _captureStartedAtUtc is { } started
                 ? Math.Max(0, (DateTimeOffset.UtcNow - started).TotalSeconds)
@@ -3621,7 +3651,7 @@ public partial class MainWindow : Window
         switch (action)
         {
             case Actions.ResumeInput:
-                TouchpadControl.Enabled = true;
+                if (!TouchpadControl.Enabled) ToggleEmergencyPause();
                 break;
 
             case Actions.RescanDevices:
@@ -4312,7 +4342,7 @@ public partial class MainWindow : Window
                 SelectedDeviceName = SelectedDevice?.Name ?? "none",
                 DeviceCount = _devices.Count,
                 VMultiConnected = _vmultiOutput is not null,
-                HotkeyAvailable = _receiver?.HotkeyRegistered ?? true,
+                HotkeyAvailable = _pauseShortcut ?? true,
                 // When this window is in front the live value is null; the report has to fall back like the window
                 // does, or it says "前台未知" next to a visible name.
                 ForegroundApplication = (_foregroundApplication ?? _lastExternalForegroundApplication)?.ProcessName,
@@ -4494,7 +4524,8 @@ public partial class MainWindow : Window
                 && Environment.TickCount64 - last.Time < 120_000
                 && last.Device == SelectedDevice && last.Facts.ActivationMode == facts.ActivationMode
                 && (last.Facts.OutputBackend == facts.OutputBackend || _settings.AutomaticGameOutput) && last.Repair == repair
-                && last.Facts.UsbIpClientFound == facts.UsbIpClientFound && !facts.EmergencyPaused)
+                && last.Facts.UsbIpClientFound == facts.UsbIpClientFound
+                && last.Facts.UsbIpUnresponsive == facts.UsbIpUnresponsive && !facts.EmergencyPaused)
             {
                 facts = last.Facts;
                 previous = true;
@@ -4658,6 +4689,8 @@ public partial class MainWindow : Window
 
     private FirstStepAdvice CurrentFirstStep()
     {
+        if (!TouchpadControl.Enabled)
+            return new FirstStepAdvice("已临时关闭定位，恢复后将沿用之前的模式。", Actions.ResumeInput, "恢复定位", true);
         var step = ChooseFirstStep();
         if (!step.Blocking && !_serviceActive && !_testListening && TouchpadControl.Enabled
             && _settings.ActivationMode == ActivationPolicy.Whitelist && _settings.WhitelistApplications.Count > 0)
@@ -4724,6 +4757,14 @@ public partial class MainWindow : Window
         var step = CurrentFirstStep();
         var promptShown = step.Blocking && step.ActionId == FirstStep.InstallDriver;
 
+        if (promptShown)
+        {
+            bool repair = VirtualTabletBackend.DriverUnresponsive;
+            DriverPromptTitle.Text = repair ? "虚拟数位板驱动无响应" : "还差一步：安装虚拟数位板驱动";
+            DriverPromptDetail.Text = repair ? "已检测到驱动，修复需要 Windows 管理员授权。软件不读游戏内存。"
+                : "两种驱动都缺失时，能看到触点，游戏里一点反应都没有。只玩 stable、INARI 或 Estella 可先准备虚拟笔。软件不读游戏内存。";
+            if (InstallDriverButton.IsEnabled) InstallDriverButton.Content = repair ? "修复驱动" : "安装驱动";
+        }
         DriverPromptBox.Visibility = promptShown ? Visibility.Visible : Visibility.Collapsed;
 
         // The step card above says the same thing with a second button of the same name. Two cards and two
@@ -4810,7 +4851,7 @@ public partial class MainWindow : Window
             finally
             {
                 InstallDriverButton.IsEnabled = true;
-                InstallDriverButton.Content = "安装驱动";
+                InstallDriverButton.Content = VirtualTabletBackend.DriverUnresponsive ? "修复驱动" : "安装驱动";
             }
         }
         catch (Exception ex)
@@ -4944,6 +4985,7 @@ public partial class MainWindow : Window
 
         // Re-enter the running session so the new backend/area take effect immediately.
         SyncQuickSetupControls();
+        SyncActivationModeOptions();
         SaveSettings();
 
         if (_serviceActive)
@@ -5095,6 +5137,7 @@ public partial class MainWindow : Window
     {
         Dispatcher.BeginInvoke(new Action(() =>
         {
+            _lastGameDisplay = null;
             PointerInterop.InvalidateVirtualScreenCache();
             _monitorLists = null;
             RefreshMonitorChoices();
@@ -5209,6 +5252,7 @@ public partial class MainWindow : Window
 
         _statsTimer.Stop();
         _activationTimer.Stop();
+        DisposePauseShortcut();
         _indicator?.Close();
         _indicator = null;
         _foregroundMonitor?.Dispose();

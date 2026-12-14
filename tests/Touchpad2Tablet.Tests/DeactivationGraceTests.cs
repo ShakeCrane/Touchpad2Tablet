@@ -54,6 +54,6 @@ public class DeactivationGraceTests
         var start = source.IndexOf("if (shouldBeActive)", StringComparison.Ordinal);
         var block = source[start..(start + 200)];
 
-        Assert.Contains("_pendingDeactivationMs = 0;", block, StringComparison.Ordinal);
+        Assert.Contains("Volatile.Write(ref _pendingDeactivationMs, 0);", block, StringComparison.Ordinal);
     }
 }

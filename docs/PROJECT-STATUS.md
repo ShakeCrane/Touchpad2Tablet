@@ -174,6 +174,7 @@ osu!lazer，也可用于任何接受 Windows HID 笔的程序。托盘常驻，�
 | `tablet-not-mounted` | medium | 采集 + 服务在用 + 非只读 + 数位板后端 + 未挂载 | 可达（端口冲突降级） |
 | `device-disappeared` | medium | 触摸板报告自己被拔掉/禁用（`deviceRemoved`） | 可达（拔插或禁用触摸板） |
 | `hotkey-unavailable` | medium | 另一个程序已占用 Ctrl+Alt+F12（`hotkeyAvailable == false`） | 可达（热键冲突） |
+| `driver-unresponsive` | high | 虚拟数位板驱动无响应（`usbipUnresponsive == true`） | 可达（已安装但启动失败） |
 | `driver-missing` | high | 后端选了虚拟数位板，但本机没有 USB/IP 客户端驱动（`usbipClientFound == false`） | 可达（干净机器第一次打开） |
 | `output-not-connected` | medium | 采集在跑（`capturing`）但后端没有活的输出（`outputConnected == false`） | 可达（VMulti 未连上 / 数位板未挂载） |
 | `no-mouse-filter` | medium | 无过滤 + 采集 + 非只读 + 数位板后端 | 可达（钩子装不上） |

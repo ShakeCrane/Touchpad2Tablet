@@ -189,7 +189,15 @@ public static class TouchpadDiscovery
             if (Rejected.Count < RejectedListLimit)
                 Rejected.Add(new RejectedTouchpad(vendor, product, page, usage, reason));
             else
+            {
+                // Keep the failed touchpad collection even on PCs with many unrelated HID devices.
+                if (page == 13 && usage == 5)
+                {
+                    int index = Rejected.FindLastIndex(r => r.UsagePage != 13 || r.Usage != 5);
+                    if (index >= 0) Rejected[index] = new RejectedTouchpad(vendor, product, page, usage, reason);
+                }
                 CurrentPass.RejectedNotListed++;
+            }
         }
     }
 }

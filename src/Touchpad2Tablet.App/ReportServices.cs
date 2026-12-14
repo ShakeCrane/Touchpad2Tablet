@@ -200,7 +200,8 @@ internal static class DiagnosticReportService
                 outputMonitorMode = settings.OutputMonitorMode,
                 rotationDegrees = settings.RotationDegrees,
                 penPressure = settings.PenPressure,
-                usbipClientFound = VirtualTabletBackend.ClientPath is not null,
+                usbipClientFound = VirtualTabletBackend.ClientInstalled,
+                usbipUnresponsive = VirtualTabletBackend.DriverUnresponsive,
                 // The page says "白名单未命中：<exe>" and "白名单是空的"; without these the report cannot.
                 whitelistCount = (settings.WhitelistApplications ?? new List<string>()).Count,
                 monitorCount = runtime?.MonitorCount ?? 0

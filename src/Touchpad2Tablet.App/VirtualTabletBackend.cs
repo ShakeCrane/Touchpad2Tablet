@@ -77,6 +77,7 @@ internal sealed class VirtualTabletBackend : IDisposable
     /// checklist use this to offer the repair instead of insisting everything is fine.
     /// </summary>
     public static bool DriverUnresponsive { get; private set; }
+    public static bool ClientInstalled => ClientPath is not null;
 
     public static string? ClientPath
     {
