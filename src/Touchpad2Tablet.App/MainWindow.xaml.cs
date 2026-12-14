@@ -611,6 +611,7 @@ public partial class MainWindow : Window
             // The answer decides whether the repair card is offered, so the screen has to be told.
             Dispatcher.BeginInvoke(new Action(() =>
             {
+                UpdateBackendDetail();
                 UpdateDriverPrompt();
                 UpdateChecklist();
             }));
@@ -1889,10 +1890,10 @@ public partial class MainWindow : Window
             return;
         }
 
-        BackendDetailText.Text = VirtualTabletBackend.TryCheckDriver(out var detail)
-            ? "虚拟数位板驱动可用：激活时会临时连上一块 8 字节报告的虚拟笔数位板，lazer 可识别并按你的区域/旋转设置工作；"
+        BackendDetailText.Text = VirtualTabletBackend.ClientInstalled && !VirtualTabletBackend.DriverUnresponsive
+            ? "虚拟数位板：激活时会临时连上一块 8 字节报告的虚拟笔数位板，lazer 可识别并按你的区域/旋转设置工作；"
               + "停止工作时立即断开，桌面不受影响。"
-            : detail;
+            : "虚拟数位板驱动未安装或无响应，请在首页准备驱动。";
     }
 
     /// <summary>Fills the "output range" picker with the desktop and every connected display.</summary>
@@ -4264,9 +4265,12 @@ public partial class MainWindow : Window
     {
         try
         {
-            if (_preparingPen)
+            if (_preparingPen || _preparingTablet)
                 return;
+            _setupFailure = null;
             _preparingPen = true;
+            UpdateDriverPrompt();
+            UpdateLiveHint();
             await PrepareVirtualPenAsync();
         }
         catch (Exception ex)
@@ -4294,6 +4298,7 @@ public partial class MainWindow : Window
                 var result = await VMultiDriverManager.DownloadAndInstallAsync(allowServiceConflict: false);
                 _vmultiReconnectRequired = false;
                 _penReady = result.IsReady;
+                if (result.RequiresReboot) _setupFailure = new(true, SetupProblem.Reboot);
                 UpdateLiveHint();
                 VMultiStatusText.Text = result.IsReady ? "兼容 VMulti 已就绪" : "驱动已安装，等待 Windows 重新枚举";
                 VMultiDetailText.Text = result.Message;
@@ -4311,7 +4316,7 @@ public partial class MainWindow : Window
 
                 FooterStatus.Text = result.Message;
             }
-            catch (OperationCanceledException ex)
+            catch (OperationCanceledException ex) when (ex.InnerException is System.ComponentModel.Win32Exception { NativeErrorCode: 1223 })
             {
                 VMultiStatusText.Text = "已取消驱动安装";
                 VMultiDetailText.Text = ex.Message;
@@ -4319,9 +4324,9 @@ public partial class MainWindow : Window
             }
             catch (Exception ex)
             {
-                VMultiStatusText.Text = "VMulti 驱动安装失败";
-                VMultiDetailText.Text = ex.Message;
-                FooterStatus.Text = "VMulti 驱动安装失败：" + ex.Message;
+                _setupFailure = DriverSetup.FromException(true, ex);
+                VMultiStatusText.Text = "虚拟笔安装未完成";
+                VMultiDetailText.Text = FooterStatus.Text = _setupFailure.Advice;
             }
             finally
             {
@@ -4340,6 +4345,7 @@ public partial class MainWindow : Window
         finally
         {
             _preparingPen = false;
+            UpdateDriverPrompt();
             UpdateLiveHint();
         }
     }
@@ -4349,6 +4355,13 @@ public partial class MainWindow : Window
     private bool _penConflict;
     private bool _penInstalled;
     private bool _preparingPen;
+    private bool _preparingTablet;
+    private DriverSetup? _setupFailure = DriverSetup.FromArguments(Environment.GetCommandLineArgs());
+
+    private bool AlsoPreparePen => _settings.AutomaticGameOutput && !_serviceActive
+        && _settings.ActivationMode == ActivationPolicy.Whitelist && _penReady == false
+        && !_penInstalled && !_penConflict && !_preparingPen && SelectedDevice is not null
+        && _settings.WhitelistApplications.Any(entry => RecommendedSettings.EntryNeedsPen(entry, _settings.GameOutputs));
 
     /// <summary>
     /// Refreshes the driver card. The probe enumerates HID devices, so it runs on the thread pool and the
@@ -4396,6 +4409,7 @@ public partial class MainWindow : Window
         _penConflict = status.HasServiceConflict;
         _penInstalled = status.IsInstalled;
         _penReady = status.IsReady || _vmultiOutput is not null;
+        if (_penReady == true && _setupFailure is { Pen: true }) _setupFailure = null;
         // When the virtual tablet owns the pen, this card must describe that device instead of
         // claiming a live VMulti channel: the two backends are mutually exclusive and users read
         // this panel to know what is actually mounted.
@@ -4619,6 +4633,15 @@ public partial class MainWindow : Window
     {
         try
         {
+            if (!_serviceActive && _setupFailure is { } failure
+                && CurrentFirstStep().ActionId == (failure.Pen ? PreparePen : FirstStep.InstallDriver))
+            {
+                var draft = failure.IssueUrl(typeof(MainWindow).Assembly.GetName().Version ?? new Version(0, 0),
+                    Environment.OSVersion.Version.Build);
+                Process.Start(new ProcessStartInfo(draft) { UseShellExecute = true });
+                FooterStatus.Text = "已打开驱动问题草稿。请补充操作和现象，核对后提交。";
+                return;
+            }
             var facts = BuildLiveFacts();
             var repair = VirtualTabletBackend.DriverUnresponsive;
             var previous = false;
@@ -4827,6 +4850,8 @@ public partial class MainWindow : Window
                 return new FirstStepAdvice("检测到其他数位板驱动，已保留原驱动。虚拟笔不可用，可在下方提交问题。", null, null, true);
             if (_penInstalled)
                 return new FirstStepAdvice("虚拟笔尚未就绪。请保存工作并重启电脑，仍有问题可在下方提交。", null, null, true);
+            if (_setupFailure is { Pen: true } failure)
+                return new FirstStepAdvice(failure.Advice, PreparePen, "重试安装虚拟笔", true);
             return new FirstStepAdvice("名单中有游戏使用虚拟笔。安装虚拟笔驱动需要 Windows 管理员授权。",
                 PreparePen, "安装虚拟笔驱动", true);
         }
@@ -4873,10 +4898,15 @@ public partial class MainWindow : Window
         if (promptShown)
         {
             bool repair = VirtualTabletBackend.DriverUnresponsive;
-            DriverPromptTitle.Text = repair ? "虚拟数位板驱动无响应" : "还差一步：安装虚拟数位板驱动";
-            DriverPromptDetail.Text = repair ? "已检测到驱动，修复需要 Windows 管理员授权。软件不读游戏内存。"
-                : "两种驱动都缺失时，能看到触点，游戏里一点反应都没有。只玩 stable、INARI 或 Estella 可先准备虚拟笔。软件不读游戏内存。";
-            if (InstallDriverButton.IsEnabled) InstallDriverButton.Content = repair ? "修复驱动" : "安装驱动";
+            var both = AlsoPreparePen;
+            var failure = _setupFailure is { Pen: false } ? _setupFailure : null;
+            DriverPromptTitle.Text = _preparingTablet ? "正在准备虚拟数位板" : _preparingPen ? "正在准备虚拟笔"
+                : both ? "为名单中的游戏准备驱动" : repair ? "虚拟数位板驱动无响应" : "准备虚拟数位板";
+            DriverPromptDetail.Text = failure?.Advice ?? (_preparingTablet || _preparingPen ? "请等待 Windows 授权提示和驱动检查完成。"
+                : both ? "将依次准备虚拟数位板和虚拟笔。Windows 可能会请求两次管理员授权。"
+                : "需要 Windows 管理员授权。完成后将自动检查驱动是否响应。");
+            InstallDriverButton.IsEnabled = !_preparingTablet && !_preparingPen && failure?.Problem != SetupProblem.Reboot;
+            InstallDriverButton.Content = _preparingTablet || _preparingPen ? "准备中…" : both ? "安装驱动" : repair ? "修复驱动" : "安装驱动";
         }
         DriverPromptBox.Visibility = promptShown ? Visibility.Visible : Visibility.Collapsed;
 
@@ -4896,13 +4926,20 @@ public partial class MainWindow : Window
     {
         try
         {
+            if (_preparingTablet || _preparingPen || _setupFailure is { Pen: false, Problem: SetupProblem.Reboot }) return;
+            var both = sender == InstallDriverButton && AlsoPreparePen;
+            _setupFailure = null;
             var script = Path.Combine(AppContext.BaseDirectory, "tools", "install-virtual-tablet.ps1");
             if (!File.Exists(script))
             {
+                _setupFailure = new(false, SetupProblem.Package);
+                UpdateDriverPrompt();
                 FooterStatus.Text = @"找不到驱动安装脚本（tools\install-virtual-tablet.ps1），请重新解压发布包。";
                 return;
             }
 
+            _preparingTablet = true;
+            UpdateDriverPrompt();
             InstallDriverButton.IsEnabled = false;
             InstallDriverButton.Content = "正在安装…";
             try
@@ -4922,15 +4959,26 @@ public partial class MainWindow : Window
                 // The full path carries the user name when the app runs from a user folder.
                 AppLog.Write("driver install started: " + Path.GetFileName(script));
                 using var process = Process.Start(startInfo);
-                if (process is null || !await Task.Run(() => process.WaitForExit(240_000)))
+                if (process is null)
                 {
-                    FooterStatus.Text = "未能确认安装结果。请等待安装窗口结束后重新打开应用。";
+                    _setupFailure = new(false, SetupProblem.Installer);
+                    FooterStatus.Text = _setupFailure.Advice;
                     return;
                 }
 
+                var completion = process.WaitForExitAsync();
+                if (await Task.WhenAny(completion, Task.Delay(240_000)) != completion)
+                {
+                    _setupFailure = new(false, SetupProblem.Timeout);
+                    UpdateDriverPrompt();
+                }
+                await completion;
+                _setupFailure = null;
                 VirtualTabletBackend.ForgetClientPath();
                 if (process.ExitCode != 0)
                 {
+                    VirtualTabletBackend.MarkInstallIncomplete();
+                    _setupFailure = DriverSetup.FromTabletExit(process.ExitCode);
                     FooterStatus.Text = process.ExitCode == 3010
                         ? "请保存工作并重启电脑，随后重新打开应用检查驱动。"
                         : $"未能确认驱动可用（安装返回 {process.ExitCode}）。请重试或提交问题。";
@@ -4938,23 +4986,31 @@ public partial class MainWindow : Window
                     return;
                 }
 
-                VirtualTabletBackend.ClearDriverVerdict();
-                if (VirtualTabletBackend.ClientPath is null || VirtualTabletBackend.DriverUnresponsive)
+                if (!await Task.Run(VirtualTabletBackend.VerifyInstallation))
                 {
-                    FooterStatus.Text = "未检测到驱动客户端，请重试或提交问题。";
+                    _setupFailure = new(false, SetupProblem.Unresponsive);
+                    FooterStatus.Text = _setupFailure.Advice;
                     return;
                 }
+                VirtualTabletBackend.ClearDriverVerdict();
                 _effectiveBackendOverride = null;
                 NotifyBackendOverrideChanged();
-                FooterStatus.Text = "驱动已就绪。切到 osu! 试一次，或在 Estella 菜单轻触触摸板。";
-                AppLog.Write("driver install finished: usbip client found");
+                FooterStatus.Text = "虚拟数位板已就绪。切到 osu! 试一次。";
+                AppLog.Write("driver install finished: driver responded");
 
                 UpdateDriverPrompt();
                 UpdateChecklist(force: true);
                 UpdateActivationStatus();
+                if (both && AlsoPreparePen)
+                {
+                    _preparingTablet = false;
+                    InstallVMulti_Click(this, new RoutedEventArgs());
+                }
             }
             catch (Exception ex)
             {
+                if (ex is not System.ComponentModel.Win32Exception { NativeErrorCode: 1223 })
+                    _setupFailure = DriverSetup.FromException(false, ex);
                 // 1223 is the user pressing "No" on the UAC prompt: not an error worth shouting about.
                 FooterStatus.Text = ex is System.ComponentModel.Win32Exception { NativeErrorCode: 1223 }
                     ? "已取消安装（需要管理员授权才能装驱动）。"
@@ -4963,8 +5019,10 @@ public partial class MainWindow : Window
             }
             finally
             {
-                InstallDriverButton.IsEnabled = true;
-                InstallDriverButton.Content = VirtualTabletBackend.DriverUnresponsive ? "修复驱动" : "安装驱动";
+                _preparingTablet = false;
+                UpdateBackendDetail();
+                UpdateDriverPrompt();
+                UpdateLiveHint();
             }
         }
         catch (Exception ex)
@@ -4973,38 +5031,6 @@ public partial class MainWindow : Window
             // take the whole process down mid-install. Report it instead.
             AppLog.Write("InstallDriver_Click failed: " + LogSafeException.Describe(ex));
             FooterStatus.Text = $"安装出错：{ex.GetType().Name}: {ex.Message}";
-        }
-    }
-
-    private void PreparePen_Click(object sender, RoutedEventArgs e)
-    {
-        if (!_settings.AutomaticGameOutput)
-        {
-            SwitchToVMulti_Click(sender, e);
-            return;
-        }
-        if (_penReady == true)
-            FooterStatus.Text = "虚拟笔已就绪，打开 osu! stable、INARI 或 Estella 即可。";
-        else if (!_penInstalled && !_penConflict)
-            InstallVMulti_Click(sender, e);
-        else
-            AdvancedTab.IsSelected = true;
-    }
-
-    private void SwitchToVMulti_Click(object sender, RoutedEventArgs e)
-    {
-        _settings.AutomaticGameOutput = false;
-        _settings.OutputBackend = "vmulti";
-        SaveSettings();
-        BackendCombo.SelectedValue = "vmulti";
-        UpdateDriverPrompt();
-        UpdateChecklist(force: true);
-        FooterStatus.Text = "已改用虚拟笔，需要 VMulti 驱动。";
-
-        if (_serviceActive)
-        {
-            StopCapture();
-            StartBackgroundCapture();
         }
     }
 

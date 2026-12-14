@@ -57,6 +57,15 @@ internal sealed class VirtualTabletBackend : IDisposable
     /// Forgets a verdict taken about an earlier driver. Called after a successful install: the question was about the
     /// broken one, and keeping the answer made the first screen demand an install that had already happened.
     /// </summary>
+    public static void MarkInstallIncomplete() => DriverUnresponsive = ClientInstalled;
+
+    public static bool VerifyInstallation()
+    {
+        var ok = TryCheckDriver(out _);
+        DriverUnresponsive = !ok && ClientInstalled;
+        return ok;
+    }
+
     public static void ClearDriverVerdict() => DriverUnresponsive = false;
 
     public static void ForgetClientPath()
@@ -442,18 +451,12 @@ internal sealed class VirtualTabletBackend : IDisposable
                 return;
             }
 
-            foreach (var block in output.Split("Port ", StringSplitOptions.RemoveEmptyEntries))
-            {
-                if (!block.Contains($"{TabletDescriptors.VendorId:x4}:{TabletDescriptors.ProductId:x4}",
-                        StringComparison.OrdinalIgnoreCase))
-                    continue;
+            DriverUnresponsive = false;
 
-                DriverUnresponsive = false;
-                break;
-            }
         }
         catch (Exception exception)
         {
+            DriverUnresponsive = true;
             AppLog.Write("leftover device cleanup failed: " + LogSafeException.Describe(exception));
         }
     }

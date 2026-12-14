@@ -190,7 +190,7 @@ internal static class VMultiDriverManager
             WorkingDirectory = extractPath,
             UseShellExecute = true,
             Verb = "runas",
-            WindowStyle = ProcessWindowStyle.Normal
+            WindowStyle = ProcessWindowStyle.Hidden
         };
 
         Process process;
@@ -221,6 +221,9 @@ internal static class VMultiDriverManager
 
     private static async Task DownloadArchiveAsync(string archivePath, CancellationToken cancellationToken)
     {
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(Http.Timeout);
+        cancellationToken = deadline.Token;
         using var response = await Http.GetAsync(
             PackageUrl,
             HttpCompletionOption.ResponseHeadersRead,
@@ -253,7 +256,7 @@ internal static class VMultiDriverManager
 
         var startInfo = new ProcessStartInfo
         {
-            FileName = "powershell.exe",
+            FileName = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"),
             UseShellExecute = false,
             CreateNoWindow = true,
             RedirectStandardError = false
