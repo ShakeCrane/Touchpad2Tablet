@@ -7,4 +7,7 @@
     <RootNamespace>Touchpad2Tablet.Core</RootNamespace>
     <NoWarn>$(NoWarn);CA1416</NoWarn>
   </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Touchpad2Tablet.Tests" />
+  </ItemGroup>
 </Project>

@@ -28,14 +28,15 @@ public sealed record VMultiPenChannel(
 public sealed class VMultiPenOutput : IDisposable
 {
     private readonly object _sync = new();
-    private HidDeviceConnection? _connection;
+    private IHidReportWriter? _connection;
     private bool _disposed;
+    private bool _inRange;
     private bool _penDown;
     private ushort _lastX;
     private ushort _lastY;
     private long _lastWriteTicks;
 
-    private VMultiPenOutput(VMultiPenChannel channel, HidDeviceConnection connection)
+    internal VMultiPenOutput(VMultiPenChannel channel, IHidReportWriter connection)
     {
         Channel = channel;
         _connection = connection;
@@ -159,7 +160,7 @@ public sealed class VMultiPenOutput : IDisposable
             ThrowIfDisposed();
             var connection = _connection ?? throw new InvalidOperationException("虚拟笔通道已关闭。");
 
-            if (_penDown == tipDown && _lastX == x && _lastY == y)
+            if (_inRange && _penDown == tipDown && _lastX == x && _lastY == y)
                 return;
 
             var report = VMultiProtocol.BuildPenReport(
@@ -170,6 +171,7 @@ public sealed class VMultiPenOutput : IDisposable
 
             _lastX = x;
             _lastY = y;
+            _inRange = true;
             _penDown = tipDown;
             Interlocked.Exchange(ref _lastWriteTicks, Environment.TickCount64);
         }
@@ -180,21 +182,21 @@ public sealed class VMultiPenOutput : IDisposable
     {
         lock (_sync)
         {
-            if (_disposed || _connection is null || !_penDown)
+            if (_disposed || _connection is null || !_inRange)
                 return;
 
             try
             {
                 var report = VMultiProtocol.BuildPenReleaseReport(
                     _lastX, _lastY, Channel.DigitizerReportId);
-                _connection.TryWriteReport(report, out _, out _);
+                if (_connection.TryWriteReport(report, out _, out _)) _inRange = false;
             }
             catch
             {
                 // Releasing must never throw; the caller is usually a shutdown path.
             }
 
-            _penDown = false;
+            if (!_inRange) _penDown = false;
         }
     }
 
