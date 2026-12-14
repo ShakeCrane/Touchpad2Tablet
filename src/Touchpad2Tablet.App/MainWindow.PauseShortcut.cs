@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
 using AsusTouchpad;
+using Touchpad2Tablet.Core.Diagnostics;
 
 namespace Touchpad2Tablet.App;
 
@@ -22,7 +23,7 @@ public partial class MainWindow
     {
         if (_shortcutSource != null) return;
         _shortcutSource = HwndSource.FromHwnd(new WindowInteropHelper(this).Handle);
-        _shortcutSource?.AddHook(OnPauseMessage);
+        _shortcutSource?.AddHook(OnWindowMessage);
         UpdatePauseShortcut();
     }
 
@@ -42,8 +43,11 @@ public partial class MainWindow
         _pauseShortcutError = 0;
     }
 
-    private nint OnPauseMessage(nint window, int message, nint id, nint data, ref bool handled)
+    private nint OnWindowMessage(nint window, int message, nint id, nint data, ref bool handled)
     {
+        // WM_DEVICECHANGE / DBT_DEVNODES_CHANGED also reaches the hidden tray window.
+        if (message == 0x219 && id == 7)
+            _checkTopologyAfter = MonotonicClock.Deadline(400);
         if (message == 0x312 && id == PauseShortcutId && _pauseShortcut == true)
         {
             handled = true;
@@ -63,7 +67,7 @@ public partial class MainWindow
     {
         if (_shortcutSource == null) return;
         if (_pauseShortcut == true) UnregisterHotKey(_shortcutSource.Handle, PauseShortcutId);
-        _shortcutSource.RemoveHook(OnPauseMessage);
+        _shortcutSource.RemoveHook(OnWindowMessage);
         _shortcutSource = null;
     }
 }

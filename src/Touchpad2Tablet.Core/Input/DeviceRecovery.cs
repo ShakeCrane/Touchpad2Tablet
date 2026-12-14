@@ -22,4 +22,8 @@ public static class DeviceRecovery
         !string.IsNullOrWhiteSpace(devicePath)
         && !string.IsNullOrWhiteSpace(selectedPath)
         && string.Equals(devicePath, selectedPath, StringComparison.OrdinalIgnoreCase);
+
+    // A receiver can still advertise an unused touchpad after the physical pad has gone.
+    public static bool CanRecover(string? candidate, string? selected, bool automatic, bool receiver) =>
+        Matches(candidate, selected) || (automatic && !receiver && !string.IsNullOrWhiteSpace(candidate));
 }

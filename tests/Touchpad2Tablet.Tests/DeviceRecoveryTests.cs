@@ -11,6 +11,16 @@ namespace Touchpad2Tablet.Tests;
 public class DeviceRecoveryTests
 {
     [Fact]
+    public void ReceiverAloneDoesNotRecoverAnUnpluggedPad()
+    {
+        Assert.False(DeviceRecovery.CanRecover("receiver", "pad", true, true));
+        Assert.True(DeviceRecovery.CanRecover("pad", "pad", true, false));
+        Assert.True(DeviceRecovery.CanRecover("receiver", "receiver", false, true));
+        Assert.False(DeviceRecovery.CanRecover("another-pad", "pad", false, false));
+        Assert.True(DeviceRecovery.CanRecover("another-pad", "pad", true, false));
+    }
+
+    [Fact]
     public void NothingHappensWhileTheDeviceIsStillThere()
     {
         var now = new DateTime(2026, 12, 12, 12, 0, 0, DateTimeKind.Utc);

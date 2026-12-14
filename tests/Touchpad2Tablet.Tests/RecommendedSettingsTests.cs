@@ -21,6 +21,19 @@ public class RecommendedSettingsTests
         Assert.Equal(pen, RecommendedSettings.NeedsVirtualPen(name, path));
 
     [Fact]
+    public void DriverAdviceUsesTheActualRoutingRulesForPathsAndGames()
+    {
+        var game = @"C:\Games\osu!\osu!.exe";
+        Assert.True(RecommendedSettings.EntryNeedsPen(game, null));
+        Assert.True(RecommendedSettings.EntryNeedsPen("INARI.EXE", null));
+        Assert.False(RecommendedSettings.EntryNeedsPen(@"D:\osulazer\current\osu!.exe", null));
+        var routes = new Dictionary<string, string> { [RecommendedSettings.ProfileKey(game)] = "tablet" };
+        Assert.False(RecommendedSettings.EntryNeedsPen(game, routes));
+        routes["osu-lazer"] = "vmulti";
+        Assert.True(RecommendedSettings.EntryNeedsPen("osu-lazer.exe", routes));
+    }
+
+    [Fact]
     public void ExactPathWinsAndNamesRemainACompatibleFallback()
     {
         var key = RecommendedSettings.ProfileKey(@"D:\A\game.exe");

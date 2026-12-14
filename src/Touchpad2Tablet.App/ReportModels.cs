@@ -51,14 +51,18 @@ internal sealed record DiscoverySnapshot(
     long RejectedNotListed,
     IReadOnlyList<string> Rejected)
 {
-    public static DiscoverySnapshot Capture() => new(
-        TouchpadDiscovery.RawDevices,
-        TouchpadDiscovery.NonHidDevices,
-        TouchpadDiscovery.HidDevices,
-        TouchpadDiscovery.Accepted,
-        TouchpadDiscovery.DiscoveredAtUtc,
-        TouchpadDiscovery.RejectedNotListed,
-        TouchpadDiscovery.Rejected.Select(r => r.Reason).ToArray());
+    public static DiscoverySnapshot Capture()
+    {
+        lock (TouchpadDiscovery.Rejected)
+            return new(
+                TouchpadDiscovery.RawDevices,
+                TouchpadDiscovery.NonHidDevices,
+                TouchpadDiscovery.HidDevices,
+                TouchpadDiscovery.Accepted,
+                TouchpadDiscovery.DiscoveredAtUtc,
+                TouchpadDiscovery.RejectedNotListed,
+                TouchpadDiscovery.Rejected.Select(r => r.Reason).ToArray());
+    }
 }
 
 /// <summary>Result of the user-invoked observation window, carried into the report.</summary>
