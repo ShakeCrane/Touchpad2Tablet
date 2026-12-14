@@ -545,6 +545,7 @@ public partial class MainWindow : Window
         InvertXCheckBox.IsChecked = _settings.InvertX;
         InvertYCheckBox.IsChecked = _settings.InvertY;
         TipDownCheckBox.IsChecked = _settings.TipDownOnContact;
+        ShowIndicatorCheckBox.IsChecked = _settings.ShowGameIndicator;
         SuppressNativeCheckBox.IsChecked = _settings.SuppressNativeMouseMove;
         _penClicks.Mode = _settings.TipDownOnContact ? PenClickMode.ContactClicks : PenClickMode.MoveOnly;
 
@@ -684,6 +685,43 @@ public partial class MainWindow : Window
         Dispatcher.BeginInvoke(new Action(() => ActivationTimer_Tick(this, EventArgs.Empty)));
     }
 
+    private GameIndicator? _indicator;
+    private bool _indicatorFailed;
+
+    private void IndicatorChanged(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        _settings.ShowGameIndicator = ShowIndicatorCheckBox.IsChecked == true;
+        _indicatorFailed = false;
+        SaveSettings();
+        UpdateIndicator();
+    }
+
+    private void UpdateIndicator()
+    {
+        if (_indicatorFailed) return;
+        try
+        {
+            var game = _settings.ShowGameIndicator && !_allowExit && !_sessionSuspended && _serviceActive
+                && _pendingDeactivationMs == 0 && _foregroundApplication is { } active
+                ? ForegroundApplicationDetector.WindowFor(active.ProcessId) : IntPtr.Zero;
+            if (game == IntPtr.Zero)
+            {
+                if (_indicator is { IsVisible: true }) _indicator.Hide();
+                return;
+            }
+            _indicator ??= new GameIndicator(() => { HomeTab.IsSelected = true; ShowFromTray(); },
+                (x, y) => { _settings.IndicatorX = x; _settings.IndicatorY = y; SaveSettings(); });
+            _indicator.Present(game, _settings.IndicatorX, _settings.IndicatorY, !TouchpadControl.Enabled,
+                _vmultiOutput is not null || _tablet is { IsRunning: true }, _receiver?.HotkeyRegistered);
+        }
+        catch (Exception ex)
+        {
+            _indicatorFailed = true;
+            AppLog.Write("indicator unavailable: " + LogSafeException.Describe(ex));
+        }
+    }
+
     private void ActivationTimer_Tick(object? sender, EventArgs e)
     {
         var foreground = ForegroundApplicationDetector.GetCurrent(out var isOwnProcess);
@@ -694,6 +732,12 @@ public partial class MainWindow : Window
 
         RecoverRemovedDeviceIfAny();
         EvaluateActivationState();
+        UpdateIndicator();
+        if (_recentCapture is { } previous && Environment.TickCount64 - previous.Time >= 120_000)
+        {
+            _recentCapture = null;
+            UpdateLiveHint();
+        }
     }
 
     /// <summary>
@@ -768,6 +812,22 @@ public partial class MainWindow : Window
         });
     }
 
+    private volatile GameDisplay? _gameDisplay;
+
+    private void FollowGameDisplay(bool active)
+    {
+        if (!active || _settings.OutputMonitorMode != "game")
+        {
+            _gameDisplay = null;
+            return;
+        }
+        if (_foregroundApplication is not { } game)
+            return;
+        var current = MonitorTargets.ForWindow(ForegroundApplicationDetector.WindowFor(game.ProcessId));
+        if (current is not null && current != _gameDisplay)
+            _gameDisplay = current;
+    }
+
     private bool GameNeedsPen() => RecommendedSettings.NeedsVirtualPen(
         _foregroundApplication?.ProcessName, _foregroundApplication?.ExecutablePath, _settings.GameOutputs);
 
@@ -805,6 +865,7 @@ public partial class MainWindow : Window
             return;
         }
 
+        FollowGameDisplay(shouldBeActive);
         var game = shouldBeActive
             ? RecommendedSettings.GameKey(_foregroundApplication?.ProcessName, _foregroundApplication?.ExecutablePath) : "";
         if (shouldBeActive)
@@ -842,6 +903,11 @@ public partial class MainWindow : Window
                 _effectiveBackendOverride = null;
                 NotifyBackendOverrideChanged();
                 AppLog.Write($"game output: {PreferredBackend}");
+            }
+            if (shouldBeActive)
+            {
+                _vmultiReconnectRequired = false;
+                _vmultiAutoRetries = 0;
             }
             _serviceActive = shouldBeActive;
             // The interface says "whitelist miss: <program>", but that sentence never reached the log - and
@@ -928,7 +994,8 @@ public partial class MainWindow : Window
         _renderedDeviceName = SelectedDevice?.Name ?? string.Empty;
         // The filter is the only thing that stops the touchpad's own relative movement from
         // fighting the absolute pen, so it must be live exactly while this software is working.
-        _mouseGate?.SetEnabled(_serviceActive && _receiver is not null);
+        _mouseGate?.SetEnabled(_serviceActive && _receiver is not null && TouchpadControl.Enabled && outputKind != 0
+            && (_settings.SuppressNativeMouseMove || outputKind == 2));
         var mode = ActivationPolicy.Normalize(_settings.ActivationMode) switch
         {
             ActivationPolicy.AlwaysOn => "总是开启",
@@ -1085,6 +1152,7 @@ public partial class MainWindow : Window
     {
         WhitelistListBox.ItemsSource = null;
         WhitelistListBox.ItemsSource = _settings.WhitelistApplications;
+        if (GameSelector.IsLoaded) Games_Loaded(this, new RoutedEventArgs());
         BlacklistListBox.ItemsSource = null;
         BlacklistListBox.ItemsSource = _settings.BlacklistApplications;
         UpdateRemoveButtons();
@@ -1738,6 +1806,7 @@ public partial class MainWindow : Window
 
         var monitors = MonitorLists();
         MonitorCombo.Items.Clear();
+        MonitorCombo.Items.Add(new ComboBoxItem { Content = "跟随游戏所在屏幕（推荐）", Tag = "game" });
         MonitorCombo.Items.Add(new ComboBoxItem { Content = "整个虚拟桌面（多屏时横跨全部）", Tag = "all" });
 
         var primary = monitors.FirstOrDefault(m => m.IsPrimary);
@@ -1756,6 +1825,7 @@ public partial class MainWindow : Window
 
         var wanted = _settings.OutputMonitorMode switch
         {
+            "game" => "game",
             "primary" => "primary",
             "index" => $"index:{Math.Clamp(_settings.OutputMonitorIndex, 0, Math.Max(0, monitors.Count - 1))}",
             _ => "all"
@@ -1803,6 +1873,7 @@ public partial class MainWindow : Window
         }
 
         _monitorLists = null;
+        FollowGameDisplay(_serviceActive);
         SaveSettings();
         AppLog.Write($"output monitor: mode={_settings.OutputMonitorMode} index={_settings.OutputMonitorIndex} "
             + $"display={(string.IsNullOrEmpty(_settings.OutputMonitorIdentity) ? "<none>" : _settings.OutputMonitorIdentity)}");
@@ -2142,7 +2213,15 @@ public partial class MainWindow : Window
                     AppLog.Write($"output: retrying the VMulti device automatically ({_vmultiAutoRetries}/{MaxVMultiAutoRetries})");
                 }
 
-                VMultiOutputDevice.TryOpen(out _vmultiOutput, out outputMessage);
+                if (!VMultiOutputDevice.TryOpen(out _vmultiOutput, out outputMessage)
+                    && _vmultiAutoRetries < MaxVMultiAutoRetries && PreferredBackend == "vmulti")
+                {
+                    _vmultiReconnectRequired = true;
+                    _receiverRetryAfterMs = MonotonicClock.Deadline(1000 << _vmultiAutoRetries);
+                    FooterStatus.Text = "正在等待虚拟笔就绪，将自动重连。";
+                    _statsTimer.Stop();
+                    return;
+                }
             }
 
             var outputEnabled = _tablet is { IsRunning: true } || _vmultiOutput is not null;
@@ -2153,8 +2232,9 @@ public partial class MainWindow : Window
                 _receiverStartFailed = false;
                 _lastReceiverError = null;
 
-                // And it earns a fresh retry budget for the next interruption.
-                _vmultiAutoRetries = 0;
+                // Opening a pen handle alone does not prove it can write.
+                if (!_serviceActive || useTablet)
+                    _vmultiAutoRetries = 0;
                 _vmultiBlockedLogged = false;
             }
 
@@ -2230,6 +2310,19 @@ public partial class MainWindow : Window
             // without this the abandoned thread could drive the pen of the session that replaced it.
             var generation = Interlocked.Increment(ref _frameGeneration);
             _receiver.Frame += frame => Receiver_Frame(frame, generation);
+            _receiver.MappingToggled += () => Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (generation != Volatile.Read(ref _frameGeneration)) return;
+                if (!TouchpadControl.Enabled)
+                {
+                    ReleasePenNow();
+                    _mouseGate?.ReleasePen();
+                }
+                AppLog.Write(TouchpadControl.Enabled ? "hotkey: resumed" : "hotkey: paused");
+                UpdateActivationStatus();
+                UpdateIndicator();
+                UpdateLiveHint();
+            }));
             _receiver.Error += error => Receiver_Error(error, generation);
             _receiver.Removed += () => Receiver_Removed(generation);
 
@@ -2303,7 +2396,7 @@ public partial class MainWindow : Window
         var startedTicks = Stopwatch.GetTimestamp();
         try
         {
-            Receiver_FrameCore(frame);
+            Receiver_FrameCore(frame, generation);
         }
         finally
         {
@@ -2447,7 +2540,7 @@ public partial class MainWindow : Window
         _penClicks.TryEndContact(out _, out _);
     }
 
-    private void Receiver_FrameCore(TouchFrame frame)
+    private void Receiver_FrameCore(TouchFrame frame, int generation)
     {
         Interlocked.Increment(ref _frameCount);
         var points = frame.Points.ToArray();
@@ -2552,18 +2645,15 @@ public partial class MainWindow : Window
                     {
                         var outX = (ushort)Math.Round(Math.Clamp(mappedForOutput.X, 0d, 1d) * 32767d);
                         var outY = (ushort)Math.Round(Math.Clamp(mappedForOutput.Y, 0d, 1d) * 32767d);
-                        // The first write of a session, named: "capture started" does not prove the backend ever wrote,
-                // and the key that the game must receive is written exactly here.
-                if (_firstWriteLogged == 0 && Interlocked.CompareExchange(ref _firstWriteLogged, 1, 0) == 0)
-                {
-                    var sinceStart = _captureStartedAtUtc is { } start
-                        ? (long)Math.Max(0, (DateTimeOffset.UtcNow - start).TotalMilliseconds)
-                        : -1;
-                    AppLog.Write($"output: first pen write +{sinceStart}ms x={outX} y={outY} tip={(tipDown ? 1 : 0)} "
-                        + $"backend={EffectiveBackend}");
-                }
-
-                output!.SendPen(outX, outY, tipDown, tipDown ? (ushort)_settings.PenPressure : (ushort)0);
+                        output!.SendPen(outX, outY, tipDown, tipDown ? (ushort)_settings.PenPressure : (ushort)0);
+                    }
+                    // Record success only after the backend accepted the sample. Never log its coordinates here.
+                    if (_firstWriteLogged == 0 && Interlocked.CompareExchange(ref _firstWriteLogged, 1, 0) == 0)
+                    {
+                        var sinceStart = _captureStartedAtUtc is { } start
+                            ? (long)Math.Max(0, (DateTimeOffset.UtcNow - start).TotalMilliseconds)
+                            : -1;
+                        AppLog.Write($"output: first pen write +{sinceStart}ms backend={EffectiveBackend}");
                     }
                     NoteSlowPenWrite(Stopwatch.GetTimestamp() - writeStarted);
 
@@ -2621,7 +2711,11 @@ public partial class MainWindow : Window
                 if (_captureStopping)
                     AppLog.Write("frame dropped during capture stop: " + ex.GetType().Name);
                 else
-                    Dispatcher.BeginInvoke(new Action(() => HandleVMultiOutputFailure(ex)));
+                    Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        if (generation == Volatile.Read(ref _frameGeneration))
+                            HandleVMultiOutputFailure(ex);
+                    }));
             }
         }
 
@@ -2961,6 +3055,11 @@ public partial class MainWindow : Window
     private ((double X, double Y) Output, (double X, double Y) Gate) ApplyOutputMonitor((double X, double Y) mapped)
     {
         var mode = _settings.OutputMonitorMode;
+        if (mode == "game")
+        {
+            var position = _gameDisplay?.Map(mapped) ?? mapped;
+            return (position, position);
+        }
         if (string.IsNullOrEmpty(mode) || mode.Equals("all", StringComparison.OrdinalIgnoreCase))
         {
             // Whole desktop: spread the range by each display's DIP size, not by raw physical pixels. On a 200%
@@ -3100,6 +3199,8 @@ public partial class MainWindow : Window
 
         var frames = Interlocked.Read(ref _frameCount);
         var penWrites = Interlocked.Read(ref _penWrites);
+        if (penWrites > 0 && _vmultiOutput is not null)
+            _vmultiAutoRetries = 0;
 
         // Raw reports vs decoded frames is the one comparison that tells "the pad never reported" apart from
         // "it reported and we dropped everything". The line used to be skipped whenever nothing moved, so a
@@ -3230,6 +3331,7 @@ public partial class MainWindow : Window
             return;
 
         _vmultiReconnectRequired = true;
+        _receiverRetryAfterMs = MonotonicClock.Deadline(1000 << Math.Min(_vmultiAutoRetries, MaxVMultiAutoRetries));
         _receiverStartFailed = true;
         StopCapture();
         AppLog.Write("output failure: " + exception);
@@ -3317,6 +3419,7 @@ public partial class MainWindow : Window
             PenDriver = _vmultiOutput != null || _penReady == true ? "ready" : _penConflict ? "conflict"
                 : _penInstalled ? "unavailable" : _penReady == false ? "missing" : "unchecked",
             ReportBytes = SelectedDevice?.ObservedReportLength,
+            FollowsGameDisplay = _settings.OutputMonitorMode == "game" && EffectiveBackend == "vmulti" && _gameDisplay is not null,
             TipEnabled = _settings.TipDownOnContact,
             ForegroundIsSelf = _foregroundIsSelf,
             ForegroundMatchesRules = _foregroundApplication is not null
@@ -3943,6 +4046,7 @@ public partial class MainWindow : Window
         // Deliberately NOT setting TouchpadControl.Enabled here. A stop is housekeeping: switching backends, refreshing
         // devices or losing focus all stop capture, and none of them is the player asking to undo the emergency brake.
         // Forcing the flag on meant "paused" quietly became "running" the next time the game came to the front.
+        Volatile.Write(ref _lastPenWriteTick, 0);
         _longestPenGapMs = 0;
         Interlocked.Exchange(ref _slowPenWrites, 0);
         Volatile.Write(ref _lastPublished, null);
@@ -4009,6 +4113,7 @@ public partial class MainWindow : Window
 
     private void RefreshVMulti_Click(object sender, RoutedEventArgs e)
     {
+        _vmultiAutoRetries = 0;
         _vmultiReconnectRequired = false;
         RefreshVMultiStatus();
 
@@ -4303,7 +4408,7 @@ public partial class MainWindow : Window
     private void Games_Loaded(object sender, RoutedEventArgs e)
     {
         var selected = GameSelector.SelectedItem as string;
-        var keys = new List<string> { "osu-stable", "osu-lazer", "estella" };
+        var keys = new List<string> { "osu-stable", "osu-lazer", "estella", "inari" };
         foreach (var entry in _settings.WhitelistApplications)
         {
             var key = RecommendedSettings.ProfileKey(entry);
@@ -4556,11 +4661,22 @@ public partial class MainWindow : Window
         var step = ChooseFirstStep();
         if (!step.Blocking && !_serviceActive && !_testListening && TouchpadControl.Enabled
             && _settings.ActivationMode == ActivationPolicy.Whitelist && _settings.WhitelistApplications.Count > 0)
-            step = new FirstStepAdvice("打开名单中的游戏，轻触触摸板开始定位。", null, null, false);
+            step = new FirstStepAdvice("打开名单中的游戏即可定位。Ctrl+Alt+F12 暂停或恢复。", null, null, false);
+        if (!step.Blocking && !_serviceActive && !_testListening && _recentCapture is { } recent
+            && recent.Device == SelectedDevice && recent.Facts.ActivationMode == _settings.ActivationMode
+            && Environment.TickCount64 - recent.Time < 120_000 && TouchpadControl.Enabled)
+        {
+            var summary = recent.Facts;
+            var hint = !summary.OutputConnected ? "上次没有连上输出设备。可在下方提交问题。"
+                : summary.PenWrites > 0 ? "上次已收到触点并输出定位。Ctrl+Alt+F12 暂停或恢复。"
+                : summary.RawReports == 0 ? "上次没有收到触点。若你已触摸，请点下方「我摸了，但没反应」。"
+                : "上次收到触摸板数据，但没有输出定位。请用单指再试一次。";
+            step = new FirstStepAdvice(hint, null, null, false);
+        }
         if (SelectedDevice is not null && !_deviceRemoved && _penReady == false && _vmultiOutput is null
             && (PreferredBackend == "vmulti" || (_settings.AutomaticGameOutput && !_serviceActive
                 && _settings.ActivationMode == ActivationPolicy.Whitelist
-                && _settings.WhitelistApplications.Any(name => name is "osu!.exe" or "estella.exe")))
+                && _settings.WhitelistApplications.Any(name => name is "osu!.exe" or "estella.exe" or "Inari.exe")))
             && step.ActionId != FirstStep.InstallDriver)
         {
             if (_preparingPen)
@@ -4569,7 +4685,7 @@ public partial class MainWindow : Window
                 return new FirstStepAdvice("检测到其他数位板驱动，已保留原驱动。虚拟笔不可用，可在下方提交问题。", null, null, true);
             if (_penInstalled)
                 return new FirstStepAdvice("虚拟笔尚未就绪。请保存工作并重启电脑，仍有问题可在下方提交。", null, null, true);
-            return new FirstStepAdvice("osu! stable 和 Estella 需要 VMulti 虚拟笔。只玩 lazer 可跳过。安装需要管理员授权。",
+            return new FirstStepAdvice("osu! stable、INARI 和 Estella 需要 VMulti 虚拟笔。只玩 lazer 可跳过。安装需要管理员授权。",
                 PreparePen, "安装虚拟笔驱动", true);
         }
         return step;
@@ -4714,7 +4830,7 @@ public partial class MainWindow : Window
             return;
         }
         if (_penReady == true)
-            FooterStatus.Text = "虚拟笔已就绪，打开 osu! stable 或 Estella 即可。";
+            FooterStatus.Text = "虚拟笔已就绪，打开 osu! stable、INARI 或 Estella 即可。";
         else if (!_penInstalled && !_penConflict)
             InstallVMulti_Click(sender, e);
         else
@@ -4780,6 +4896,15 @@ public partial class MainWindow : Window
         _tabletRetryAtMs = 0;
         _tabletRetryAttempts = 0;
         _settings.AutomaticGameOutput = true;
+        _settings.GamePresetRevision = 1;
+        if (_settings.OutputMonitorMode != "game")
+        {
+            _settings.OutputMonitorMode = "game";
+            _settings.OutputMonitorIdentity = string.Empty;
+            FollowGameDisplay(_serviceActive);
+            RefreshMonitorChoices();
+            changes.Add("虚拟笔跟随游戏所在屏幕");
+        }
         _gameUsesPen = _serviceActive && GameNeedsPen();
         _effectiveBackendOverride = null;
 
@@ -5021,6 +5146,7 @@ public partial class MainWindow : Window
             return;
 
         _sessionSuspended = true;
+        UpdateIndicator();
         AppLog.Write("session suspended (" + reason + "): stopping capture and releasing the pen");
         try
         {
@@ -5083,6 +5209,8 @@ public partial class MainWindow : Window
 
         _statsTimer.Stop();
         _activationTimer.Stop();
+        _indicator?.Close();
+        _indicator = null;
         _foregroundMonitor?.Dispose();
         _foregroundMonitor = null;
 

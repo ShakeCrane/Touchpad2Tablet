@@ -106,6 +106,22 @@ internal static class MonitorTargets
         return PointerInterop.VirtualScreen();
     }
 
+    [DllImport("user32.dll")]
+    private static extern IntPtr MonitorFromWindow(IntPtr window, uint flags);
+
+    public static GameDisplay? ForWindow(IntPtr window)
+    {
+        if (window == IntPtr.Zero)
+            return null;
+        var monitor = MonitorFromWindow(window, 0);
+        var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+        if (monitor == IntPtr.Zero || !GetMonitorInfo(monitor, ref info))
+            return null;
+        var rect = info.Monitor;
+        var (x, y, width, height) = PointerInterop.VirtualScreen();
+        return GameDisplay.Create(rect.Left, rect.Top, rect.Right, rect.Bottom, x, y, width, height);
+    }
+
     private delegate bool MonitorEnumProc(IntPtr monitor, IntPtr dc, IntPtr rect, IntPtr data);
 
     [StructLayout(LayoutKind.Sequential)]

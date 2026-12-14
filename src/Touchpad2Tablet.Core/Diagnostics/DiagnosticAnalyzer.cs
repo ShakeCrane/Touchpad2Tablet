@@ -14,6 +14,7 @@ public sealed record DiagnosticFacts
     public string Route { get; init; } = "";
     public string PenDriver { get; init; } = "";
     public int? ReportBytes { get; init; }
+    public bool FollowsGameDisplay { get; init; }
     public bool TipEnabled { get; init; }
     public bool RegistrationAttempted { get; init; }
     public bool RegistrationSucceeded { get; init; }

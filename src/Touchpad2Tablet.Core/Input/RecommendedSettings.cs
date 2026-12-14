@@ -12,7 +12,12 @@ namespace Touchpad2Tablet.Core.Input;
 public static class RecommendedSettings
 {
     /// <summary>The programs an osu! player is likely to run.</summary>
-    public static IReadOnlyList<string> Whitelist { get; } = new[] { "osu!.exe", "osu!lazer.exe", "osu-lazer.exe", "estella.exe" };
+    public static IReadOnlyList<string> Whitelist { get; } = new[] { "osu!.exe", "osu!lazer.exe", "osu-lazer.exe", "estella.exe", "Inari.exe" };
+
+    // Treat an untouched 1.17 automatic profile as a preset only once.
+    public static bool IsOriginalGameList(IReadOnlyList<string> names) =>
+        names.Count == 4 && names[0] == "osu!.exe" && names[1] == "osu!lazer.exe"
+        && names[2] == "osu-lazer.exe" && names[3] == "estella.exe";
 
     public static string GameKey(string? process, string? path)
     {
