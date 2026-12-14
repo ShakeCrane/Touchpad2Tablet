@@ -142,7 +142,7 @@ public partial class MainWindow : Window
     private bool _deviceRemoved;
     private string? _lastInputError;
 
-    private PublishedSample? _lastPublished;
+    private readonly SessionSample<PublishedSample> _lastPublished = new();
 
     /// <summary>
     /// The selected device path as a plain string. The frame path runs on the raw-input thread, where reading a
@@ -218,8 +218,6 @@ public partial class MainWindow : Window
     /// <summary>Log-friendly gate counter: "n/a" when the filter is not running, instead of an empty value.</summary>
     private static string GateCount(long? count) => count?.ToString() ?? "n/a";
 
-    /// <summary>Identifies the capture session a published sample came from, so a stale one can be spotted.</summary>
-    private int _publishedSessionId;
     private DateTimeOffset? _captureStartedAtUtc;
     private double? _captureStartedCpuMs;
     private bool _settingsDirty;
@@ -1350,7 +1348,7 @@ public partial class MainWindow : Window
             _devices = TouchpadNative.Enumerate();
             foreach (var candidate in _devices)
                 candidate.DescriptorStatus = DescriptorCheck.Run(candidate);
-            Volatile.Write(ref _lastPublished, null);
+            _lastPublished.Reset();
         }
         catch (Exception ex)
         {
@@ -2407,7 +2405,7 @@ public partial class MainWindow : Window
                 SaveSettings();
             }
             HideFirstRunNote();
-            Interlocked.Increment(ref _publishedSessionId);
+            _lastPublished.Reset();
             using (var self = Process.GetCurrentProcess())
                 _captureStartedCpuMs = self.TotalProcessorTime.TotalMilliseconds;
 
@@ -2715,18 +2713,7 @@ public partial class MainWindow : Window
                     // The generation is read before the sample is built and re-checked before it is published:
                     // a frame that was already in flight when the session stopped must not resurrect the sample
                     // that stop just cleared, and an old sample must not be tagged with the new session either.
-                    var sampleGeneration = Volatile.Read(ref _publishedSessionId);
-                    var sample = new PublishedSample(
-                        points[0].X, points[0].Y,
-                        points[0].RawX, points[0].RawY,
-                        mapped.X, mapped.Y,
-                        mappedForOutput.X, mappedForOutput.Y,
-                        usingTablet ? "tablet" : "vmulti",
-                        tipDown, sampleGeneration, _selectedDevicePath,
-                        DateTimeOffset.UtcNow);
-
-                    if (!_captureStopping && Volatile.Read(ref _publishedSessionId) == sampleGeneration)
-                        Volatile.Write(ref _lastPublished, sample);
+                    var sampleGeneration = _lastPublished.Generation;
                     var writeStarted = Stopwatch.GetTimestamp();
 
                     if (_tablet is { IsRunning: true } tablet)
@@ -2765,6 +2752,17 @@ public partial class MainWindow : Window
                     }
                     NoteSlowPenWrite(Stopwatch.GetTimestamp() - writeStarted);
 
+                    var sample = new PublishedSample(
+                        points[0].X, points[0].Y,
+                        points[0].RawX, points[0].RawY,
+                        mapped.X, mapped.Y,
+                        mappedForOutput.X, mappedForOutput.Y,
+                        usingTablet ? "tablet" : "vmulti",
+                        tipDown, sampleGeneration, _selectedDevicePath,
+                        DateTimeOffset.UtcNow);
+
+                    if (!_captureStopping && generation == Volatile.Read(ref _frameGeneration))
+                        _lastPublished.Publish(sampleGeneration, sample);
                     TouchpadControl.NotifyAbsoluteOutput();
                     UpdateGate(gateMapped);
                     var wroteAt = Environment.TickCount64;
@@ -4186,8 +4184,7 @@ public partial class MainWindow : Window
         Volatile.Write(ref _lastPenWriteTick, 0);
         _longestPenGapMs = 0;
         Interlocked.Exchange(ref _slowPenWrites, 0);
-        Volatile.Write(ref _lastPublished, null);
-        Interlocked.Increment(ref _publishedSessionId);
+        _lastPublished.Reset();
 
         var stoppedCleanly = true;
         try
@@ -4488,7 +4485,7 @@ public partial class MainWindow : Window
                 ReceiverAlive = _receiver is not null,
                 ActivationLatencyMs = _activationLatencyMs,
                 DeactivationLatencyMs = _deactivationLatencyMs,
-                SessionGeneration = Volatile.Read(ref _publishedSessionId),
+                SessionGeneration = _lastPublished.Generation,
                 EffectiveBackend = EffectiveBackend,
                 LongestPenGapMs = _longestPenGapMs,
                 SlowPenWrites = Interlocked.Read(ref _slowPenWrites),
@@ -4500,7 +4497,7 @@ public partial class MainWindow : Window
                 PrivateMb = Math.Round(process.PrivateMemorySize64 / 1048576d, 1)
             };
 
-            var runtime = ReportRuntimeFactory.Build(snapshot, Volatile.Read(ref _lastPublished));
+            var runtime = ReportRuntimeFactory.Build(snapshot, _lastPublished.Read());
 
             var verdict = WithDiagnoseFinding(DiagnosticAnalyzer.Analyze(BuildLiveFacts(
                 sampleStale: runtime.Published is { } sample && sample.SessionGeneration != runtime.SessionGeneration)));
