@@ -611,6 +611,9 @@ public partial class MainWindow : Window
             // The answer decides whether the repair card is offered, so the screen has to be told.
             Dispatcher.BeginInvoke(new Action(() =>
             {
+                if (_setupFailure is { Pen: false } && VirtualTabletBackend.ClientInstalled
+                    && !VirtualTabletBackend.DriverUnresponsive && !_preparingTablet && !_tabletInstallPending)
+                    _setupFailure = null;
                 UpdateBackendDetail();
                 UpdateDriverPrompt();
                 UpdateChecklist();
@@ -4356,6 +4359,8 @@ public partial class MainWindow : Window
     private bool _penInstalled;
     private bool _preparingPen;
     private bool _preparingTablet;
+    private bool _tabletInstallPending;
+    private bool _recheckingTablet;
     private DriverSetup? _setupFailure = DriverSetup.FromArguments(Environment.GetCommandLineArgs());
 
     private bool AlsoPreparePen => _settings.AutomaticGameOutput && !_serviceActive
@@ -4633,8 +4638,7 @@ public partial class MainWindow : Window
     {
         try
         {
-            if (!_serviceActive && _setupFailure is { } failure
-                && CurrentFirstStep().ActionId == (failure.Pen ? PreparePen : FirstStep.InstallDriver))
+            if (_setupFailure is { } failure)
             {
                 var draft = failure.IssueUrl(typeof(MainWindow).Assembly.GetName().Version ?? new Version(0, 0),
                     Environment.OSVersion.Version.Build);
@@ -4905,8 +4909,14 @@ public partial class MainWindow : Window
             DriverPromptDetail.Text = failure?.Advice ?? (_preparingTablet || _preparingPen ? "请等待 Windows 授权提示和驱动检查完成。"
                 : both ? "将依次准备虚拟数位板和虚拟笔。Windows 可能会请求两次管理员授权。"
                 : "需要 Windows 管理员授权。完成后将自动检查驱动是否响应。");
-            InstallDriverButton.IsEnabled = !_preparingTablet && !_preparingPen && failure?.Problem != SetupProblem.Reboot;
-            InstallDriverButton.Content = _preparingTablet || _preparingPen ? "准备中…" : both ? "安装驱动" : repair ? "修复驱动" : "安装驱动";
+            if (_tabletInstallPending)
+            {
+                DriverPromptTitle.Text = "正在等待安装程序退出";
+                DriverPromptDetail.Text = "安装时间较长。可以重新检查驱动，当前安装结束前不会重复请求授权。";
+            }
+            InstallDriverButton.IsEnabled = !_preparingTablet && !_preparingPen && !_recheckingTablet && failure?.Problem != SetupProblem.Reboot;
+            InstallDriverButton.Content = _recheckingTablet ? "检查中…" : _tabletInstallPending ? "重新检查"
+                : _preparingTablet || _preparingPen ? "准备中…" : repair && !both ? "修复驱动" : "安装驱动";
         }
         DriverPromptBox.Visibility = promptShown ? Visibility.Visible : Visibility.Collapsed;
 
@@ -4927,6 +4937,34 @@ public partial class MainWindow : Window
         try
         {
             if (_preparingTablet || _preparingPen || _setupFailure is { Pen: false, Problem: SetupProblem.Reboot }) return;
+            if (_recheckingTablet) return;
+            if (_tabletInstallPending)
+            {
+                _recheckingTablet = true;
+                try
+                {
+                    UpdateDriverPrompt();
+                    VirtualTabletBackend.ForgetClientPath();
+                    var ready = await Task.Run(() => VirtualTabletBackend.TryCheckDriver(out _));
+                    if (!_tabletInstallPending) return;
+                    if (ready)
+                    {
+                        VirtualTabletBackend.ClearDriverVerdict();
+                        if (_setupFailure is { Pen: false }) _setupFailure = null;
+                        _effectiveBackendOverride = null;
+                        NotifyBackendOverrideChanged();
+                        UpdateActivationStatus();
+                    }
+                    FooterStatus.Text = ready ? "虚拟数位板已响应。" : "驱动仍未响应，请等待安装结束。";
+                }
+                finally
+                {
+                    _recheckingTablet = false;
+                    UpdateDriverPrompt();
+                    UpdateLiveHint();
+                }
+                return;
+            }
             var both = sender == InstallDriverButton && AlsoPreparePen;
             _setupFailure = null;
             var script = Path.Combine(AppContext.BaseDirectory, "tools", "install-virtual-tablet.ps1");
@@ -4969,11 +5007,18 @@ public partial class MainWindow : Window
                 var completion = process.WaitForExitAsync();
                 if (await Task.WhenAny(completion, Task.Delay(240_000)) != completion)
                 {
+                    // Keep observing the original process, but release unrelated pen preparation.
+                    // A late completion must not trigger another elevation prompt.
+                    both = false;
+                    _preparingTablet = false;
+                    _tabletInstallPending = true;
                     _setupFailure = new(false, SetupProblem.Timeout);
                     UpdateDriverPrompt();
                 }
                 await completion;
-                _setupFailure = null;
+                _tabletInstallPending = false;
+                _preparingTablet = true;
+                if (_setupFailure is { Pen: false }) _setupFailure = null;
                 VirtualTabletBackend.ForgetClientPath();
                 if (process.ExitCode != 0)
                 {
@@ -5019,6 +5064,7 @@ public partial class MainWindow : Window
             }
             finally
             {
+                _tabletInstallPending = false;
                 _preparingTablet = false;
                 UpdateBackendDetail();
                 UpdateDriverPrompt();

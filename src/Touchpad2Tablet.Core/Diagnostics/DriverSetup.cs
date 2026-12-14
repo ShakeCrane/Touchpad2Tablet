@@ -1,6 +1,6 @@
 namespace Touchpad2Tablet.Core.Diagnostics;
 
-public enum SetupProblem { Download, Timeout, Verification, Reboot, Package, Installer, Unresponsive }
+public enum SetupProblem { Download, Timeout, Verification, Reboot, Package, Installer, Unresponsive, Conflict }
 
 public sealed record DriverSetup(bool Pen, SetupProblem Problem, int? Exit = null)
 {
@@ -12,7 +12,7 @@ public sealed record DriverSetup(bool Pen, SetupProblem Problem, int? Exit = nul
         var needPen = !penReady && !installed && !conflict;
         if (!tabletReady) return needPen ? Both : Tablet;
         if (needPen) return PenOnly;
-        return penReady ? 0 : conflict ? Conflict : 3010;
+        return penReady ? 0 : conflict ? Conflict : 20005;
     }
 
     public static DriverSetup? FromArguments(IEnumerable<string> args)
@@ -22,7 +22,8 @@ public sealed record DriverSetup(bool Pen, SetupProblem Problem, int? Exit = nul
         if (arg == null || !int.TryParse(arg[prefix.Length..], out var code)) return null;
         return code switch
         {
-            0 or 1223 or Conflict => null,
+            0 or 1223 => null,
+            Conflict => new(true, SetupProblem.Conflict),
             20001 => new(true, SetupProblem.Download),
             20002 => new(true, SetupProblem.Verification),
             20003 => new(true, SetupProblem.Timeout),
@@ -50,6 +51,7 @@ public sealed record DriverSetup(bool Pen, SetupProblem Problem, int? Exit = nul
 
     public string Advice => Problem switch
     {
+        SetupProblem.Conflict => "已保留其他数位板驱动，无法准备虚拟笔。",
         SetupProblem.Download => "驱动包下载失败。请检查网络后重试。",
         SetupProblem.Timeout => "等待超时。若安装窗口仍在运行，请等它结束后重新打开应用。",
         SetupProblem.Verification => "安装包校验失败，已停止安装。请重试，若仍失败请提交问题。",

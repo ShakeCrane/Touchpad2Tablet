@@ -151,7 +151,8 @@ begin
     begin
       WizardForm.StatusLabel.Caption := '正在验证游戏驱动…';
       DriverResult := ProbeDrivers;
-      if (DriverResult >= 10) and (DriverResult <= 12) then DriverResult := 3010;
+      if DriverResult = 11 then DriverResult := 20005
+      else if (DriverResult = 10) or (DriverResult = 12) then DriverResult := 3010;
     end;
   end;
   if DriverResult = 0 then Exit;
