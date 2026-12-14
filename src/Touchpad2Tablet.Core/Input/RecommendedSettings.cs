@@ -33,6 +33,24 @@ public static class RecommendedSettings
         };
     }
 
+    private static readonly string[] LazerFolders =
+        ["lazer", "osulazer", "osu!lazer", "osu-lazer", "osu!-lazer",
+         "osu lazer", "osu! lazer", "osu!(lazer)", "osu! (lazer)"];
+
+    private static bool IsLazerFolder(ReadOnlySpan<char> folder)
+    {
+        if (folder.Length < 5 || folder[0] is not ('o' or 'O' or 'l' or 'L'))
+            return false;
+        // Portable and versioned installs often append "-portable" or a build number.
+        foreach (var prefix in LazerFolders)
+        {
+            if (folder.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+                && (folder.Length == prefix.Length || folder[prefix.Length] is '-' or '_' or ' ' or '.' or '(' or '['))
+                return true;
+        }
+        return false;
+    }
+
     // The account name and unrelated folder names such as "Blazer" are not edition markers.
     internal static bool IsLazerPath(string? path)
     {
@@ -44,14 +62,7 @@ public static class RecommendedSettings
             var folder = remaining[..separator];
             remaining = remaining[(separator + 1)..];
             if (folder.IsEmpty) continue;
-            if (!account && (folder.Equals("lazer", StringComparison.OrdinalIgnoreCase)
-                || folder.Equals("osulazer", StringComparison.OrdinalIgnoreCase)
-                || folder.Equals("osu!lazer", StringComparison.OrdinalIgnoreCase)
-                || folder.Equals("osu-lazer", StringComparison.OrdinalIgnoreCase)
-                || folder.Equals("osu lazer", StringComparison.OrdinalIgnoreCase)
-                || folder.Equals("osu! lazer", StringComparison.OrdinalIgnoreCase)
-                || folder.Equals("osu!(lazer)", StringComparison.OrdinalIgnoreCase)
-                || folder.Equals("osu! (lazer)", StringComparison.OrdinalIgnoreCase)))
+            if (!account && IsLazerFolder(folder))
                 return true;
             account = folder.Equals("Users", StringComparison.OrdinalIgnoreCase);
         }
