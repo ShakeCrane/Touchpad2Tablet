@@ -208,7 +208,7 @@ public partial class MainWindow : Window
     private bool _activeOverride;
     private volatile bool _gameUsesPen;
     private bool? _penReady;
-    private string PreferredBackend => _gameUsesPen ? "vmulti" : _settings.OutputBackend;
+    private string PreferredBackend => _gameUsesPen ? "vmulti" : _settings.AutomaticGameOutput ? "tablet" : _settings.OutputBackend;
     private string EffectiveBackend => _effectiveBackendOverride ?? PreferredBackend;
 
     /// <summary>False until the first device enumeration finished; the first-run note waits for it.</summary>
@@ -915,10 +915,12 @@ public partial class MainWindow : Window
         FollowGameDisplay(shouldBeActive);
         var game = shouldBeActive
             ? RecommendedSettings.GameKey(_foregroundApplication?.ProcessName, _foregroundApplication?.ExecutablePath) : "";
+        var route = shouldBeActive ? RecommendedSettings.ResolveOverride(game,
+            _foregroundApplication?.ExecutablePath, _settings.GameOutputs) : null;
         if (shouldBeActive)
-            _activeOverride = RecommendedSettings.Override(_foregroundApplication?.ProcessName,
-                _foregroundApplication?.ExecutablePath, _settings.GameOutputs) is not null;
-        var gameUsesPen = shouldBeActive && _settings.AutomaticGameOutput && GameNeedsPen();
+            _activeOverride = route is not null;
+        var gameUsesPen = shouldBeActive && _settings.AutomaticGameOutput
+            && RecommendedSettings.UsesPen(game, route);
         var routeChanged = gameUsesPen != _gameUsesPen;
         if (shouldBeActive && _serviceActive && _activeGame != game && !routeChanged)
             _activeGame = "other"; // counters span more than one game on this uninterrupted connection
@@ -1316,6 +1318,8 @@ public partial class MainWindow : Window
         SaveSettings();
         UpdateApplicationLists();
         EvaluateActivationState();
+        if (ReferenceEquals(target, _settings.WhitelistApplications))
+            GameSelector.SelectedValue = RecommendedSettings.ProfileKey(entry);
         FooterStatus.Text = $"已添加程序：{Path.GetFileName(entry)}";
     }
 
@@ -4557,19 +4561,32 @@ public partial class MainWindow : Window
 
     private (long Time, TouchpadDevice? Device, DiagnosticFacts Facts, bool Repair)? _recentCapture;
 
+    private sealed record GameChoice(string Key, string Label, string Entry);
     private bool _syncingGameOutput;
     private void Games_Loaded(object sender, RoutedEventArgs e)
     {
-        var selected = GameSelector.SelectedItem as string;
-        var keys = new List<string> { "osu-stable", "osu-lazer", "estella", "inari" };
+        var selected = GameSelector.SelectedValue as string;
+        var choices = new Dictionary<string, GameChoice>
+        {
+            ["osu-stable"] = new("osu-stable", "osu! stable", "osu! stable"),
+            ["osu-lazer"] = new("osu-lazer", "osu! lazer", "osu! lazer"),
+            ["estella"] = new("estella", "Estella", "Estella"),
+            ["inari"] = new("inari", "INARI", "INARI")
+        };
+        var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         foreach (var entry in _settings.WhitelistApplications)
         {
             var key = RecommendedSettings.ProfileKey(entry);
-            if (!string.IsNullOrEmpty(key) && !keys.Contains(key))
-                keys.Add(key);
+            if (string.IsNullOrEmpty(key) || choices.ContainsKey(key)) continue;
+            var label = Path.GetFileNameWithoutExtension(entry);
+            if (ActivationPolicy.LooksLikePath(entry))
+                label += " · " + Path.GetFileName(Path.GetDirectoryName(entry));
+            counts[label] = counts.GetValueOrDefault(label) + 1;
+            if (counts[label] > 1) label = $"#{counts[label]}  {label}";
+            choices.Add(key, new(key, label, entry));
         }
-        GameSelector.ItemsSource = keys;
-        GameSelector.SelectedItem = keys.Contains(selected ?? "") ? selected : keys[0];
+        GameSelector.ItemsSource = choices.Values;
+        GameSelector.SelectedValue = choices.ContainsKey(selected ?? "") ? selected : "osu-stable";
         SyncGameOutput();
     }
 
@@ -4577,11 +4594,17 @@ public partial class MainWindow : Window
 
     private void SyncGameOutput()
     {
-        if (GameSelector.SelectedItem is not string key)
+        if (GameSelector.SelectedItem is not GameChoice choice)
             return;
         _syncingGameOutput = true;
         try
         {
+            var key = choice.Key;
+            var game = ActivationPolicy.LooksLikePath(key)
+                ? RecommendedSettings.GameKey(Path.GetFileName(key), key) : key;
+            var parent = game == key ? null : RecommendedSettings.ResolveOverride(game, null, _settings.GameOutputs);
+            var pen = RecommendedSettings.UsesPen(game, parent);
+            GameAuto.Content = (parent == null ? "推荐 · " : "继承 · ") + (pen ? "虚拟笔" : "虚拟数位板");
             GameOutput.SelectedValue = _settings.GameOutputs.TryGetValue(key, out var value)
                 && value is "tablet" or "vmulti" ? value : "auto";
         }
@@ -4590,9 +4613,10 @@ public partial class MainWindow : Window
 
     private void GameOutput_Changed(object sender, SelectionChangedEventArgs e)
     {
-        if (_loading || _syncingGameOutput || GameSelector.SelectedItem is not string key
+        if (_loading || _syncingGameOutput || GameSelector.SelectedItem is not GameChoice choice
             || GameOutput.SelectedValue is not string value)
             return;
+        var key = choice.Key;
         if (value == "auto")
             _settings.GameOutputs.Remove(key);
         else
@@ -4601,7 +4625,7 @@ public partial class MainWindow : Window
         BackendCombo.SelectedValue = "auto";
         SaveSettings();
         EvaluateActivationState();
-        FooterStatus.Text = $"已保存 {key} 的输出方式，切回游戏时自动应用。";
+        FooterStatus.Text = $"已保存 {choice.Label} 的输出方式，切回游戏时自动应用。";
     }
 
     private void Modes_SizeChanged(object sender, SizeChangedEventArgs e)

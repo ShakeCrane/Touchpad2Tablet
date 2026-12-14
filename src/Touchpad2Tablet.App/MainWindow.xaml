@@ -270,10 +270,17 @@
                                            Text="默认用虚拟笔，osu! lazer 自动用虚拟数位板。单独调整后会启用自动跟随游戏，其他游戏保留各自的选择。"/>
                                 <WrapPanel>
                                     <ComboBox x:Name="GameSelector" Width="210" Margin="0,0,12,0"
-                                              AutomationProperties.Name="游戏" SelectionChanged="GameSelection_Changed"/>
+                                              SelectedValuePath="Key" ToolTip="{Binding SelectedItem.Entry, RelativeSource={RelativeSource Self}}"
+                                              AutomationProperties.Name="游戏" SelectionChanged="GameSelection_Changed">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding Label}" ToolTip="{Binding Entry}" MaxWidth="164" TextTrimming="CharacterEllipsis"/>
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
                                     <ComboBox x:Name="GameOutput" Width="210" SelectedValuePath="Tag"
                                               AutomationProperties.Name="此游戏的输出方式" SelectionChanged="GameOutput_Changed">
-                                        <ComboBoxItem Content="跟随推荐" Tag="auto"/>
+                                        <ComboBoxItem x:Name="GameAuto" Content="跟随推荐" Tag="auto"/>
                                         <ComboBoxItem Content="虚拟笔" Tag="vmulti"/>
                                         <ComboBoxItem Content="虚拟数位板" Tag="tablet"/>
                                     </ComboBox>

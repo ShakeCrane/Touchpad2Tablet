@@ -27,10 +27,35 @@ public static class RecommendedSettings
         return name switch
         {
             "osu!lazer" or "osu-lazer" => "osu-lazer",
-            "osu!" when path?.Contains("lazer", System.StringComparison.OrdinalIgnoreCase) == true => "osu-lazer",
-            "osu!" when Diagnostics.FirstStep.IsStable(process, path) => "osu-stable",
+            "osu!" when IsLazerPath(path) => "osu-lazer",
+            "osu!" when !string.IsNullOrWhiteSpace(path) => "osu-stable",
             _ => name
         };
+    }
+
+    // The account name and unrelated folder names such as "Blazer" are not edition markers.
+    internal static bool IsLazerPath(string? path)
+    {
+        var remaining = path.AsSpan();
+        bool account = false;
+        int separator;
+        while ((separator = remaining.IndexOfAny('/', '\\')) >= 0)
+        {
+            var folder = remaining[..separator];
+            remaining = remaining[(separator + 1)..];
+            if (folder.IsEmpty) continue;
+            if (!account && (folder.Equals("lazer", StringComparison.OrdinalIgnoreCase)
+                || folder.Equals("osulazer", StringComparison.OrdinalIgnoreCase)
+                || folder.Equals("osu!lazer", StringComparison.OrdinalIgnoreCase)
+                || folder.Equals("osu-lazer", StringComparison.OrdinalIgnoreCase)
+                || folder.Equals("osu lazer", StringComparison.OrdinalIgnoreCase)
+                || folder.Equals("osu! lazer", StringComparison.OrdinalIgnoreCase)
+                || folder.Equals("osu!(lazer)", StringComparison.OrdinalIgnoreCase)
+                || folder.Equals("osu! (lazer)", StringComparison.OrdinalIgnoreCase)))
+                return true;
+            account = folder.Equals("Users", StringComparison.OrdinalIgnoreCase);
+        }
+        return false;
     }
 
     public static string ProfileKey(string entry) =>
@@ -40,20 +65,28 @@ public static class RecommendedSettings
 
     public static string? Override(string? process, string? path, IReadOnlyDictionary<string, string>? overrides)
     {
+        return ResolveOverride(GameKey(process, path), path, overrides);
+    }
+
+    public static string? ResolveOverride(string gameKey, string? path, IReadOnlyDictionary<string, string>? overrides)
+    {
         if (overrides is not { Count: > 0 })
             return null;
         if (!string.IsNullOrWhiteSpace(path) && ActivationPolicy.LooksLikePath(path)
             && overrides.TryGetValue(ProfileKey(path), out var exact) && exact is "vmulti" or "tablet")
             return exact;
-        return overrides.TryGetValue(GameKey(process, path), out var name) && name is "vmulti" or "tablet" ? name : null;
+        return overrides.TryGetValue(gameKey, out var name) && name is "vmulti" or "tablet" ? name : null;
     }
 
     public static bool NeedsVirtualPen(string? process, string? path,
         IReadOnlyDictionary<string, string>? overrides = null)
     {
-        return Override(process, path, overrides) is { } backend
-            ? backend == "vmulti" : GameKey(process, path) != "osu-lazer";
+        var game = GameKey(process, path);
+        return UsesPen(game, ResolveOverride(game, path, overrides));
     }
+
+    public static bool UsesPen(string game, string? route) =>
+        route is null ? game != "osu-lazer" : route == "vmulti";
 
     public static bool EntryNeedsPen(string entry, IReadOnlyDictionary<string, string>? overrides)
     {

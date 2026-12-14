@@ -20,6 +20,22 @@ public class RecommendedSettingsTests
     public void GameOutput(string name, string? path, bool pen) =>
         Assert.Equal(pen, RecommendedSettings.NeedsVirtualPen(name, path));
 
+    [Theory]
+    [InlineData("C:/Users/lazer/Games/osu!/osu!.exe", true)]
+    [InlineData("D:/Blazer/osu!/osu!.exe", true)]
+    [InlineData("D:/osu! lazer/current/osu!.exe", false)]
+    [InlineData("D:/osu! (lazer)/osu!.exe", false)]
+    [InlineData("D:/OSU-LAZER/osu!.exe", false)]
+    [InlineData("C:/Users/lazer/AppData/Local/osulazer/current/osu!.exe", false)]
+    public void EditionMatchesAcrossSetupRuntimeAndAdvice(string path, bool stable)
+    {
+        Assert.Equal(stable, RecommendedSettings.EntryNeedsPen(path, null));
+        Assert.Equal(stable, RecommendedSettings.NeedsVirtualPen("osu!", path));
+        Assert.Equal(stable, Touchpad2Tablet.Core.Diagnostics.FirstStep.IsStable("osu!", path));
+        var routes = new Dictionary<string, string> { ["osu-stable"] = "tablet", ["osu-lazer"] = "vmulti" };
+        Assert.Equal(!stable, RecommendedSettings.NeedsVirtualPen("osu!", path, routes));
+    }
+
     [Fact]
     public void DriverAdviceUsesTheActualRoutingRulesForPathsAndGames()
     {
