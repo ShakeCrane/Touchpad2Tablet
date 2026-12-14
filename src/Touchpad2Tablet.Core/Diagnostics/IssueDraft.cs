@@ -75,6 +75,10 @@ public static class IssueDraft
             body += $"seconds={(int)facts.CaptureSeconds} bytes={facts.ReportBytes} raw={facts.RawReports} frames={facts.FramesDecoded} empty={facts.FramesWithNoContacts} writes={facts.PenWrites}\n";
             if (facts.PenWrites > 0)
                 body += $"tip={facts.TipEnabled} monitors={facts.MonitorCount} follow={facts.FollowsGameDisplay} gate={facts.GateAvailable} suppressed={facts.GateSuppressed}\n";
+            if (effective == "vmulti" && facts.PenWrites > 0
+                && (facts.MonitorCount > 1 || facts.DisplayRoute == "fallback")
+                && facts.DisplayRoute is "game" or "all" or "index" or "primary" or "fallback")
+                body += $"display={facts.DisplayRoute}\n";
             if (facts.HandleMismatchDrops + facts.NoMatchingSlots + facts.NoContactCountValue
                 + facts.SlotValueMissing + facts.DeclaredCountMismatches > 0)
                 body += $"handle={facts.HandleMismatchDrops} slots={facts.NoMatchingSlots} count={facts.NoContactCountValue} missing={facts.SlotValueMissing} mismatch={facts.DeclaredCountMismatches}\n";

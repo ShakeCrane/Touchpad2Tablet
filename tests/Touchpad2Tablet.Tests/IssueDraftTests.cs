@@ -53,4 +53,20 @@ public class IssueDraftTests
             "tablet->vmulti", "raw=234", "frames=125", "writes=60" })
             Assert.Contains(value, draft);
     }
+
+    [Theory]
+    [InlineData("all", 2, "vmulti", 1, true)]
+    [InlineData("game", 1, "vmulti", 1, false)]
+    [InlineData("fallback", 1, "vmulti", 1, true)]
+    [InlineData("SECRET", 2, "vmulti", 1, false)]
+    [InlineData("index", 2, "tablet", 1, false)]
+    [InlineData("primary", 2, "vmulti", 0, false)]
+    public void OnlyRelevantDisplayModesAreShared(string mode, int monitors, string backend, int writes, bool shared)
+    {
+        var facts = new DiagnosticFacts { Capturing = true, PenWrites = writes, EffectiveBackend = backend,
+            DisplayRoute = mode, MonitorCount = monitors };
+        var text = Uri.UnescapeDataString(IssueDraft.Build(new Version(1, 22), 26100, null, null, facts, false, false, "input"));
+        Assert.Equal(shared, text.Contains("display="));
+        Assert.DoesNotContain("SECRET", text);
+    }
 }

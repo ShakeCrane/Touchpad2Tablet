@@ -28,70 +28,65 @@ public readonly record struct MonitorSpan(
 /// </summary>
 public static class DipDesktop
 {
-    /// <summary>
-    /// Maps a position in the touchpad's 0..1 space to the desktop's 0..1 physical space.
-    /// </summary>
     public static (double X, double Y) ToPhysicalNormalized(
-        (double X, double Y) normalized,
-        IReadOnlyList<MonitorSpan> monitors,
-        double virtualWidth,
-        double virtualHeight)
+        (double X, double Y) normalized, IReadOnlyList<MonitorSpan> monitors,
+        double virtualWidth, double virtualHeight) =>
+        new Plan(monitors, virtualWidth, virtualHeight).Map(normalized);
+
+    /// <summary>Build once when Windows changes the display layout. Immutable on the input thread.</summary>
+    public sealed class Plan
     {
-        if (monitors.Count == 0 || virtualWidth <= 0 || virtualHeight <= 0)
-            return normalized;
+        private readonly record struct Band(double Start, double End, double Offset, double Length);
+        private readonly Band[] _x, _y;
+        private readonly bool _valid;
 
-        var x = Math.Clamp(normalized.X, 0d, 1d);
-        var y = Math.Clamp(normalized.Y, 0d, 1d);
-
-        var byX = Sorted(monitors, horizontal: true);
-        var byY = Sorted(monitors, horizontal: false);
-
-        var (physicalX, _) = AlongAxis(x, byX, horizontal: true);
-        var (physicalY, _) = AlongAxis(y, byY, horizontal: false);
-
-        return (Math.Clamp(physicalX / virtualWidth, 0d, 1d), Math.Clamp(physicalY / virtualHeight, 0d, 1d));
-    }
-
-    private static List<MonitorSpan> Sorted(IReadOnlyList<MonitorSpan> monitors, bool horizontal)
-    {
-        var copy = new List<MonitorSpan>(monitors);
-        copy.Sort((a, b) => horizontal
-            ? a.PhysicalX.CompareTo(b.PhysicalX)
-            : a.PhysicalY.CompareTo(b.PhysicalY));
-        return copy;
-    }
-
-    /// <summary>Walks the bands along one axis; <paramref name="position"/> is 0..1 over the whole run.</summary>
-    private static (double Physical, double BandFraction) AlongAxis(double position, List<MonitorSpan> ordered,
-        bool horizontal)
-    {
-        var total = 0d;
-        foreach (var monitor in ordered)
-            total += horizontal ? monitor.DipWidth : monitor.DipHeight;
-
-        if (total <= 0)
-            return (position, position);
-
-        var target = position * total;
-        var consumed = 0d;
-
-        foreach (var monitor in ordered)
+        public Plan(IReadOnlyList<MonitorSpan> monitors, double width, double height)
         {
-            var span = horizontal ? monitor.DipWidth : monitor.DipHeight;
-            if (span <= 0)
-                continue;
-
-            if (target <= consumed + span || monitor.Equals(ordered[^1]))
-            {
-                var fraction = Math.Clamp((target - consumed) / span, 0d, 1d);
-                var origin = horizontal ? monitor.PhysicalX : monitor.PhysicalY;
-                var length = horizontal ? monitor.PhysicalWidth : monitor.PhysicalHeight;
-                return (origin + (fraction * length), fraction);
-            }
-
-            consumed += span;
+            _valid = monitors.Count != 0 && width > 0 && height > 0;
+            _x = _valid ? Prepare(monitors, width, true) : [];
+            _y = _valid ? Prepare(monitors, height, false) : [];
         }
 
-        return (position, position);
+        private static Band[] Prepare(IReadOnlyList<MonitorSpan> monitors, double extent, bool horizontal)
+        {
+            if (monitors.Count < 2) return [];
+            double Origin(MonitorSpan m) => horizontal ? m.PhysicalX : m.PhysicalY;
+            double Length(MonitorSpan m) => horizontal ? m.PhysicalWidth : m.PhysicalHeight;
+            double Weight(MonitorSpan m) => horizontal ? m.DipWidth : m.DipHeight;
+
+            var ordered = monitors.OrderBy(Origin).ToArray();
+            var origin = Origin(ordered[0]);
+            double total = 0, end = origin;
+            foreach (var m in ordered)
+            {
+                // A shared axis (e.g. Y on side-by-side screens) spans the desktop once.
+                // Concatenating overlapping projections makes the cursor run backwards.
+                if (Origin(m) < end || !(Weight(m) > 0)) return [];
+                total += Weight(m);
+                end = Origin(m) + Length(m);
+            }
+            var bands = new Band[ordered.Length];
+            double position = 0;
+            for (int i = 0; i < ordered.Length; i++)
+            {
+                var m = ordered[i];
+                var next = i == ordered.Length - 1 ? 1 : position + Weight(m) / total;
+                bands[i] = new(position, next, (Origin(m) - origin) / extent, Length(m) / extent);
+                position = next;
+            }
+            return bands;
+        }
+
+        public (double X, double Y) Map((double X, double Y) point) =>
+            _valid ? (Project(point.X, _x), Project(point.Y, _y)) : point;
+
+        private static double Project(double value, Band[] bands)
+        {
+            value = Math.Clamp(value, 0, 1);
+            foreach (var band in bands)
+                if (value <= band.End)
+                    return Math.Clamp(band.Offset + (value - band.Start) / (band.End - band.Start) * band.Length, 0, 1);
+            return value;
+        }
     }
 }

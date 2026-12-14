@@ -17,6 +17,7 @@ public sealed record DiagnosticFacts
     public bool AutomaticTouchpad { get; init; }
     public string? DescriptorStatus { get; init; }
     public int? ReportBytes { get; init; }
+    public string DisplayRoute { get; init; } = "";
     public bool FollowsGameDisplay { get; init; }
     public bool TipEnabled { get; init; }
     public bool RegistrationAttempted { get; init; }

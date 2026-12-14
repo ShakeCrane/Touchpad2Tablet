@@ -98,4 +98,42 @@ public class DipDesktopTests
 
         Assert.True(lower.Y > 1080d / 1800d, $"lower display was at {lower.Y}");
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void NegativeOriginAndSharedAxisAreContinuous(bool vertical)
+    {
+        var before = new MonitorSpan(vertical ? 0 : -1000, vertical ? -1000 : 0, 1000, 1000, 1);
+        var primary = new MonitorSpan(0, 0, 1000, 1000, 2);
+        var plan = new DipDesktop.Plan([primary, before], vertical ? 1000 : 2000, vertical ? 2000 : 1000);
+        for (var i = 0; i <= 1000; i++)
+        {
+            var t = i / 1000d;
+            var (x, y) = plan.Map((t, t));
+            Assert.Equal(t, vertical ? x : y, 9);
+            Assert.Equal(t <= 2d / 3 ? t * .75 : 1.5 * t - .5, vertical ? y : x, 9);
+        }
+    }
+
+    [Fact]
+    public void OverlappingProjectionsAndChangedTopologyKeepOldSnapshotsIntact()
+    {
+        MonitorSpan[] spans = [new(-800, -400, 800, 800, 1), new(0, 0, 1200, 800, 1)];
+        var plan = new DipDesktop.Plan(spans, 2000, 1200);
+        spans[0] = default;
+        Assert.Equal((0.2, 0.7), plan.Map((0.2, 0.7)));
+    }
+
+    [Fact]
+    public async Task PreparedLayoutDoesNotAllocateOnTheInputThread()
+    {
+        var plan = new DipDesktop.Plan(Mixed, 3840, 1080);
+        double sum = 0;
+        await AllocationCheck.AssertSteadyStateAsync(() =>
+        {
+            for (int i = 0; i < 10_000; i++) sum += plan.Map((i / 10000d, 0.5)).X;
+        });
+        Assert.True(sum > 0);
+    }
 }

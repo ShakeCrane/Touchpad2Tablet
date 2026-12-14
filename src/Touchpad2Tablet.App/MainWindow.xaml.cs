@@ -1834,7 +1834,7 @@ public partial class MainWindow : Window
     {
         // The display the pen is mapped to is the one whose shape the aim should match.
         var (_, _, width, height) = MonitorTargets.Resolve(
-            _settings.OutputMonitorMode, _settings.OutputMonitorIndex, MonitorLists());
+            _settings.OutputMonitorMode, _displayPlan.Index, MonitorLists());
         if (_settings.OutputMonitorMode == "game")
         {
             if (_lastGameDisplay is not { } screen)
@@ -1935,7 +1935,7 @@ public partial class MainWindow : Window
     {
         var loading = _loading;
         _loading = true;
-        try { PopulateMonitorChoices(); }
+        try { RebuildDisplayPlan(); PopulateMonitorChoices(); }
         finally { _loading = loading; }
     }
 
@@ -1967,7 +1967,7 @@ public partial class MainWindow : Window
         {
             "game" => "game",
             "primary" => "primary",
-            "index" => $"index:{Math.Clamp(_settings.OutputMonitorIndex, 0, Math.Max(0, monitors.Count - 1))}",
+            "index" => $"index:{_displayPlan.Index}",
             _ => "all"
         };
 
@@ -1975,10 +1975,21 @@ public partial class MainWindow : Window
         if (MonitorCombo.SelectedIndex < 0)
             MonitorCombo.SelectedIndex = 0;
 
-        if (MonitorDetailText is not null)
-            MonitorDetailText.Text = monitors.Count > 1
-                ? $"检测到 {monitors.Count} 块显示器。选定范围后，触摸板的整块映射区域都会落在该范围内。"
-                : "当前只有一块显示器；接入第二块屏后这里会出现「仅显示器 2」等选项。";
+        UpdateMonitorHint();
+    }
+
+    private void UpdateMonitorHint()
+    {
+        if (MonitorDetailText is null) return;
+        MonitorDetailText.Text = _displayPlan.Missing
+            ? "已保存的显示器暂未连接。当前使用上方显示器，重新接入后自动恢复。"
+            : _settings.OutputMonitorMode switch
+            {
+                "game" => "虚拟笔自动跟随游戏窗口。把游戏移到另一块屏幕，定位范围也会跟着移动。",
+                "all" when MonitorLists().Count > 1 => "虚拟笔跨屏定位。并排屏幕按缩放分配宽度，上下排列则分配高度。",
+                "all" => "当前只有一块显示器。接入其他屏幕后，虚拟笔会覆盖整个桌面。",
+                _ => "虚拟笔固定在所选屏幕。要跟随游戏窗口，请选择「跟随游戏所在屏幕」。"
+            };
     }
 
     private void MonitorCombo_Loaded(object sender, RoutedEventArgs e) => RefreshMonitorChoices();
@@ -2012,7 +2023,8 @@ public partial class MainWindow : Window
             _settings.OutputMonitorIdentity = string.Empty;
         }
 
-        _monitorLists = null;
+        RebuildDisplayPlan();
+        UpdateMonitorHint();
         FollowGameDisplay(_serviceActive);
         SaveSettings();
         AppLog.Write($"output monitor: mode={_settings.OutputMonitorMode} index={_settings.OutputMonitorIndex} "
@@ -3206,62 +3218,30 @@ public partial class MainWindow : Window
     /// </summary>
     private ((double X, double Y) Output, (double X, double Y) Gate) ApplyOutputMonitor((double X, double Y) mapped)
     {
-        var mode = _settings.OutputMonitorMode;
-        if (mode == "game")
-        {
-            var position = _gameDisplay?.Map(mapped) ?? mapped;
-            return (position, position);
-        }
-        if (string.IsNullOrEmpty(mode) || mode.Equals("all", StringComparison.OrdinalIgnoreCase))
-        {
-            // Whole desktop: spread the range by each display's DIP size, not by raw physical pixels. On a 200%
-            // monitor beside a 100% one the old stretch made the same finger travel cover twice the screen distance.
-            var displayList = MonitorLists();
-            if (displayList.Count <= 1)
-                return (mapped, mapped);
+        var plan = _displayPlan;
+        var position = plan.FollowGame ? _gameDisplay?.Map(mapped) ?? mapped
+            : plan.Fixed?.Map(mapped) ?? plan.Desktop?.Map(mapped) ?? mapped;
+        return (position, position);
+    }
 
-            var bounds = PointerInterop.VirtualScreen();
-            var spans = new List<Touchpad2Tablet.Core.Mapping.MonitorSpan>(displayList.Count);
-            foreach (var monitor in displayList)
-                spans.Add(new Touchpad2Tablet.Core.Mapping.MonitorSpan(monitor.X, monitor.Y, monitor.Width,
-                    monitor.Height, monitor.Scale));
+    private sealed record DisplayPlan(bool FollowGame, GameDisplay? Fixed, DipDesktop.Plan? Desktop,
+        int Index, bool Missing);
+    private volatile DisplayPlan _displayPlan = new(true, null, null, 0, false);
 
-            var physical = Touchpad2Tablet.Core.Mapping.DipDesktop.ToPhysicalNormalized(mapped, spans, bounds.Width, bounds.Height);
-            return (physical, physical);
-        }
-
-        var (vx, vy, vw, vh) = PointerInterop.VirtualScreen();
+    private void RebuildDisplayPlan()
+    {
         var displays = MonitorLists();
-        var index = _settings.OutputMonitorIndex;
-
-        // The saved number may now name a different screen (a monitor was unplugged, or the primary changed).
-        // Prefer the display itself; say so when the number would have pointed elsewhere.
-        if (displays.Count > 0)
-        {
-            var spans = new List<Touchpad2Tablet.Core.Mapping.MonitorSpan>(displays.Count);
-            foreach (var monitor in displays)
-                spans.Add(new Touchpad2Tablet.Core.Mapping.MonitorSpan(monitor.X, monitor.Y, monitor.Width,
-                    monitor.Height, monitor.Scale));
-
-            var matched = Touchpad2Tablet.Core.Mapping.MonitorIdentity.Match(_settings.OutputMonitorIdentity, spans);
-            if (matched >= 0)
-            {
-                if (matched != index && NoteTraceThrottled())
-                    AppLog.Write($"output monitor: saved display is now number {matched + 1}, "
-                        + $"not {index + 1}; using the display itself");
-                index = matched;
-            }
-            else if (!string.IsNullOrEmpty(_settings.OutputMonitorIdentity) && NoteTraceThrottled())
-            {
-                AppLog.Write($"output monitor: the saved display is not connected; falling back to number {index + 1}");
-            }
-        }
-
+        var mode = _settings.OutputMonitorMode;
+        var spans = displays.Select(m => new MonitorSpan(m.X, m.Y, m.Width, m.Height, m.Scale)).ToArray();
+        var (x, y, width, height) = PointerInterop.VirtualScreen();
+        var matched = MonitorIdentity.Match(_settings.OutputMonitorIdentity, spans);
+        var index = matched >= 0 ? matched : Math.Clamp(_settings.OutputMonitorIndex, 0, Math.Max(0, spans.Length - 1));
+        var missing = mode == "index" && matched < 0 && !string.IsNullOrEmpty(_settings.OutputMonitorIdentity);
         var (tx, ty, tw, th) = MonitorTargets.Resolve(mode, index, displays);
-
-        var x = ((tx - vx) + (mapped.X * tw)) / Math.Max(1d, vw);
-        var y = ((ty - vy) + (mapped.Y * th)) / Math.Max(1d, vh);
-        return ((Math.Clamp(x, 0d, 1d), Math.Clamp(y, 0d, 1d)), (Math.Clamp(x, 0d, 1d), Math.Clamp(y, 0d, 1d)));
+        var target = mode is "index" or "primary"
+            ? GameDisplay.Create(tx, ty, tx + tw, ty + th, x, y, width, height) : null;
+        _displayPlan = new(mode == "game", target, mode == "all" ? new DipDesktop.Plan(spans, width, height) : null,
+            index, missing);
     }
 
     private IReadOnlyList<MonitorTarget>? _monitorLists;
@@ -3535,6 +3515,7 @@ public partial class MainWindow : Window
             ReportBytes = SelectedDevice?.ObservedReportLength ?? SelectedDevice?.InputLength,
             AutomaticTouchpad = _settings.AutomaticTouchpad,
             DescriptorStatus = SelectedDevice?.DescriptorStatus,
+            DisplayRoute = _displayPlan.Missing ? "fallback" : _settings.OutputMonitorMode,
             FollowsGameDisplay = _settings.OutputMonitorMode == "game" && EffectiveBackend == "vmulti" && _gameDisplay is not null,
             TipEnabled = _settings.TipDownOnContact,
             ForegroundIsSelf = _foregroundIsSelf,
@@ -5346,7 +5327,9 @@ public partial class MainWindow : Window
             _lastGameDisplay = null;
             PointerInterop.InvalidateVirtualScreenCache();
             _monitorLists = null;
+            _gameDisplay = null;
             RefreshMonitorChoices();
+            FollowGameDisplay(_serviceActive);
             UpdateChecklist(force: true);
             UpdateAreaPreview();
             AppLog.Write("displays changed: monitor list refreshed");
