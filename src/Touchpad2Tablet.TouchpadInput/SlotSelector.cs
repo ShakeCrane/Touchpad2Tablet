@@ -46,9 +46,8 @@ public static class SlotSelector
         // No slot carries this id. If the descriptor declares exactly one, the buffer may simply omit the id byte -
         // but only when it is exactly one byte short. Without that check any malformed report had a byte invented for
         // it and was then decoded as a frame: the one path that can turn "no touch happened" into a click in the game.
-        var distinct = new HashSet<byte>(slotReportIds);
-        if (distinct.Count != 1)
-            return (SlotMatch.None, (byte)0);
+        for (int i = 1; i < slotReportIds.Count; i++)
+            if (slotReportIds[i] != slotReportIds[0]) return (SlotMatch.None, (byte)0);
 
         if (rawLength >= 0 && declaredLength >= 0 && rawLength != declaredLength - 1)
             return (SlotMatch.None, (byte)0);

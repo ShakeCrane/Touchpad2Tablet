@@ -240,9 +240,8 @@ public partial class MainWindow : Window
     /// Newest frame handed to the preview. Points and contact count travel together so a render can never
     /// show a finger from one frame with the count from another.
     /// </summary>
-    private sealed record PreviewFrame(IReadOnlyList<TouchPoint> Points, uint Contacts);
 
-    private volatile PreviewFrame? _pendingPreview;
+    private volatile TouchFrame? _pendingPreview;
     private bool _updateCheckRunning;
     /// <summary>
     /// True while the user is running the touch test from the device page. It listens to the touchpad and
@@ -2646,31 +2645,32 @@ public partial class MainWindow : Window
     private void Receiver_FrameCore(TouchFrame frame, int generation)
     {
         Interlocked.Increment(ref _frameCount);
-        var points = frame.Points.ToArray();
+        var points = frame.Points;
 
         // Two lines per session, at the moment they happen: how long the pad took to say anything at all, and how
         // long it took to say something with a finger on it. "It never worked" and "it took four seconds" look the
         // same in a statistics line every two seconds.
-        if (_captureStartedAtUtc is { } startedAt)
+        if ((_firstFrameLogged == 0 || (_firstContactLogged == 0 && points.Count > 0))
+            && _captureStartedAtUtc is { } startedAt)
         {
             var sinceStartMs = (long)Math.Max(0, (DateTimeOffset.UtcNow - startedAt).TotalMilliseconds);
 
             if (_firstFrameLogged == 0 && Interlocked.CompareExchange(ref _firstFrameLogged, 1, 0) == 0)
-                AppLog.Write($"input: first decoded frame +{sinceStartMs}ms (points={points.Length})");
+                AppLog.Write($"input: first decoded frame +{sinceStartMs}ms (points={points.Count})");
 
-            if (points.Length > 0 && _firstContactLogged == 0
+            if (points.Count > 0 && _firstContactLogged == 0
                 && Interlocked.CompareExchange(ref _firstContactLogged, 1, 0) == 0)
             {
-                AppLog.Write($"input: first contact +{sinceStartMs}ms (points={points.Length})");
+                AppLog.Write($"input: first contact +{sinceStartMs}ms (points={points.Count})");
             }
         }
-        if (points.Length == 0)
+        if (points.Count == 0)
             Interlocked.Increment(ref _emptyFrames);
 
         if (_diagnoseUntil is not null)
         {
-            if (points.Length == 0) Interlocked.Increment(ref _diagEmptyFrames);
-            else if (points.Length == 1) Interlocked.Increment(ref _diagSingleFrames);
+            if (points.Count == 0) Interlocked.Increment(ref _diagEmptyFrames);
+            else if (points.Count == 1) Interlocked.Increment(ref _diagSingleFrames);
             else Interlocked.Increment(ref _diagMultiFrames);
         }
         var contactCount = frame.ContactCount;
@@ -2684,10 +2684,10 @@ public partial class MainWindow : Window
                 // Which finger may the pen press on? A second finger lifts it (by design), and after that the
                 // next press must come from a clean single contact - otherwise brushing the pad would "click"
                 // on whichever finger happened to remain. See PenContactGate.
-                var contactIds = points.Select(point => point.Id).ToArray();
-                var contactAction = PenContactGate.Decide(_penContactId, contactIds, _penAwaitCleanContact);
+                var contactAction = PenContactGate.Decide(_penContactId, points.Count,
+                    points.Count == 1 ? points[0].Id : 0, _penAwaitCleanContact);
 
-                if (TouchpadControl.Enabled && contactAction == PenContactAction.Press && contactCount == 1 && points.Length == 1)
+                if (TouchpadControl.Enabled && contactAction == PenContactAction.Press && contactCount == 1 && points.Count == 1)
                 {
                     _penContactId = points[0].Id;
                     _penAwaitCleanContact = false;
@@ -2784,7 +2784,7 @@ public partial class MainWindow : Window
                         return;
 
                     // A pen that is not pressing must not keep a finger bound: the next press has to be a clean one.
-                    if (points.Length > 1)
+                    if (points.Count > 1)
                         _penAwaitCleanContact = true;
                     else
                     {
@@ -2827,7 +2827,7 @@ public partial class MainWindow : Window
         // Posting one work item per frame (up to several hundred per second) kept the UI thread busy even
         // while the window was hidden; now at most one render is queued and nothing is posted when nobody
         // can see the result.
-        _pendingPreview = new PreviewFrame(points, contactCount);
+        _pendingPreview = frame;
 
         // Rate limit to roughly one render per display frame, and never render for a window nobody can see
         // (minimised windows still report IsVisible, and AlwaysOn keeps frames coming while the app is up).
@@ -2854,10 +2854,10 @@ public partial class MainWindow : Window
                 return;
 
             _lastPreviewRender = Environment.TickCount64;
-            UpdateAreaPreviewDot(latest.Points, latest.Contacts);
+            UpdateAreaPreviewDot(latest.Points, latest.ContactCount);
 
             if (DeviceTestTab.IsSelected)
-                UpdateTouchPreview(latest.Points, latest.Contacts);
+                UpdateTouchPreview(latest.Points, latest.ContactCount);
         }));
     }
 
@@ -5233,9 +5233,9 @@ public partial class MainWindow : Window
             if (_receiver is null || latest is null || !IsVisible || IsMinimized)
                 return;
 
-            UpdateAreaPreviewDot(latest.Points, latest.Contacts);
+            UpdateAreaPreviewDot(latest.Points, latest.ContactCount);
             if (DeviceTestTab.IsSelected)
-                UpdateTouchPreview(latest.Points, latest.Contacts);
+                UpdateTouchPreview(latest.Points, latest.ContactCount);
         }));
     }
 

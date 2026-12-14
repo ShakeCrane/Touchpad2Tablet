@@ -1,46 +1,32 @@
-using System;
-using System.IO;
+using AsusTouchpad;
 using Xunit;
 
 namespace Touchpad2Tablet.Tests;
 
-/// <summary>
-/// Two small allocations on the decode path, both per frame: the descriptor was walked three times and a usage
-/// buffer was allocated once per contact slot.
-/// </summary>
 public class DecodeAllocationTests
 {
-    private static string Source()
+    [Fact]
+    public void UnmatchedReportsReuseTheDescriptorPlan()
     {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "README.md")))
-            directory = directory.Parent;
-
-        Assert.NotNull(directory);
-        return File.ReadAllText(Path.Combine(directory!.FullName, "src", "Touchpad2Tablet.TouchpadInput",
-            "GenericTouchpad.cs"));
+        using var device = new TouchpadDevice();
+        byte[] raw = { 8, 0 };
+        for (int i = 0; i < 1000; i++) TouchpadNative.Decode(device, raw);
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 10000; i++) TouchpadNative.Decode(device, raw);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.Equal(11000, device.NoMatchingSlots);
+        Assert.True(allocated < 1024, $"Repeated misses allocated {allocated} bytes");
     }
 
     [Fact]
-    public void TheDescriptorIsWalkedOncePerReport()
+    public void EmptyContactAndLiftReportsKeepTheirOwnLists()
     {
-        var source = Source();
-        var start = source.IndexOf("public static TouchFrame? Decode(", StringComparison.Ordinal);
-        Assert.True(start > 0);
-
-        var body = source[start..source.IndexOf("var report = raw;", start, StringComparison.Ordinal)];
-
-        Assert.Contains("var allSlots = Slots(d).ToList();", body, StringComparison.Ordinal);
-        // the second and third walks are gone
-        Assert.DoesNotContain("var slotReportIds = Slots(d)", body);
-    }
-
-    [Fact]
-    public void TheUsageBufferIsAllocatedOncePerReport()
-    {
-        var source = Source();
-
-        var allocations = source.Split("new ushort[128]").Length - 1;
-        Assert.True(allocations <= 1, $"the usage buffer is allocated {allocations} times");
+        var frames = new ContactFrames();
+        var point = new TouchPoint(4, 100, 200);
+        var active = frames.Push(1, 2, new() { (point, true) });
+        var lift = frames.Push(0, 3, new() { (point, false) });
+        Assert.Same(point, Assert.Single(active!.Points));
+        Assert.Empty(lift!.Points);
+        Assert.NotSame(active.Points, lift.Points);
     }
 }

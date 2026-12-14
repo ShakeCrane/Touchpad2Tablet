@@ -55,6 +55,7 @@ public sealed partial class TouchpadDevice
         DecodeReportIds, RawReports, EmptyFrames, MaxContactsSeen;
     public readonly List<HidField> Fields = new();
     public readonly ContactFrames Frames = new();
+    internal TouchpadNative.Layout? CachedLayout;
     public float? Width => Millimeters(Axes.FirstOrDefault(a => a.Usage == 0x30));
     public float? Height => Millimeters(Axes.FirstOrDefault(a => a.Usage == 0x31));
 
@@ -89,31 +90,29 @@ public sealed class ContactFrames
     /// </summary>
     public TouchFrame? Push(uint count, uint? timestamp, List<(TouchPoint Point, bool Active)> slots)
     {
-        // The declared count is advisory everywhere: it is missing on single-finger frames of some devices,
-        // repeated per contact collection on others, and occasionally garbage. It never decides whether a
-        // contact that is in range gets reported.
-        if (count > 127)
-            ImpossibleCounts++;
+        var distinct = new List<TouchPoint>();
+        foreach (var slot in slots)
+            if (slot.Active) Add(distinct, slot.Point);
+        return Finish(count, timestamp, distinct);
+    }
 
-        var actives = slots.Where(slot => slot.Active).Select(slot => slot.Point).ToList();
-        if (actives.Count == 0)
-            return new(new(), 0, timestamp);
-
-        // A device that repeats a contact id is broken, but dropping the whole frame would hide the contacts
-        // that are fine. Keep the first of each id.
-        var distinct = new List<TouchPoint>(actives.Count);
-        var seenIds = new HashSet<uint>();
-        foreach (var point in actives)
-        {
-            if (seenIds.Add(point.Id))
-                distinct.Add(point);
-            else
+    internal void Add(List<TouchPoint> distinct, TouchPoint point)
+    {
+        // The decoder bounds this list at 16 contacts. Most reports contain zero or one.
+        foreach (var seen in distinct)
+            if (seen.Id == point.Id)
+            {
                 DuplicateContactsIgnored++;
-        }
+                return;
+            }
+        if (distinct.Capacity == 0) distinct.Capacity = 1;
+        distinct.Add(point);
+    }
 
-        if (count != distinct.Count)
-            DeclaredCountMismatches++;
-
+    internal TouchFrame Finish(uint count, uint? timestamp, List<TouchPoint> distinct)
+    {
+        if (count > 127) ImpossibleCounts++;
+        if (distinct.Count > 0 && count != distinct.Count) DeclaredCountMismatches++;
         return new(distinct, (uint)distinct.Count, timestamp);
     }
 
@@ -423,53 +422,52 @@ public static partial class TouchpadNative
         return (ushort)Math.Round(Math.Clamp(((double)value - axis.Min) / ((double)axis.Max - axis.Min), 0, 1) * 65535);
     }
 
+    internal sealed record Slot(TouchpadDevice.Axis X, TouchpadDevice.Axis Y, bool Confidence);
+    internal sealed record ReportLayout(Slot[] Slots, ushort CountLink, ushort? ScanLink);
+    internal sealed class Layout
+    {
+        internal readonly Dictionary<byte, ReportLayout> Reports = new();
+        internal readonly byte[] Ids;
+
+        internal Layout(TouchpadDevice device)
+        {
+            // Axes and HID fields are immutable after enumeration. A reconnect creates a new device.
+            foreach (var group in Slots(device).GroupBy(a => a.ReportId))
+            {
+                var id = group.Key;
+                var count = device.Fields.First(f => f.Report == id && f.Page == 13 && f.Usage == 0x54 && !f.Button);
+                var scan = device.Fields.FirstOrDefault(f => f.Report == id && f.Page == 13 && f.Usage == 0x56 && !f.Button);
+                var slots = group.Take(MaxContactSlots + 1).Select(x => new Slot(x,
+                    device.Axes.First(a => a.Usage == 0x31 && a.Link == x.Link && a.ReportId == id),
+                    device.Fields.Any(f => f.Report == id && f.Link == x.Link && f.Page == 13 && f.Usage == 0x47 && f.Button)));
+                Reports.Add(id, new ReportLayout(slots.ToArray(), count.Link, scan?.Link));
+            }
+            Ids = Reports.Keys.ToArray();
+        }
+    }
+
+    [ThreadStatic] private static ushort[]? usageBuffer;
+
     public static TouchFrame? Decode(TouchpadDevice d, byte[] raw)
     {
-        if (raw.Length == 0)
-            return null;
-        // Uniqueness has to be judged on report ids that actually carry contact slots: a composite device
-        // that also exposes a mouse or pen collection declares several ids, and requiring exactly one used
-        // to disable this fallback on precisely those devices.
-        // One pass over the descriptor per report: the axes never change after enumeration, and this used to walk
-        // the whole axis list (with its nested field predicates) three times for every frame.
-        var allSlots = Slots(d).ToList();
-        var slotReportIds = allSlots.Select(slot => slot.ReportId).ToList();
-
-        // The matching rule lives in SlotSelector so it can be tested without a touchpad. It is exactly the rule that
-        // broke on composite devices (a mouse collection in the same HID descriptor declares a second report id).
-        var match = SlotSelector.Decide(slotReportIds, raw.Length > 0 ? raw[0] : null, raw.Length, d.InputLength);
-
-        var slots = match.Kind == SlotMatch.Direct
-            ? allSlots.Where(x => x.ReportId == match.ReportId).ToList()
-            : new List<TouchpadDevice.Axis>();
+        if (raw.Length == 0) return null;
+        var layout = d.CachedLayout ??= new Layout(d);
         var report = raw;
-
-        if (match.Kind == SlotMatch.Prepend)
+        if (!layout.Reports.TryGetValue(raw[0], out var format))
         {
-            // The buffer carries no report-id byte even though the descriptor declares one. Filtering the
-            // slots was not enough: every HidP call below would then read the buffer at the wrong offset.
-            // Prepend the id and decode against that copy.
+            var match = SlotSelector.Decide(layout.Ids, raw[0], raw.Length, d.InputLength);
+            if (match.Kind != SlotMatch.Prepend)
+            {
+                d.NoMatchingSlots++;
+                return null;
+            }
+            format = layout.Reports[match.ReportId];
             report = new byte[raw.Length + 1];
             report[0] = match.ReportId;
             Buffer.BlockCopy(raw, 0, report, 1, raw.Length);
-            slots = allSlots.Where(x => x.ReportId == match.ReportId).ToList();
-            if (slots.Count > 0)
-                d.DecodeReportIds++;
+            d.DecodeReportIds++;
         }
-
-        if (slots.Count == 0)
-        {
-            d.NoMatchingSlots++;
-            return null;
-        }
-        var effectiveReportId = slots[0].ReportId;
-        var countField = d.Fields.FirstOrDefault(f => f.Report == effectiveReportId && f.Page == 13 && f.Usage == 0x54 && !f.Button);
-        if (countField == null)
-        {
-            d.NoContactCountField++;
-            return null;
-        }
-        var count = Value(d, report, 13, countField.Link, 0x54);
+        var count = Value(d, report, 13, format.CountLink, 0x54);
         if (!count.HasValue)
         {
             // Same reasoning as above: this report carries no usable information, so it is dropped rather than
@@ -478,24 +476,16 @@ public static partial class TouchpadNative
             return null;
         }
 
-        var scanField = d.Fields.FirstOrDefault(f => f.Report == effectiveReportId && f.Page == 13 && f.Usage == 0x56 && !f.Button);
-        var scan = scanField == null ? null : Value(d, report, 13, scanField.Link, 0x56);
-        var contacts = new List<(TouchPoint, bool)>();
-        // One buffer for the whole report instead of one per contact slot: this ran on every frame, and the
-        // contents are read and discarded before the next slot.
-        ushort[] buttons = new ushort[MaxButtonsPerLink];
-        var visited = 0;
-        foreach (var x in slots)
+        var scan = format.ScanLink is ushort scanLink ? Value(d, report, 13, scanLink, 0x56) : null;
+        var contacts = new List<TouchPoint>();
+        var buttons = usageBuffer ??= new ushort[MaxButtonsPerLink];
+        bool anyValidSlot = false;
+        int visited = 0;
+        foreach (var slot in format.Slots)
         {
-            // A descriptor can declare as many slots as it likes; walking thousands of them per frame would cost more
-            // than the pen is worth, and the ones beyond the limit cannot be fingers on a touchpad anyway.
-            if (++visited > MaxContactSlots)
-            {
-                d.SlotsBeyondLimit++;
-                break;
-            }
-
-            var y = d.Axes.First(a => a.Usage == 0x31 && a.Link == x.Link && a.ReportId == x.ReportId);
+            if (++visited > MaxContactSlots) { d.SlotsBeyondLimit++; break; }
+            var x = slot.X;
+            var y = slot.Y;
             uint n = (uint)buttons.Length;
             if (HidP_GetUsages(0, 13, x.Link, buttons, ref n, d.Descriptor, report, (uint)report.Length) != Success)
             {
@@ -503,6 +493,11 @@ public static partial class TouchpadNative
                 continue;
             }
 
+            // Only the prefix returned by HidP belongs to this slot.
+            var usages = buttons.AsSpan(0, (int)Math.Min(n, (uint)buttons.Length));
+            bool active = usages.Contains((ushort)0x42) && (!slot.Confidence || usages.Contains((ushort)0x47));
+            // A lift needs at least one complete slot. Later idle slots contribute no coordinates.
+            if (!active && anyValidSlot) continue;
             var vx = Value(d, report, 1, x.Link, 0x30);
             var vy = Value(d, report, 1, y.Link, 0x31);
             var id = Value(d, report, 13, x.Link, 0x51);
@@ -512,27 +507,21 @@ public static partial class TouchpadNative
                 d.SlotValueMissing++;
                 continue;
             }
-            bool confidence = d.Fields.Any(f => f.Report == effectiveReportId && f.Link == x.Link && f.Page == 13 && f.Usage == 0x47 && f.Button);
-            bool active = buttons.Take((int)n).Contains((ushort)0x42) && (!confidence || buttons.Take((int)n).Contains((ushort)0x47));
+            anyValidSlot = true;
+            if (!active) continue;
             var normalizedX = NormalizeAxis(vx.Value, x);
             var normalizedY = NormalizeAxis(vy.Value, y);
-
-            if (active)
-            {
-                // Only a contact that is in range is worth reporting as "the newest sample": untouched links
-                // keep stale values.
-                d.LastRawX = vx;
-                d.LastRawY = vy;
-                d.LastNormalizedX = normalizedX;
-                d.LastNormalizedY = normalizedY;
-                d.LastAxisMinX = x.Min;
-                d.LastAxisMaxX = x.Max;
-            }
-            contacts.Add((new(id.Value, normalizedX, normalizedY, vx.Value, vy.Value), active));
+            d.LastRawX = vx;
+            d.LastRawY = vy;
+            d.LastNormalizedX = normalizedX;
+            d.LastNormalizedY = normalizedY;
+            d.LastAxisMinX = x.Min;
+            d.LastAxisMaxX = x.Max;
+            d.Frames.Add(contacts, new(id.Value, normalizedX, normalizedY, vx.Value, vy.Value));
         }
 
         d.FramesDecoded++;
-        if (contacts.Count == 0)
+        if (!anyValidSlot)
         {
             // Every slot in this report was unusable (short buffer, layout mismatch, missing values). Saying
             // "no contact" here would look exactly like a finger lift and release the pen mid-stroke.
@@ -540,6 +529,6 @@ public static partial class TouchpadNative
             return null;
         }
 
-        return d.Frames.Push(count.Value, scan, contacts);
+        return d.Frames.Finish(count.Value, scan, contacts);
     }
 }

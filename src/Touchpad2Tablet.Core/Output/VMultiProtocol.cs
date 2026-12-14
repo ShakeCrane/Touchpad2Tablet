@@ -73,6 +73,21 @@ public static class VMultiProtocol
         return report;
     }
 
+    // The synchronous writer owns a private 65-byte buffer for the duration of its connection.
+    internal static void FillPenReport(byte[] buffer, ushort x, ushort y, bool inRange, bool down,
+        ushort pressure, sbyte tiltX, sbyte tiltY, byte id)
+    {
+        buffer[0] = ControlReportId;
+        buffer[1] = DigitizerReportLength;
+        buffer[2] = id;
+        buffer[3] = inRange ? (byte)(InRange | InRangeAlt | Confidence | (down ? TipSwitch : 0)) : (byte)0;
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(buffer.AsSpan(4), x);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(buffer.AsSpan(6), y);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(buffer.AsSpan(8), pressure);
+        buffer[10] = (byte)tiltX;
+        buffer[11] = (byte)tiltY;
+    }
+
     public static byte[] BuildPenReport(
         ushort x, ushort y, bool tipDown, ushort pressure = 0,
         sbyte tiltX = 0, sbyte tiltY = 0, byte reportId = DigitizerReportId)

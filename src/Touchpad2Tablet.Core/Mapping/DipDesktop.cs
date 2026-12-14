@@ -81,7 +81,7 @@ public static class DipDesktop
             if (span <= 0)
                 continue;
 
-            if (target <= consumed + span || ReferenceEquals(monitor, ordered[^1]))
+            if (target <= consumed + span || monitor.Equals(ordered[^1]))
             {
                 var fraction = Math.Clamp((target - consumed) / span, 0d, 1d);
                 var origin = horizontal ? monitor.PhysicalX : monitor.PhysicalY;

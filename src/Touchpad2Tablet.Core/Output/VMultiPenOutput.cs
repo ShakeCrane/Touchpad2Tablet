@@ -32,6 +32,9 @@ public sealed class VMultiPenOutput : IDisposable
     private bool _disposed;
     private bool _inRange;
     private bool _penDown;
+    private readonly byte[] _report = new byte[VMultiProtocol.ControlReportLength];
+    private ushort _lastPressure;
+    private sbyte _lastTiltX, _lastTiltY;
     private ushort _lastX;
     private ushort _lastY;
     private long _lastWriteTicks;
@@ -160,15 +163,19 @@ public sealed class VMultiPenOutput : IDisposable
             ThrowIfDisposed();
             var connection = _connection ?? throw new InvalidOperationException("虚拟笔通道已关闭。");
 
-            if (_inRange && _penDown == tipDown && _lastX == x && _lastY == y)
+            if (!tipDown) pressure = 0;
+            if (_inRange && _penDown == tipDown && _lastX == x && _lastY == y &&
+                _lastPressure == pressure && _lastTiltX == tiltX && _lastTiltY == tiltY)
                 return;
 
-            var report = VMultiProtocol.BuildPenReport(
-                x, y, tipDown, tipDown ? pressure : (ushort)0, tiltX, tiltY, channel.DigitizerReportId);
+            VMultiProtocol.FillPenReport(_report, x, y, true, tipDown, pressure, tiltX, tiltY, channel.DigitizerReportId);
 
-            if (!connection.TryWriteReport(report, out _, out var error))
+            if (!connection.TryWriteReport(_report, out _, out var error))
                 throw new IOException("虚拟笔写入失败：" + error);
 
+            _lastPressure = pressure;
+            _lastTiltX = tiltX;
+            _lastTiltY = tiltY;
             _lastX = x;
             _lastY = y;
             _inRange = true;
@@ -187,9 +194,8 @@ public sealed class VMultiPenOutput : IDisposable
 
             try
             {
-                var report = VMultiProtocol.BuildPenReleaseReport(
-                    _lastX, _lastY, Channel.DigitizerReportId);
-                if (_connection.TryWriteReport(report, out _, out _)) _inRange = false;
+                VMultiProtocol.FillPenReport(_report, _lastX, _lastY, false, false, 0, 0, 0, Channel.DigitizerReportId);
+                if (_connection.TryWriteReport(_report, out _, out _)) _inRange = false;
             }
             catch
             {

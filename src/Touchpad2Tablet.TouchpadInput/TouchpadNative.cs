@@ -402,12 +402,17 @@ public sealed class TouchpadReceiver : IDisposable
         return DefWindowProc(h, msg, w, l);
     }
 
-    void Read(IntPtr raw)
+    private byte[]? reportBuffer;
+
+    unsafe void Read(IntPtr raw)
     {
         uint size = 0, header = (uint)(8 + 2 * IntPtr.Size);
         if (GetRawInputData(raw, 0x10000003, IntPtr.Zero, ref size, header) == uint.MaxValue || size < header + 8 || size > 1048576)
             return;
-        IntPtr buffer = Marshal.AllocHGlobal((int)size);
+        const int smallPacket = 512;
+        byte* local = stackalloc byte[smallPacket];
+        var heap = size > smallPacket;
+        IntPtr buffer = heap ? Marshal.AllocHGlobal((int)size) : (IntPtr)local;
         try
         {
             if (GetRawInputData(raw, 0x10000003, buffer, ref size, header) == uint.MaxValue)
@@ -438,7 +443,10 @@ public sealed class TouchpadReceiver : IDisposable
                 device.UnexpectedReportLengths++;
             for (int i = 0; i < count; i++)
             {
-                var bytes = new byte[length];
+                // A subscriber may retain a raw packet. Otherwise reuse this reader's private scratch space.
+                var reportHandler = Report;
+                var bytes = reportHandler != null || length > 4096 ? new byte[length]
+                    : reportBuffer?.Length == length ? reportBuffer : reportBuffer = new byte[length];
                 Marshal.Copy(IntPtr.Add(buffer, (int)header + 8 + i * length), bytes, 0, length);
 
                 // Counters for the diagnostic report: how many raw reports arrive at all, and what the
@@ -480,13 +488,13 @@ public sealed class TouchpadReceiver : IDisposable
                     else
                         TouchpadControl.Reset();
                     Frame?.Invoke(frame);
-                    Report?.Invoke(bytes, frame.Points);
+                    reportHandler?.Invoke(bytes, frame.Points);
                 }
             }
         }
         finally
         {
-            Marshal.FreeHGlobal(buffer);
+            if (heap) Marshal.FreeHGlobal(buffer);
         }
     }
 
