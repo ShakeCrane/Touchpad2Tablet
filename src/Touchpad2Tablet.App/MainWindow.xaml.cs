@@ -1982,7 +1982,7 @@ public partial class MainWindow : Window
     {
         if (MonitorDetailText is null) return;
         MonitorDetailText.Text = _displayPlan.Missing
-            ? "已保存的显示器暂未连接。当前使用上方显示器，重新接入后自动恢复。"
+            ? "暂时无法确认原显示器，正在使用上方屏幕。识别到原屏幕后会自动恢复。"
             : _settings.OutputMonitorMode switch
             {
                 "game" => "虚拟笔自动跟随游戏窗口。把游戏移到另一块屏幕，定位范围也会跟着移动。",
@@ -2007,6 +2007,8 @@ public partial class MainWindow : Window
             // Remember the display itself: the number is renumbered whenever a monitor is unplugged or the primary
             // changes, and a saved profile used to follow the number to whatever screen took its place.
             var monitors = MonitorLists();
+            _settings.OutputMonitorKey = _settings.OutputMonitorIndex >= 0 && _settings.OutputMonitorIndex < monitors.Count
+                ? monitors[_settings.OutputMonitorIndex].Key : string.Empty;
             _settings.OutputMonitorIdentity = _settings.OutputMonitorIndex >= 0
                                              && _settings.OutputMonitorIndex < monitors.Count
                 ? Touchpad2Tablet.Core.Mapping.MonitorIdentity.For(
@@ -2021,6 +2023,7 @@ public partial class MainWindow : Window
             _settings.OutputMonitorMode = tag;
             _settings.OutputMonitorIndex = 0;
             _settings.OutputMonitorIdentity = string.Empty;
+            _settings.OutputMonitorKey = string.Empty;
         }
 
         RebuildDisplayPlan();
@@ -3234,9 +3237,9 @@ public partial class MainWindow : Window
         var mode = _settings.OutputMonitorMode;
         var spans = displays.Select(m => new MonitorSpan(m.X, m.Y, m.Width, m.Height, m.Scale)).ToArray();
         var (x, y, width, height) = PointerInterop.VirtualScreen();
-        var matched = MonitorIdentity.Match(_settings.OutputMonitorIdentity, spans);
-        var index = matched >= 0 ? matched : Math.Clamp(_settings.OutputMonitorIndex, 0, Math.Max(0, spans.Length - 1));
-        var missing = mode == "index" && matched < 0 && !string.IsNullOrEmpty(_settings.OutputMonitorIdentity);
+        var (index, temporary) = MonitorIdentity.Resolve(_settings.OutputMonitorIdentity, _settings.OutputMonitorKey,
+            _settings.OutputMonitorIndex, spans, displays.Select(m => m.Key).ToArray());
+        var missing = mode == "index" && temporary;
         var (tx, ty, tw, th) = MonitorTargets.Resolve(mode, index, displays);
         var target = mode is "index" or "primary"
             ? GameDisplay.Create(tx, ty, tx + tw, ty + th, x, y, width, height) : null;
@@ -5128,6 +5131,7 @@ public partial class MainWindow : Window
         {
             _settings.OutputMonitorMode = "game";
             _settings.OutputMonitorIdentity = string.Empty;
+            _settings.OutputMonitorKey = string.Empty;
             FollowGameDisplay(_serviceActive);
             RefreshMonitorChoices();
             changes.Add("虚拟笔跟随游戏所在屏幕");

@@ -5,7 +5,7 @@ namespace Touchpad2Tablet.App;
 
 /// <summary>One monitor in virtual-screen coordinates, as the pen mapping needs it.</summary>
 internal readonly record struct MonitorTarget(int X, int Y, int Width, int Height, bool IsPrimary,
-    string Name, double Scale)
+    string Name, double Scale, string Key = "")
 {
     public double Aspect => Height <= 0 ? 16d / 9d : Width / (double)Height;
 }
@@ -49,7 +49,7 @@ internal static class MonitorTargets
         {
             EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, (monitor, _, _, _) =>
             {
-                var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+                var info = new MonitorInfoEx { Size = Marshal.SizeOf<MonitorInfoEx>() };
                 if (!GetMonitorInfo(monitor, ref info))
                     return true;
 
@@ -63,7 +63,7 @@ internal static class MonitorTargets
                     bounds.Bottom - bounds.Top,
                     (info.Flags & MonitorInfoPrimary) != 0,
                     name,
-                    ScaleOf(monitor)));
+                    ScaleOf(monitor), DeviceKey(info.Device)));
                 return true;
             }, IntPtr.Zero);
         }
@@ -125,6 +125,18 @@ internal static class MonitorTargets
     private delegate bool MonitorEnumProc(IntPtr monitor, IntPtr dc, IntPtr rect, IntPtr data);
 
     [StructLayout(LayoutKind.Sequential)]
+    private struct MonitorInfo
+    {
+        public int Size;
+        public Rect Monitor;
+        public Rect Work;
+        public uint Flags;
+    }
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfoEx info);
+
+    [StructLayout(LayoutKind.Sequential)]
     private struct Rect
     {
         public int Left;
@@ -133,13 +145,38 @@ internal static class MonitorTargets
         public int Bottom;
     }
 
-    [StructLayout(LayoutKind.Sequential)]
-    private struct MonitorInfo
+    // Only a local digest is saved. Display paths must not enter logs or feedback.
+    private static string DeviceKey(string? adapter)
+    {
+        if (string.IsNullOrWhiteSpace(adapter)) return "";
+        var device = new DisplayDevice { Size = Marshal.SizeOf<DisplayDevice>() };
+        if (!EnumDisplayDevices(adapter, 0, ref device, 1) || string.IsNullOrEmpty(device.Id)) return "";
+        return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+            System.Text.Encoding.UTF8.GetBytes(device.Id.ToUpperInvariant())));
+    }
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern bool EnumDisplayDevices(string adapter, uint index, ref DisplayDevice device, uint flags);
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct DisplayDevice
+    {
+        public int Size;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Name;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string Description;
+        public uint Flags;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string Id;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string Key;
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct MonitorInfoEx
     {
         public int Size;
         public Rect Monitor;
         public Rect Work;
         public uint Flags;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Device;
     }
 
     [DllImport("user32.dll")]

@@ -136,4 +136,17 @@ public class DipDesktopTests
         });
         Assert.True(sum > 0);
     }
+
+    [Fact]
+    public void StackedColumnOnlyCountsOnceBesideHighDpiScreen()
+    {
+        var plan = new DipDesktop.Plan([
+            new(0, 0, 3840, 2160, 2),
+            new(-1920, 0, 1920, 1080, 1),
+            new(-1920, 1080, 1920, 1080, 1)], 5760, 2160);
+        var center = plan.Map((0.5, 0.5));
+        Assert.Equal(1920, center.X * 5760, 8);
+        Assert.Equal(1080, center.Y * 2160, 8);
+        Assert.Equal(3840, plan.Map((0.75, 0.8)).X * 5760, 8);
+    }
 }

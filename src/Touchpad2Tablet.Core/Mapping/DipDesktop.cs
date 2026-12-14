@@ -52,26 +52,32 @@ public static class DipDesktop
             if (monitors.Count < 2) return [];
             double Origin(MonitorSpan m) => horizontal ? m.PhysicalX : m.PhysicalY;
             double Length(MonitorSpan m) => horizontal ? m.PhysicalWidth : m.PhysicalHeight;
-            double Weight(MonitorSpan m) => horizontal ? m.DipWidth : m.DipHeight;
-
-            var ordered = monitors.OrderBy(Origin).ToArray();
-            var origin = Origin(ordered[0]);
-            double total = 0, end = origin;
-            foreach (var m in ordered)
+            // Split at each edge. Shared pixels count once, at the finest logical
+            // resolution covering them. This preserves other columns in stacked layouts.
+            var edges = monitors.SelectMany(m => new[] { Origin(m), Origin(m) + Length(m) })
+                .Distinct().Order().ToArray();
+            var parts = new List<(double Start, double Length, double Weight)>();
+            double total = 0;
+            for (int i = 1; i < edges.Length; i++)
             {
-                // A shared axis (e.g. Y on side-by-side screens) spans the desktop once.
-                // Concatenating overlapping projections makes the cursor run backwards.
-                if (Origin(m) < end || !(Weight(m) > 0)) return [];
-                total += Weight(m);
-                end = Origin(m) + Length(m);
+                var start = edges[i - 1];
+                var length = edges[i] - start;
+                var scale = double.PositiveInfinity;
+                foreach (var monitor in monitors)
+                    if (Origin(monitor) <= start && Origin(monitor) + Length(monitor) >= edges[i])
+                        scale = Math.Min(scale, monitor.Scale > 0 ? monitor.Scale : 1);
+                if (!double.IsFinite(scale)) continue;
+                parts.Add((start, length, length / scale));
+                total += length / scale;
             }
-            var bands = new Band[ordered.Length];
+            if (!(total > 0)) return [];
+            var bands = new Band[parts.Count];
             double position = 0;
-            for (int i = 0; i < ordered.Length; i++)
+            for (int i = 0; i < parts.Count; i++)
             {
-                var m = ordered[i];
-                var next = i == ordered.Length - 1 ? 1 : position + Weight(m) / total;
-                bands[i] = new(position, next, (Origin(m) - origin) / extent, Length(m) / extent);
+                var part = parts[i];
+                var next = i == parts.Count - 1 ? 1 : position + part.Weight / total;
+                bands[i] = new(position, next, (part.Start - edges[0]) / extent, part.Length / extent);
                 position = next;
             }
             return bands;

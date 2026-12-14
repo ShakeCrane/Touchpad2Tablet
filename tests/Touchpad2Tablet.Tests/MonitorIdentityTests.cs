@@ -65,4 +65,15 @@ public class MonitorIdentityTests
     {
         Assert.Equal("1920,0,2560x1440", MonitorIdentity.For(1920, 0, 2560, 1440));
     }
+
+    [Fact]
+    public void IdenticalReplacementIsTemporaryAndReconnectRestoresTheChosenDevice()
+    {
+        var id = MonitorIdentity.For(1920, 0, 1920, 1080);
+        Assert.Equal((0, true), MonitorIdentity.Resolve(id, "left", 1, [Two[1]], ["right"]));
+        Assert.Equal((0, true), MonitorIdentity.Resolve(id, "", 1, [Two[1]], ["right"]));
+        Assert.Equal((0, true), MonitorIdentity.Resolve(id, "left", 0, [Two[0]], ["replacement"]));
+        Assert.Equal((1, false), MonitorIdentity.Resolve(id, "left", 0, Two, ["right", "left"]));
+        Assert.Equal((0, false), MonitorIdentity.Resolve(id, "", 1, Two, ["right", "left"]));
+    }
 }
