@@ -55,7 +55,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
-Name: "installdriver"; Description: "自动准备 osu! 与 Estella 所需驱动（可能需要两次管理员授权）"; GroupDescription: "游戏输入："; Flags: checkedonce
+Name: "installdriver"; Description: "自动准备游戏驱动（仅缺失或无响应时请求管理员授权）"; GroupDescription: "游戏输入："
 
 [Files]
 Source: "{#SourceDir}\Touchpad2Tablet.exe"; DestDir: "{app}"; Flags: ignoreversion
@@ -94,9 +94,7 @@ Name: "{autodesktop}\Touchpad2Tablet"; Filename: "{app}\Touchpad2Tablet.exe"; Ta
 
 [Run]
 Filename: "{app}\Touchpad2Tablet.exe"; Description: "{cm:LaunchProgram,Touchpad2Tablet}"; \
-  Parameters: "--prepare-pen"; Tasks: installdriver; Flags: nowait postinstall skipifsilent runasoriginaluser
-Filename: "{app}\Touchpad2Tablet.exe"; Description: "{cm:LaunchProgram,Touchpad2Tablet}"; \
-  Tasks: not installdriver; Flags: nowait postinstall skipifsilent runasoriginaluser
+  Parameters: "--setup-result={code:SetupResult}"; Flags: nowait postinstall skipifsilent runasoriginaluser
 
 [UninstallRun]
 ; Stop the app before its files disappear; failures here are not fatal.
@@ -111,27 +109,61 @@ Type: files; Name: "{app}\tools\install-app.ps1"
 Type: dirifempty; Name: "{app}\tools"
 
 [Code]
+var
+  DriverResult: Integer;
+
+function SetupResult(Param: String): String;
+begin
+  Result := IntToStr(DriverResult);
+end;
+
+function ProbeDrivers: Integer;
+var
+  Code: Integer;
+begin
+  Result := 1;
+  if ExecAsOriginalUser(ExpandConstant('{app}\Touchpad2Tablet.exe'), '--check-game-drivers',
+       ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, Code) then
+    Result := Code;
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 var
-  ResultCode: Integer;
-  Params, Notice: String;
+  Plan: Integer;
+  Notice: String;
 begin
   if (CurStep <> ssPostInstall) or (not WizardIsTaskSelected('installdriver')) then
     Exit;
 
-  WizardForm.StatusLabel.Caption := '正在检查游戏所需驱动…';
-  Params := ExpandConstant('-NoProfile -ExecutionPolicy Bypass -File "{app}\tools\install-virtual-tablet.ps1"');
-  if not Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'), Params,
-              ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ResultCode) then
-    Notice := '无法启动驱动安装程序。请打开应用，在首页重试。'
-  else if ResultCode = 3010 then
+  WizardForm.StatusLabel.Caption := '正在检查游戏驱动…';
+  Plan := ProbeDrivers;
+  DriverResult := Plan;
+  if (Plan >= 10) and (Plan <= 12) then
+  begin
+    WizardForm.StatusLabel.Caption := '正在准备游戏驱动，请等待 Windows 授权和安装完成…';
+    if not ShellExec('runas', ExpandConstant('{app}\Touchpad2Tablet.exe'),
+        '--install-game-drivers ' + IntToStr(Plan), ExpandConstant('{app}'),
+        SW_HIDE, ewWaitUntilTerminated, DriverResult) then
+    begin
+      if DriverResult <> 1223 then DriverResult := 1;
+    end
+    else if DriverResult = 0 then
+    begin
+      WizardForm.StatusLabel.Caption := '正在验证游戏驱动…';
+      DriverResult := ProbeDrivers;
+      if (DriverResult >= 10) and (DriverResult <= 12) then DriverResult := 3010;
+    end;
+  end;
+  if DriverResult = 0 then Exit;
+  if (DriverResult = 3010) or (DriverResult = 20005) then
     Notice := '请保存工作并重启电脑，然后打开应用检查驱动。'
-  else if ResultCode <> 0 then
-    Notice := '虚拟数位板驱动未安装完成。请检查网络和管理员授权，在首页重试。'
+  else if DriverResult = 13 then
+    Notice := '已保留现有第三方驱动。部分游戏可能无法使用虚拟笔。'
+  else if DriverResult = 1223 then
+    Notice := '已取消驱动授权。可稍后从首页继续。'
   else
-    Exit;
-
-  Log('USB/IP setup result ' + IntToStr(ResultCode));
-  SuppressibleMsgBox('应用已安装。' + Notice + '（代码 ' + IntToStr(ResultCode) + '）',
+    Notice := '游戏驱动未准备完成。请检查网络，在首页重试。';
+  Log('Game driver setup result ' + IntToStr(DriverResult));
+  SuppressibleMsgBox('应用已安装。' + Notice + '（代码 ' + IntToStr(DriverResult) + '）',
                      mbInformation, MB_OK, IDOK);
 end;

@@ -130,19 +130,20 @@ if (!(Test-Path -LiteralPath $installer -PathType Leaf) -or
 {
     $installer = Join-Path $env:TEMP ("USBip-{0}.exe" -f [guid]::NewGuid())
     Write-Step 'downloading the reviewed USB/IP client'
-    Invoke-WebRequest -Uri $KnownGoodUrl -OutFile $installer -UseBasicParsing -TimeoutSec 180
+    try { Invoke-WebRequest -Uri $KnownGoodUrl -OutFile $installer -UseBasicParsing -TimeoutSec 180 -ErrorAction Stop }
+    catch { Write-Step "driver download failed"; exit 12029 }
 }
 if ((Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash -ne $KnownGoodSha256)
 {
     Write-Step 'REFUSING to install: SHA256 mismatch'
-    exit 2
+    exit 12057
 }
 $signature = Get-AuthenticodeSignature $installer
 Write-Step "installer signature: $($signature.Status) / $($signature.SignerCertificate.Subject)"
 if ($signature.Status -ne 'Valid')
 {
     Write-Step 'REFUSING to install: the installer signature is not valid.'
-    exit 2
+    exit 12057
 }
 
 Write-Step 'running the silent installer (it restarts USB 3.0 hubs; a reboot may be required)'

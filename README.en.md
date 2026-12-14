@@ -59,6 +59,8 @@ Activation rules (always on / whitelist / blacklist / always off)
   **This is not an anti-cheat bypass**: the app only reads HID reports from your touchpad and emits
   standard pen input; it does not read game memory, inject into processes, or modify game files.
 
+Setup checks both drivers before it finishes. It requests elevation once if needed, verifies the result and preserves conflicting drivers. You can skip launching the app after setup.
+
 **Do I need to install a driver?** Yes, once: the virtual tablet needs a signed
 driver, and so does the pen backend. If it is missing, the first page shows an orange note with an
 "install driver" button - Windows may request elevation and a restart. Without either driver the app still reads the
@@ -208,7 +210,9 @@ Which claims are **measured**, which are only **code level**, and which were **w
 
 | Flag | What it does | When to use it |
 |---|---|---|
-| `--prepare-pen` | Check and install the virtual pen if missing, skipping conflicting drivers | Used by the setup wizard when automatic preparation is selected |
+| `--prepare-pen` | Check and install the virtual pen if missing, skipping conflicting drivers | Legacy setup support |
+| `--check-game-drivers` | Probe both drivers without opening a window | Setup only |
+| `--install-game-drivers` | Prepare missing drivers with elevation | Setup passes the result via `--setup-result` |
 | `--safe` | Ignores the mapping and click settings for this session, uses only the whitelist and the virtual pen, and never writes the profile back | The pointer misbehaves after a settings change |
 | `--trace-reports` | Writes every report sent to the virtual tablet to the log (roughly 20 per second) | Working out why the position is off while the game is open |
 | `--probe` | Runs one device probe, writes `Reports\device-probe.json`, and exits without opening a window | Attach that file to an issue |

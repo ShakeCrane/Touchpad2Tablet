@@ -128,9 +128,6 @@
                                     <Button x:Name="InstallDriverButton" DockPanel.Dock="Left"
                                             Content="安装驱动" Style="{StaticResource PrimaryButton}"
                                             Click="InstallDriver_Click"/>
-                                    <Button DockPanel.Dock="Left" Content="先准备虚拟笔"
-                                            Style="{StaticResource BaseButton}" Margin="10,0,0,0"
-                                            Click="PreparePen_Click"/>
                                 </DockPanel>
                             </StackPanel>
                         </Border>

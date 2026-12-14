@@ -15,6 +15,8 @@ $probe = Join-Path $dest 'tools\install-virtual-tablet.ps1'
 if (!(Test-Path $probe)) { throw 'Missing driver probe.' }
 & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $probe -Check
 if ($LASTEXITCODE) { throw 'Probe failed.' }
+$check = Start-Process -FilePath (Join-Path $dest 'Touchpad2Tablet.exe') -ArgumentList '--check-game-drivers' -PassThru -Wait -WindowStyle Hidden
+if ($check.ExitCode -ne 12 -or (Test-Path $profilePath)) { throw "Expected both drivers missing and no profile: $($check.ExitCode)" }
 $app = Start-Process -FilePath (Join-Path $dest 'Touchpad2Tablet.exe') -ArgumentList '--minimized' -PassThru -WindowStyle Hidden
 try {
     for ($i=0; $i -lt 60 -and !(Test-Path $profilePath) -and !$app.HasExited; $i++) { Start-Sleep -Milliseconds 500 }

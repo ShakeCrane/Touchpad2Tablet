@@ -37,6 +37,12 @@ public partial class App : System.Windows.Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        if (e.Args is ["--check-game-drivers"] or ["--install-game-drivers", _])
+        {
+            // No UI, profile, tray, capture or single-instance activation during setup.
+            Shutdown(Task.Run(() => GameDriverSetup.RunAsync(e.Args)).GetAwaiter().GetResult());
+            return;
+        }
 
         // A tray application must not die because one callback ran on the wrong thread: log what
         // happened and keep the process (and the pen state it is responsible for) alive.
