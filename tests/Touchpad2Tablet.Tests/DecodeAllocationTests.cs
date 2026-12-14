@@ -6,16 +6,15 @@ namespace Touchpad2Tablet.Tests;
 public class DecodeAllocationTests
 {
     [Fact]
-    public void UnmatchedReportsReuseTheDescriptorPlan()
+    public async Task UnmatchedReportsReuseTheDescriptorPlan()
     {
         using var device = new TouchpadDevice();
         byte[] raw = { 8, 0 };
-        for (int i = 0; i < 1000; i++) TouchpadNative.Decode(device, raw);
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 10000; i++) TouchpadNative.Decode(device, raw);
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-        Assert.Equal(11000, device.NoMatchingSlots);
-        Assert.True(allocated < 1024, $"Repeated misses allocated {allocated} bytes");
+        await AllocationCheck.AssertSteadyStateAsync(() =>
+        {
+            for (int i = 0; i < 10_000; i++) TouchpadNative.Decode(device, raw);
+        });
+        Assert.Equal(60_000, device.NoMatchingSlots);
     }
 
     [Fact]
