@@ -91,6 +91,7 @@ internal sealed class AppSettings
     /// monitor is unplugged or the primary changes, which used to point a saved profile at a different screen silently.
     /// </summary>
     public string OutputMonitorIdentity { get; set; } = string.Empty;
+    public string OutputMonitorKey { get; set; } = string.Empty;
 }
 
 internal static class SettingsStore
