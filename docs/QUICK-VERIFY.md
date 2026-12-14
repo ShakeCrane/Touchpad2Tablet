@@ -53,11 +53,11 @@
 (Get-Item "$env:LOCALAPPDATA\Programs\Touchpad2Tablet\Touchpad2Tablet.exe").VersionInfo.FileVersion
 ```
 
-**应看到一个四段版本号**（例如 `1.18.0.0`），且与 Release 页面标题里的版本一致。
+**应看到一个四段版本号**（例如 `1.18.1.0`），且与 Release 页面标题里的版本一致。
 
 | 看到的 | 说明 | 下一步 |
 |---|---|---|
-| `1.18.0.0` 这类四段号 | 正常 | 继续第 2 步 |
+| `1.18.1.0` 这类四段号 | 正常 | 继续第 2 步 |
 | 报"找不到路径" | 用的是便携版，或装到了别处 | 用便携版：直接看 zip 里那个 exe 的属性；或搜 `Touchpad2Tablet.exe` |
 | 版本号比 Release 页旧 | 装的是旧包 | 重新下载最新 setup 覆盖安装（配置与日志会保留） |
 
@@ -254,6 +254,7 @@ deactivation latency: N ms (focus lost to pen released)
 | `never-in-contact` | 有帧但全无触点 | 同上；报告里的 `framesWithNoContacts` 会等于 `frames` |
 | `device-disappeared` | 触摸板被拔掉或禁用 | 插回 / 重新启用；程序每 2 秒自动重连 |
 | `hotkey-unavailable` | Ctrl+Alt+F12 被别的程序占用 | 笔照常工作；用托盘菜单暂停，或关掉占用它的程序后重启 |
+| `driver-unresponsive` | 已安装的 USB/IP 驱动无响应 | 点击修复驱动，完成后重试 |
 | `driver-missing` | 选了虚拟数位板但没装驱动 | 点按钮装一次（一次管理员授权），装完即用 |
 | `output-not-connected` | 在采集但笔没连上 | 点「刷新并重连」；或换个后端 |
 | `no-mouse-filter` | 触摸板移动会和笔抢光标 | 高级设置里装一次鼠标过滤 |
