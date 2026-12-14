@@ -2,7 +2,7 @@
     Shared design system for Touchpad2Tablet, styled after osu!lazer:
 
     dark surfaces layered by tone rather than shadow, generous rounding (16 px cards, 10 px
-    controls), and a single osu!pink accent (#FF81B8). Text is warm-neutral grey so nothing
+    controls), and a single osu!pink accent (#FF79B6). Text is warm-neutral grey so nothing
     reads as pure white on a near-black page. Spacing stays on the 8 px scale.
 -->
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -39,7 +39,7 @@
     <SolidColorBrush x:Key="DarkPanel" Color="#20202E"/>
     <SolidColorBrush x:Key="DarkLine" Color="#38364B"/>
     <SolidColorBrush x:Key="OnDark" Color="#F2F2F2"/>
-    <SolidColorBrush x:Key="OnDarkMuted" Color="#A3A3A3"/>
+    <SolidColorBrush x:Key="OnDarkMuted" Color="#BBB3C8"/>
     <SolidColorBrush x:Key="OnDarkFaint" Color="#A5A1B8"/>
     <SolidColorBrush x:Key="StatusOkDot" Color="#65DAB6"/>
     <SolidColorBrush x:Key="StatusPauseDot" Color="#FFCC22"/>
@@ -260,10 +260,11 @@
                                               VerticalAlignment="Center" TextElement.FontWeight="Medium"/>
                         </Border>
                         <Border x:Name="Underline" Height="3" CornerRadius="1.5" VerticalAlignment="Bottom"
-                                Margin="14,0" Background="Transparent"/>
+                                Margin="12,0" Background="Transparent"/>
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="Chrome" Property="Background" Value="#322438"/>
                             <Setter TargetName="Underline" Property="Background" Value="{StaticResource Accent}"/>
                             <Setter Property="Foreground" Value="{StaticResource Ink}"/>
                             <Setter Property="TextElement.FontWeight" Value="SemiBold"/>
@@ -274,7 +275,7 @@
                                 <Condition Property="IsSelected" Value="False"/>
                                 <Condition Property="IsMouseOver" Value="True"/>
                             </MultiTrigger.Conditions>
-                            <Setter TargetName="Chrome" Property="Background" Value="#242424"/>
+                            <Setter TargetName="Chrome" Property="Background" Value="#282435"/>
                             <Setter Property="Foreground" Value="{StaticResource InkSoft}"/>
                         </MultiTrigger>
                         <Trigger Property="IsEnabled" Value="False">

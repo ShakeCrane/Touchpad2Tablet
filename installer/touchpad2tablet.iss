@@ -15,9 +15,9 @@
 
 [Setup]
 AppId={{8F2B7A54-3C4D-4E8B-9A61-2D7F4C1B9E30}
-AppName=Touchpad2Tablet
+AppName=Touchpad 2 Tablet
 AppVersion={#AppVersion}
-AppVerName=Touchpad2Tablet {#AppVersion}
+AppVerName=Touchpad 2 Tablet {#AppVersion}
 AppPublisher=ShakeCrane
 AppPublisherURL=https://github.com/ShakeCrane/Touchpad2Tablet
 AppSupportURL=https://github.com/ShakeCrane/Touchpad2Tablet/issues
@@ -25,7 +25,7 @@ AppUpdatesURL=https://github.com/ShakeCrane/Touchpad2Tablet/releases
 DefaultDirName={autopf}\Touchpad2Tablet
 DefaultGroupName=Touchpad2Tablet
 DisableProgramGroupPage=yes
-UninstallDisplayName=Touchpad2Tablet
+UninstallDisplayName=Touchpad 2 Tablet
 UninstallDisplayIcon={app}\Touchpad2Tablet.exe
 ; Per-user only, on purpose. Everything the product stores is per-user (%LOCALAPPDATA%\Touchpad2Tablet), and the
 ; startup entry and uninstall registration are HKCU. Allowing "install for all users" therefore put half the state
@@ -93,7 +93,7 @@ Name: "{group}\{cm:UninstallProgram,Touchpad2Tablet}"; Filename: "{uninstallexe}
 Name: "{autodesktop}\Touchpad2Tablet"; Filename: "{app}\Touchpad2Tablet.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\Touchpad2Tablet.exe"; Description: "{cm:LaunchProgram,Touchpad2Tablet}"; \
+Filename: "{app}\Touchpad2Tablet.exe"; Description: "{cm:LaunchProgram,Touchpad 2 Tablet}"; \
   Parameters: "--setup-result={code:SetupResult}"; Flags: nowait postinstall skipifsilent runasoriginaluser
 
 [UninstallRun]

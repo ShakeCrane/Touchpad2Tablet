@@ -1,7 +1,7 @@
 <Window x:Class="Touchpad2Tablet.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Touchpad2Tablet"
+        Title="Touchpad 2 Tablet"
         Icon="Assets/icon.png"
         Width="1000" Height="780"
         MinWidth="720" MinHeight="520"
@@ -41,18 +41,17 @@
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
-                <Border Grid.Column="0" Width="40" Height="40" CornerRadius="10" Background="#2C2A3F"
-                        BorderBrush="{StaticResource DarkLine}" BorderThickness="1"
-                        VerticalAlignment="Center" Margin="0,0,14,0">
-                    <Image Source="Assets/icon.png" Width="28" Height="28"
-                           RenderOptions.BitmapScalingMode="HighQuality"/>
-                </Border>
-
                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                    <Path Data="{StaticResource Wordmark}" AutomationProperties.Name="Touchpad2Tablet"
-                          Fill="#FFF5F9" Height="25" Width="184" Stretch="Uniform" HorizontalAlignment="Left"/>
-                    <TextBlock Text="触摸板 · 绝对定位"
-                               Margin="1,6,0,0" FontSize="13" Foreground="{StaticResource OnDarkMuted}"/>
+                    <Viewbox Width="264" Height="37" Stretch="Uniform" HorizontalAlignment="Left"
+                             AutomationProperties.Name="Touchpad 2 Tablet">
+                        <Canvas Width="772" Height="108">
+                            <Path Data="{StaticResource WordmarkTouchpad}" Fill="#FFF7F3"/>
+                            <Path Canvas.Left="13" Data="{StaticResource WordmarkTwo}" Fill="{StaticResource Accent}"/>
+                            <Path Canvas.Left="515" Data="{StaticResource WordmarkTablet}" Fill="#FFF7F3"/>
+                        </Canvas>
+                    </Viewbox>
+                    <TextBlock Text="触摸板 · 绝对定位" Margin="3,3,0,0" FontSize="12.5"
+                               Foreground="{StaticResource OnDarkMuted}"/>
                 </StackPanel>
 
                 <Border Grid.Column="2" Background="{StaticResource DarkPanel}"
@@ -94,23 +93,52 @@
                     <StackPanel>
                         <!-- One sentence, one button: what to do next. A player who never read the README reads
                              this line first and nothing else needs to compete with it. -->
-                        <Border Style="{StaticResource Card}" Padding="24,21" Margin="0,0,0,0"
+                        <Border Style="{StaticResource Card}" Padding="24,16" BorderBrush="#55394F"
                                 x:Name="NextStepCard" Visibility="Collapsed">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
+                                    <GradientStop Color="#24212F" Offset="0"/>
+                                    <GradientStop Color="#2C2234" Offset="0.63"/>
+                                    <GradientStop Color="#41263F" Offset="1"/>
+                                </LinearGradientBrush>
+                            </Border.Background>
                             <Grid>
                                 <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                <Viewbox Grid.Column="1" Width="154" Height="72" Margin="18,0,0,0" IsHitTestVisible="False">
-                                    <Canvas Width="174" Height="82">
-                                        <Path Data="M 12,62 C 60,62 54,14 94,20 S 122,68 162,36" Stroke="#844C79" StrokeThickness="3"/>
-                                        <Path Data="M 12,62 C 60,62 54,14 94,20" Stroke="{StaticResource Accent}" StrokeThickness="3"/>
-                                        <Ellipse Canvas.Left="5" Canvas.Top="55" Width="14" Height="14" Fill="{StaticResource Accent}"/>
-                                        <Ellipse Canvas.Left="77" Canvas.Top="3" Width="34" Height="34" Stroke="{StaticResource Accent}" StrokeThickness="2"/>
-                                        <Ellipse Canvas.Left="85" Canvas.Top="11" Width="18" Height="18" Fill="{StaticResource Accent}"/>
-                                        <Ellipse Canvas.Left="153" Canvas.Top="27" Width="18" Height="18" Stroke="#B692C8" StrokeThickness="3"/>
+                                <Viewbox Grid.Column="1" Width="166" Height="86" Margin="18,0,0,0"
+                                         IsHitTestVisible="False" Focusable="False">
+                                    <Canvas Width="180" Height="94">
+                                        <!-- A pad in perspective, with one contact directly beneath the pen nib. -->
+                                        <Path Fill="#452A48" Data="M8,64 L66,30 L157,48 L157,54 Q157,57 153,59 L100,89 Q96,91 90,90 L11,73 Q6,72 8,64Z"/>
+                                        <Path Stroke="#C093B6" StrokeThickness="1.5"
+                                              Data="M10,62 L62,31 Q66,29 71,30 L152,46 Q161,48 153,53 L100,83 Q96,85 91,84 L11,68 Q4,66 10,62Z">
+                                            <Path.Fill>
+                                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                                    <GradientStop Color="#76516E" Offset="0"/>
+                                                    <GradientStop Color="#35273E" Offset="1"/>
+                                                </LinearGradientBrush>
+                                            </Path.Fill>
+                                        </Path>
+                                        <Path Data="M26,63 L68,38 L138,51 L95,76 Z" Stroke="#80E7ABCD" StrokeThickness="1"/>
+                                        <Ellipse Canvas.Left="56" Canvas.Top="42" Width="64" Height="27" Fill="#22FF66AA" Stroke="#88FF85BE" StrokeThickness="1.4"/>
+                                        <Ellipse Canvas.Left="71" Canvas.Top="48.5" Width="34" Height="14" Fill="#66FF66AA" Stroke="#FF99CC" StrokeThickness="1.5"/>
+                                        <Ellipse Canvas.Left="81" Canvas.Top="52" Width="14" Height="7" Fill="#FFB5D6"/>
+                                        <Path Data="M88,55 L96,40 L104,49Z" Fill="#FFF2F8"/>
+                                        <Path Data="M96,40 L142,4 Q147,0 152,5 Q157,11 150,16 L104,49Z" Fill="#FF72B0"/>
+                                        <Path Data="M98,41 L144,5 Q148,2 151,6 L101,44Z" Fill="#FFBDDD"/>
+                                        <Path Data="M133,11 L142,22" Stroke="#4A2645" StrokeThickness="3"/>
+                                        <Path Data="M113,34 L129,22" Stroke="#6B2E49" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                                        <Path Fill="#FFD0E6" Data="M43,13 L45,21 L53,23 L45,25 L43,33 L41,25 L33,23 L41,21Z M160,63 L162,69 L168,71 L162,73 L160,79 L158,73 L152,71 L158,69Z"/>
                                     </Canvas>
                                 </Viewbox>
                                 <StackPanel VerticalAlignment="Center">
-                                <TextBlock x:Name="LiveHintText" TextWrapping="Wrap" FontSize="16" FontWeight="SemiBold"
+                                <TextBlock x:Name="LiveHintText" TextWrapping="Wrap" FontSize="17" LineHeight="27" FontWeight="SemiBold"
                                            Foreground="{StaticResource Ink}"/>
+                                <StackPanel x:Name="GameShortcutHint" Orientation="Horizontal" Margin="0,8,0,0" Visibility="Collapsed">
+                                    <Border Background="#342C40" BorderBrush="#66516B" BorderThickness="1" CornerRadius="6" Padding="9,2">
+                                        <TextBlock Text="Ctrl + Alt + F12" FontSize="13" Foreground="#FFB8D7"/>
+                                    </Border>
+                                    <TextBlock Text="游戏中暂停或恢复" VerticalAlignment="Center" Margin="10,0,0,0" Style="{StaticResource Hint}"/>
+                                </StackPanel>
                                 <Button x:Name="LiveHintAction" Margin="0,10,0,0" Visibility="Collapsed"
                                         HorizontalAlignment="Left" Style="{StaticResource PrimaryButton}"
                                         Height="30" Padding="14,0" FontSize="12.5"
