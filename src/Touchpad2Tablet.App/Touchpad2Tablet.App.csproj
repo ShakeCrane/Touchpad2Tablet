@@ -16,6 +16,7 @@
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="../../tools/install-virtual-tablet.ps1" LogicalName="TabletSetupScript" />
+    <Resource Include="Assets/T2TText.ttf" />
     <Resource Include="Assets/T2TSong.ttf" />
     <Resource Include="..\..\assets\icon.png" Link="Assets\icon.png" />
   </ItemGroup>

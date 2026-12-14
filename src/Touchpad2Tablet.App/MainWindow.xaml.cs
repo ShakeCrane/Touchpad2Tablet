@@ -1053,21 +1053,24 @@ public partial class MainWindow : Window
 
         CurrentForegroundText.Text = _foregroundIsSelf
             ? _lastExternalForegroundApplication is null
-                ? "Touchpad2Tablet 设置窗口（当前不匹配任何应用规则）"
-                : $"Touchpad2Tablet 设置窗口 · 上一个程序：{_lastExternalForegroundApplication.DisplayName}"
+                ? "Touchpad 2 Tablet 设置窗口（当前不匹配任何应用规则）"
+                : $"Touchpad 2 Tablet 设置窗口 · 上一个程序：{_lastExternalForegroundApplication.DisplayName}"
             : _foregroundApplication is null
-                ? (_foregroundIsSelf ? "Touchpad2Tablet窗口（按设计不采集）" : "未识别到前台程序")
+                ? (_foregroundIsSelf ? "Touchpad 2 Tablet 窗口（按设计不采集）" : "未识别到前台程序")
                 : $"{_foregroundApplication.DisplayName} · {_foregroundApplication.ExecutablePath ?? "路径不可读"}";
 
         var mappingPaused = !TouchpadControl.Enabled;
         ResumeModeButton.Visibility = mappingPaused ? Visibility.Visible : Visibility.Collapsed;
         ResumeModeButton.Content = $"恢复{mode}";
         var hasOutput = _tablet is { IsRunning: true } || _vmultiOutput is not null;
+        var waiting = !_serviceActive && _settings.ActivationMode == ActivationPolicy.Whitelist
+            && _settings.WhitelistApplications.Count > 0 && !_sessionSuspended && !_deviceRemoved && SelectedDevice != null;
         StatusBadge.Text = mappingPaused ? "临时关闭"
-            : !_serviceActive ? "已暂停"
+            : waiting ? "等待游戏" : !_serviceActive ? "已暂停"
             : hasOutput ? "工作中" : "仅预览";
         StatusDot.Fill = _serviceActive && !mappingPaused && hasOutput ? OkDotBrush : PauseDotBrush;
-        HeaderReasonText.Text = DescribeActivationReason();
+        HeaderReasonText.Text = mappingPaused ? "恢复后沿用上次的模式" : waiting
+            ? "仅在名单中的游戏里启用" : DescribeActivationReason();
         UpdateTrayPauseItem();
         UpdateTrayTooltip();
         ExpireFooterStatus();
@@ -1146,7 +1149,7 @@ public partial class MainWindow : Window
         {
             // "未识别" next to a body that says "你正看着这个窗口" reads like two different problems.
             if (_foregroundIsSelf)
-                return whitelist ? "白名单模式 · Touchpad2Tablet窗口在前台" : "黑名单模式 · Touchpad2Tablet窗口在前台";
+                return whitelist ? "白名单模式 · Touchpad 2 Tablet 窗口在前台" : "黑名单模式 · Touchpad 2 Tablet 窗口在前台";
 
             return whitelist ? "白名单模式 · 未识别前台程序" : "黑名单模式 · 未识别前台程序";
         }
@@ -3670,6 +3673,8 @@ public partial class MainWindow : Window
         var text = !prefixNeeded
             ? message
             : severity == DiagnosticAnalyzer.High ? "需要处理：" + message : "注意：" + message;
+        GameShortcutHint.Visibility = text == WaitingForGame && _pauseShortcut != false
+            ? Visibility.Visible : Visibility.Collapsed;
         if (LiveHintText.Text != text)
             LiveHintText.Text = text;
 
@@ -4819,6 +4824,8 @@ public partial class MainWindow : Window
     private const string BrowseGame = "browse-game";
     private const string PreparePen = "prepare-pen";
 
+    private const string WaitingForGame = "打开名单中的游戏，单指移动即可定位。";
+
     private FirstStepAdvice CurrentFirstStep()
     {
         if (!TouchpadControl.Enabled)
@@ -4831,7 +4838,7 @@ public partial class MainWindow : Window
             step = new FirstStepAdvice("打开名单中的游戏即可定位。", null, null, false);
         if (!step.Blocking && !_serviceActive && !_testListening && TouchpadControl.Enabled
             && _settings.ActivationMode == ActivationPolicy.Whitelist && _settings.WhitelistApplications.Count > 0)
-            step = new FirstStepAdvice("打开名单中的游戏即可定位。Ctrl+Alt+F12 暂停或恢复。", null, null, false);
+            step = new FirstStepAdvice(WaitingForGame, null, null, false);
         if (!step.Blocking && !_serviceActive && !_testListening && _recentCapture is { } recent
             && recent.Device == SelectedDevice && recent.Facts.ActivationMode == _settings.ActivationMode
             && Environment.TickCount64 - recent.Time < 120_000 && TouchpadControl.Enabled)

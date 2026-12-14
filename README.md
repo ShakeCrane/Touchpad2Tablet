@@ -1,4 +1,4 @@
-# Touchpad2Tablet
+# Touchpad 2 Tablet
 
 把笔记本的 **Windows Precision Touchpad**（触摸板）变成真正可用的**绝对坐标**输入——也就是"落点直接对应屏幕上某个位置"，而不是触摸板那种相对滑动。
 
@@ -133,7 +133,7 @@ powershell -ExecutionPolicy Bypass -File tools\install-app.ps1 -Purge     # 连�
 
 ### 第一次打开会看到什么
 
-- **默认就是虚拟数位板后端**（lazer 的 Tablet 设置因此开箱可用）；
+- **默认跟随游戏选择输出**。osu! lazer 使用虚拟数位板，其他游戏优先使用虚拟笔。
 - 如果驱动还没装，「开始」页顶部会出现橙色提示条，点「安装驱动」即可（一次 UAC）；或改用 VMulti——它同样需要一次 vmulti 驱动安装，界面内可一键完成；
 - 白名单已内置 `osu!.exe`、`osu!lazer.exe`、`osu-lazer.exe`——**只有这些程序在前台时才会输出**；
 - 想一键回到推荐配置：「游戏名单」页的「应用推荐设置」。

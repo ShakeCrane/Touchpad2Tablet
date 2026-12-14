@@ -57,7 +57,7 @@ public class TrayPauseTests
         var source = Window();
 
         // called from the activation status update, not only from the click handler
-        Assert.True(source.Contains("HeaderReasonText.Text = DescribeActivationReason();\n        UpdateTrayPauseItem();",
+        Assert.True(source.Contains("DescribeActivationReason();\n        UpdateTrayPauseItem();",
                 StringComparison.Ordinal)
             || source.Contains("DescribeActivationReason();\r\n        UpdateTrayPauseItem();", StringComparison.Ordinal),
             "the tray caption is not refreshed with the activation state");

@@ -1,4 +1,4 @@
-# Touchpad2Tablet
+# Touchpad 2 Tablet
 
 Turn a laptop's **Windows Precision Touchpad** into a real **absolute-coordinate pen tablet**.
 
