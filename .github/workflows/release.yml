@@ -77,6 +77,7 @@ jobs:
           $setup = Get-ChildItem installer-output -Filter '*-setup.exe' | Select-Object -First 1
           if (-not $setup) { throw 'the installer was not produced' }
           $hash = (Get-FileHash $setup.FullName -Algorithm SHA256).Hash
+          "SETUP_SHA256=$hash" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           Write-Host ("Created {0} ({1:N1} MB, sha256 {2})" -f $setup.Name, ($setup.Length / 1MB), $hash)
 
       - name: Explain the two assets on the release page
@@ -88,7 +89,7 @@ jobs:
           **Which file do I download?**
 
           - `Touchpad2Tablet-*-setup.exe` — the installer. Recommended: it installs into your user folder, adds a
-            Start-menu entry and an uninstaller, and offers to install the pen driver in the same wizard.
+            Start-menu entry and an uninstaller, and prepares both game drivers when the recommended task is selected.
           - `Touchpad2Tablet-*-win-x64.zip` — portable. Unpack and run. Unpacking does not install the pen driver, so
             the first screen will ask for it.
 
@@ -98,6 +99,7 @@ jobs:
 
           '@
           $notes = Get-Content release-package/RELEASE-NOTES.md -Raw
+          $notes += "`n`nSHA-256`n`n- Installer $env:SETUP_SHA256`n- ZIP $env:ASSET_SHA256`n"
           Set-Content release-package/RELEASE-NOTES.md -Value ($header + $notes) -NoNewline -Encoding utf8
 
       - name: Create GitHub Release

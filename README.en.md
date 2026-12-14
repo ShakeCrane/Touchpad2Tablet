@@ -17,7 +17,7 @@ external tablet are completely unaffected.
 
 | | |
 |---|---|
-| Version | **v1.16.0** (installer plus the virtual tablet backend; see the release page) |
+| Version | **v1.17.0** (installer plus the virtual tablet backend; see the release page) |
 | Platform | Windows 10 / 11 x64 (verified on Windows 11 26200) |
 | Distribution | Single self-contained exe; no .NET install; no admin rights for normal use |
 | Licence | **MIT**, free and open source; third-party notices in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
@@ -51,13 +51,13 @@ Activation rules (always on / whitelist / blacklist / always off)
 | Backend | Use it when | What you get | Cost |
 |---|---|---|---|
 | **VMulti pen** | no USB/IP driver, but a signed `vmulti` driver is still needed once (one admin prompt) | Absolute pen input; osu!stable and lazer both receive it; no drag in menus | lazer's Tablet settings stay empty (it only accepts devices from its embedded OTD list) |
-| **Virtual tablet** (USB/IP, default) | per-area mapping, rotation and pressure thresholds in lazer | lazer detects it as `Waltop Slim Tablet 5.8"` and its Tablet page works | signed USB/IP driver plus one admin prompt |
+| **Virtual tablet** (USB/IP) | per-area mapping, rotation and pressure thresholds in lazer | lazer detects it as `Waltop Slim Tablet 5.8"` and its Tablet page works | signed USB/IP driver plus one admin prompt |
   **This is not an anti-cheat bypass**: the app only reads HID reports from your touchpad and emits
   standard pen input; it does not read game memory, inject into processes, or modify game files.
 
-**Do I need to install a driver?** Yes, once: the default backend (virtual tablet) needs a signed
+**Do I need to install a driver?** Yes, once: the virtual tablet needs a signed
 driver, and so does the pen backend. If it is missing, the first page shows an orange note with an
-"install driver" button - one UAC prompt, no reboot. Without either driver the app still reads the
+"install driver" button - Windows may request elevation and a restart. Without either driver the app still reads the
 touchpad and shows contacts; it just cannot output a pen.
 
 Only one backend runs at a time, and only while the app is active: deactivation lifts the pen and
@@ -92,11 +92,12 @@ unmounts the virtual device immediately.
 ## Screens
 
 Dark, card-based, organised around one question: what is happening right now (working or not, why,
-which backend, which device). There are four pages:
+which backend, which device). There are five pages:
 
 | Page | What it holds |
 |---|---|
-| Start | the current state, the one thing to do next, the device list, and the touch test |
+| Start | activation modes, input check and a prefilled GitHub issue draft |
+| Games | lists and per-game output overrides. Fresh profiles use the virtual pen except for osu! lazer, which uses the virtual tablet |
 | Feel | mapping area with live preview, alignment presets, click behaviour, pen pressure |
 | Advanced | backend choice, activation rules, native-mouse filter, hotkey, autostart |
 | Diagnostics | touch canvas, check results, and the JSON report |
@@ -137,9 +138,9 @@ One admin step installs a signed USB/IP client driver
 powershell -ExecutionPolicy Bypass -File tools\install-virtual-tablet.ps1
 ```
 
-The script resolves the latest release (falling back to a pinned version), verifies its SHA256 and Authenticode signature, then
+The script downloads a pinned release, verifies its SHA256 and Authenticode signature, then
 installs silently. It does **not** disable Secure Boot, memory integrity, driver signature enforcement
-or enable test signing. Afterwards switch the backend to "virtual tablet" on the output page.
+or enable test signing. New profiles choose the output automatically.
 Uninstall with the same script plus `-Uninstall`.
 
 ### Build from source
@@ -203,6 +204,7 @@ Which claims are **measured**, which are only **code level**, and which were **w
 
 | Flag | What it does | When to use it |
 |---|---|---|
+| `--prepare-pen` | Check and install the virtual pen if missing, skipping conflicting drivers | Used by the setup wizard when automatic preparation is selected |
 | `--safe` | Ignores the mapping and click settings for this session, uses only the whitelist and the virtual pen, and never writes the profile back | The pointer misbehaves after a settings change |
 | `--trace-reports` | Writes every report sent to the virtual tablet to the log (roughly 20 per second) | Working out why the position is off while the game is open |
 | `--probe` | Runs one device probe, writes `Reports\device-probe.json`, and exits without opening a window | Attach that file to an issue |
