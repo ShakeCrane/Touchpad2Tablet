@@ -89,6 +89,32 @@ public class GameDriverAdviceTests
         Assert.Contains("USB/IP=unresponsive", Draft(last));
     }
 
+    [Theory]
+    [InlineData("inari.exe", "C:/A/Inari.exe", "tablet")]
+    [InlineData("osu-lazer", "D:/B/osu-lazer.exe", "vmulti")]
+    public void RememberedPathStillAppliesThroughNameRules(string name, string file, string backend)
+    {
+        var key = RecommendedSettings.ProfileKey(file);
+        var map = new Dictionary<string, string> { [key] = backend };
+        Assert.Equal(new DriverNeeds(true, true), RecommendedSettings.DriversForGames([name], map));
+        Assert.Equal(new DriverNeeds(false, false), RecommendedSettings.DriversForGames([], map));
+        Assert.Equal(new DriverNeeds(true, false), RecommendedSettings.DriversForGames(["other.exe"], map));
+        Assert.Equal(new DriverNeeds(true, false), RecommendedSettings.DriversForGames(["D:/Other/Inari.exe"], map));
+        map.Clear();
+        Assert.NotEqual(new DriverNeeds(true, true), RecommendedSettings.DriversForGames([name], map));
+    }
+
+    [Fact]
+    public void NewInputFailuresSupersedeLastGame()
+    {
+        var now = Waiting("inari.exe") with { PenDriver = "ready" };
+        var last = now with { WaitingForGames = null, OutputBackend = "vmulti", EffectiveBackend = "vmulti",
+            ServiceActive = true, Capturing = true, OutputConnected = true, PenWrites = 60 };
+        Assert.False(IssueDraft.CanUsePrevious(now with { LastInputError = "new" }, last, true));
+        Assert.True(IssueDraft.CanUsePrevious(now with { LastInputError = "same" }, last with { LastInputError = "same" }, true));
+        Assert.False(IssueDraft.CanUsePrevious(now with { ReceiverStartupError = "new" }, last, true));
+    }
+
     [Fact]
     public void RecentCaptureIsKeptOnlyWhileRelevant()
     {

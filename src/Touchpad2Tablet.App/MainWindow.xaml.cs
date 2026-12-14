@@ -2994,6 +2994,7 @@ public partial class MainWindow : Window
         }
 
         _testListening = !_testListening;
+        if (_testListening) _recentCapture = null;
         AppLog.Write(_testListening ? "touch test: listening (preview only)" : "touch test: stopped");
 
         if (_testListening)
@@ -4580,7 +4581,8 @@ public partial class MainWindow : Window
             ["inari"] = new("inari", "INARI", "INARI")
         };
         var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        foreach (var entry in _settings.WhitelistApplications)
+        var entries = _settings.WhitelistApplications;
+        foreach (var entry in entries.Concat(RecommendedSettings.RememberedPaths(entries, _settings.GameOutputs)))
         {
             var key = RecommendedSettings.ProfileKey(entry);
             if (string.IsNullOrEmpty(key) || choices.ContainsKey(key)) continue;
