@@ -352,7 +352,7 @@ public partial class MainWindow : Window
     private void InitializeTray()
     {
         var menu = new Forms.ContextMenuStrip();
-        menu.Items.Add("打开 Touchpad2Tablet", null, (_, _) => Dispatcher.BeginInvoke(new Action(ShowFromTray)));
+        menu.Items.Add("打开主界面", null, (_, _) => Dispatcher.BeginInvoke(new Action(ShowFromTray)));
 
         var modeMenu = new Forms.ToolStripMenuItem("运行模式");
         AddTrayMode(modeMenu, ActivationPolicy.AlwaysOn, "总是开启");

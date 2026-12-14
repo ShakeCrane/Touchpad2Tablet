@@ -15,7 +15,7 @@ options = subset.Options()
 options.layout_features = []
 options.name_IDs = [0, 1, 2, 3, 4, 5, 6, 13, 14]
 sub = subset.Subsetter(options=options)
-sub.populate(unicodes=chars | {32})
+sub.populate(unicodes=chars | set(range(32, 127)))
 sub.subset(font)
 instantiateVariableFont(font, {"wght": 550}, inplace=True)
 for record in font["name"].names:
