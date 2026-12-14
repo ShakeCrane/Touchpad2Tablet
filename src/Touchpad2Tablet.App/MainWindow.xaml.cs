@@ -755,6 +755,7 @@ public partial class MainWindow : Window
 
         RecoverRemovedDeviceIfAny();
         EvaluateActivationState();
+        RecoverOutputIfDue();
         UpdateIndicator();
         if (_recentCapture is { } previous && Environment.TickCount64 - previous.Time >= 120_000)
         {
@@ -1011,6 +1012,35 @@ public partial class MainWindow : Window
         }
 
         UpdateActivationStatus();
+    }
+
+    // The activation timer runs even when a failed open stopped the receiver and its statistics timer.
+    private void RecoverOutputIfDue()
+    {
+        if (!CanPublish || _deviceRemoved || _tabletStartInFlight || _preparingPen || _preparingTablet) return;
+        if (CheckTabletAttachment() || (_tabletRetryAtMs == 0 && _penProbeAtMs == 0)) return;
+
+        var recovery = OutputRecovery.Choose(CanPublish, _vmultiOutput != null || _tablet is { IsRunning: true },
+            PreferredBackend == "tablet", MonotonicClock.IsDue(_tabletRetryAtMs),
+            MonotonicClock.IsDue(_penProbeAtMs), _diagnoseUntil != null);
+        if (recovery == RecoveryStep.RetryTablet)
+        {
+            _tabletRetryAtMs = 0;
+            _vmultiReconnectRequired = false;
+            _receiverRetryAfterMs = 0;
+            AppLog.Write("no working output; retrying the virtual tablet backend");
+            if (_receiver != null) StopCapture();
+            _effectiveBackendOverride = null;
+            NotifyBackendOverrideChanged();
+            StartBackgroundCapture();
+            UpdateActivationStatus();
+            return;
+        }
+        if (recovery == RecoveryStep.ProbePen)
+        {
+            _penProbeAtMs = MonotonicClock.Deadline(15_000);
+            RefreshVMultiStatus(recover: true);
+        }
     }
 
     private void UpdateActivationStatus()
@@ -2326,15 +2356,17 @@ public partial class MainWindow : Window
                     AppLog.Write($"output: retrying the VMulti device automatically ({_vmultiAutoRetries}/{MaxVMultiAutoRetries})");
                 }
 
-                if (!VMultiOutputDevice.TryOpen(out _vmultiOutput, out outputMessage)
-                    && _vmultiAutoRetries < MaxVMultiAutoRetries && EffectiveBackend == "vmulti")
+                if (!VMultiOutputDevice.TryOpen(out _vmultiOutput, out outputMessage))
                 {
-                    if (_outputFault == OutputFault.None) _outputFault = OutputFault.PenOpen;
-                    _vmultiReconnectRequired = true;
-                    _receiverRetryAfterMs = MonotonicClock.Deadline(1000 << _vmultiAutoRetries);
-                    FooterStatus.Text = "正在等待虚拟笔就绪，将自动重连。";
-                    _statsTimer.Stop();
-                    return;
+                    _outputFault = OutputFault.PenOpen;
+                    if (_vmultiAutoRetries < MaxVMultiAutoRetries && EffectiveBackend == "vmulti")
+                    {
+                        _vmultiReconnectRequired = true;
+                        _receiverRetryAfterMs = MonotonicClock.Deadline(1000 << _vmultiAutoRetries);
+                        FooterStatus.Text = "正在等待虚拟笔就绪，将自动重连。";
+                        _statsTimer.Stop();
+                        return;
+                    }
                 }
             }
 
@@ -3304,27 +3336,6 @@ public partial class MainWindow : Window
         }
 
         CheckStaleContact();
-        if (CheckTabletAttachment()) return;
-
-        var recovery = OutputRecovery.Choose(CanPublish, _vmultiOutput != null || _tablet is { IsRunning: true },
-            PreferredBackend == "tablet", MonotonicClock.IsDue(_tabletRetryAtMs),
-            MonotonicClock.IsDue(_penProbeAtMs), _diagnoseUntil != null);
-        if (recovery == RecoveryStep.RetryTablet)
-        {
-            _tabletRetryAtMs = 0;
-            _vmultiReconnectRequired = false;
-            _receiverRetryAfterMs = 0;
-            AppLog.Write("no working output; retrying the virtual tablet backend");
-            StopCapture();
-            EvaluateActivationState();
-            return;
-        }
-        if (recovery == RecoveryStep.ProbePen)
-        {
-            _penProbeAtMs = MonotonicClock.Deadline(15_000);
-            RefreshVMultiStatus(recover: true);
-        }
-
         var frames = Interlocked.Read(ref _frameCount);
         var penWrites = Interlocked.Read(ref _penWrites);
         if (penWrites > 0 && _vmultiOutput is not null)

@@ -15,6 +15,7 @@ public static class IssueDraft
         if (facts.EffectiveBackend == "vmulti" && !facts.OutputConnected
             && facts.PenDriver is "missing" or "conflict" or "unavailable")
             return "pen-" + facts.PenDriver;
+        if (facts.OutputFailure == Input.OutputFault.PenOpen && !facts.OutputConnected) return "pen-open";
         if (facts.OutputBackend == "tablet" && facts.UsbIpUnresponsive) return "driver-unresponsive";
         if (facts.OutputBackend == "tablet" && !facts.UsbIpClientFound) return "tablet-driver";
         if (observation is { Severity: DiagnosticAnalyzer.High or DiagnosticAnalyzer.Medium })

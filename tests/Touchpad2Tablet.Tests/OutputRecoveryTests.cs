@@ -23,6 +23,7 @@ public sealed class OutputRecoveryTests
     [InlineData(OutputFault.TabletDetached, true)]
     [InlineData(OutputFault.TabletAttach, true)]
     [InlineData(OutputFault.PenWrite, true)]
+    [InlineData(OutputFault.PenOpen, true)]
     [InlineData((OutputFault)99, false)]
     public void ShareOnlyKnownFailureStages(OutputFault stage, bool expected)
     {
@@ -33,6 +34,7 @@ public sealed class OutputRecoveryTests
             facts, false, false, code));
         Assert.Equal(expected, draft.Contains("lastOutputFault="));
         if (expected) Assert.Contains("lastOutputFault=" + stage, draft);
+        if (stage == OutputFault.PenOpen) Assert.Equal("pen-open", code);
         if (stage == OutputFault.PenWrite) Assert.Equal("pen-write", code);
         Assert.DoesNotContain("PRIVATE", draft);
     }
