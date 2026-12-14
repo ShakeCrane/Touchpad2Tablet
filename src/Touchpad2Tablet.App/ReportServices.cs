@@ -51,7 +51,7 @@ internal static class DiagnosticReportService
     public static (string Json, string FilePath) Generate(
         AppSettings settings,
         IReadOnlyCollection<TouchpadDevice> devices,
-        DiagnosticRuntime? runtime = null,
+        DiagnosticRuntime runtime,
         byte[]? firstRawReport = null,
         ContactReport? contactReport = null,
         IReadOnlyList<DiagnosticFinding>? verdict = null,
@@ -203,7 +203,7 @@ internal static class DiagnosticReportService
                 usbipUnresponsive = VirtualTabletBackend.DriverUnresponsive,
                 // The page says "白名单未命中：<exe>" and "白名单是空的"; without these the report cannot.
                 whitelistCount = (settings.WhitelistApplications ?? new List<string>()).Count,
-                monitorCount = runtime?.MonitorCount ?? 0
+                monitorCount = runtime.MonitorCount
             },
             // One word first: per-item verdicts alone make "nothing is wrong" look like "many notes".
             status = DiagnosticAnalyzer.OverallStatus(verdict ?? Array.Empty<DiagnosticFinding>()),
