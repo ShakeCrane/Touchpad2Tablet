@@ -12,7 +12,7 @@ namespace Touchpad2Tablet.Core.Input;
 public static class RecommendedSettings
 {
     /// <summary>The programs an osu! player is likely to run.</summary>
-    public static IReadOnlyList<string> Whitelist { get; } = new[] { "osu!.exe", "osu!lazer.exe", "osu-lazer.exe" };
+    public static IReadOnlyList<string> Whitelist { get; } = new[] { "osu!.exe", "osu!lazer.exe", "osu-lazer.exe", "estella.exe" };
 
     public const double AreaLeft = 0;
     public const double AreaTop = 0;
