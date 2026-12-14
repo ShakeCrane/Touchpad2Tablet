@@ -251,6 +251,11 @@ internal static class FramePipelineProbe
 
     private static TouchFrame? BuildAndDecode(
         TouchpadDevice device, double nx, double ny, byte reportId, bool hasConfidence,
+        ushort countLink, out string note) => TouchpadNative.Decode(device,
+            BuildInput(device, nx, ny, reportId, hasConfidence, countLink, out note));
+
+    internal static byte[] BuildInput(
+        TouchpadDevice device, double nx, double ny, byte reportId, bool hasConfidence,
         ushort countLink, out string note)
     {
         var slot = device.Axes.First(a => a.Usage == 0x30);
@@ -275,7 +280,7 @@ internal static class FramePipelineProbe
             ok = false;
 
         note = ok ? "ok" : "hidp set failed";
-        return TouchpadNative.Decode(device, report);
+        return report;
     }
 
     private static bool Set(

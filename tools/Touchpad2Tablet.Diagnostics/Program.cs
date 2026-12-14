@@ -18,6 +18,7 @@ internal static class Program
         {
             return command switch
             {
+                "ptp-bench" => DecodeBenchmark.Run(),
                 "ptp-selftest" => CheckTouchpads(),
                 "list" => List(args.Skip(1).ToArray()),
                 "descriptor" => Descriptor(args.Skip(1).ToArray()),
@@ -78,6 +79,7 @@ internal static class Program
             """
             Touchpad2Tablet.Diagnostics - HID evidence probe
 
+              ptp-bench            time synthetic in-memory HID decoding, no output device required
               ptp-selftest         verify each Precision Touchpad descriptor using in-memory input reports
               list [filter]        list every present HID collection with its real caps
               descriptor <filter>  hex dump the report descriptor of matching collections

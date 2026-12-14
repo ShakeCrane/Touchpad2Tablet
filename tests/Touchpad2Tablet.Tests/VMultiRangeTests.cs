@@ -12,7 +12,7 @@ public class VMultiRangeTests
         public bool Fail;
         public bool TryWriteReport(byte[] report, out int bytes, out string error)
         {
-            Reports.Add(report);
+            Reports.Add((byte[])report.Clone());
             bytes = Fail ? 0 : report.Length;
             error = Fail ? "simulated disconnect" : "";
             return !Fail;
@@ -41,6 +41,20 @@ public class VMultiRangeTests
         Assert.Equal(channel.Reports[0], channel.Reports[2]);
         pen.Disconnect();
         Assert.Equal(4, channel.Reports.Count);
+    }
+
+    [Fact]
+    public void PressureAndTiltCanChangeWithoutMovement()
+    {
+        var channel = new Channel();
+        using var pen = Open(channel);
+        pen.SendPen(0, 1, true, 100);
+        pen.SendPen(0, 1, true, 200);
+        pen.SendPen(0, 1, true, 200, -10, 9);
+        Assert.Equal(3, channel.Reports.Count);
+        Assert.Equal(VMultiProtocol.BuildPenReport(0, 32767, true, 200, -10, 9), channel.Reports[2]);
+        pen.Release();
+        Assert.Equal(VMultiProtocol.BuildPenReleaseReport(0, 32767), channel.Reports[3]);
     }
 
     [Fact]

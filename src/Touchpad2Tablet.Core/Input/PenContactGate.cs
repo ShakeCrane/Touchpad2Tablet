@@ -28,13 +28,16 @@ public enum PenContactAction
 public static class PenContactGate
 {
     public static PenContactAction Decide(uint? boundContactId, IReadOnlyList<uint> contactIds, bool afterMultiTouch)
+        => Decide(boundContactId, contactIds.Count, contactIds.Count == 1 ? contactIds[0] : 0, afterMultiTouch);
+
+    public static PenContactAction Decide(uint? boundContactId, int count, uint singleId, bool afterMultiTouch)
     {
-        if (contactIds.Count == 0)
+        if (count == 0)
             return PenContactAction.Lift;
 
         // More than one contact: the pen is not allowed to stay pressed, and the binding is forgotten - the next
         // press must come from a clean single finger rather than from whichever finger happens to remain.
-        if (contactIds.Count > 1)
+        if (count > 1)
             return PenContactAction.Lift;
 
         if (afterMultiTouch)
@@ -43,6 +46,6 @@ public static class PenContactGate
         if (boundContactId is null)
             return PenContactAction.Press;
 
-        return boundContactId.Value == contactIds[0] ? PenContactAction.Press : PenContactAction.Hover;
+        return boundContactId.Value == singleId ? PenContactAction.Press : PenContactAction.Hover;
     }
 }
