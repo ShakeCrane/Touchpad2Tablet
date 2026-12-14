@@ -13,11 +13,13 @@ external tablet are completely unaffected.
 
 ---
 
+Fresh profiles target osu! stable, osu! lazer, INARI and Estella. Add other games once from Home. Automatic output uses the virtual tablet for lazer and the virtual pen elsewhere. The indicator shows status and **Ctrl+Alt+F12** (pause/resume) during capture. Drag to reposition or click to open Home. Use the tray if the shortcut is busy. Exclusive fullscreen may hide the indicator.
+
 ## Status
 
 | | |
 |---|---|
-| Version | **v1.17.1** (installer plus the virtual tablet backend; see the release page) |
+| Version | **v1.18.0** (installer plus the virtual tablet backend; see the release page) |
 | Platform | Windows 10 / 11 x64 (verified on Windows 11 26200) |
 | Distribution | Single self-contained exe; no .NET install; no admin rights for normal use |
 | Licence | **MIT**, free and open source; third-party notices in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) |
