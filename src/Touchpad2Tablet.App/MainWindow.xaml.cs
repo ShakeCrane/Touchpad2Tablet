@@ -811,6 +811,8 @@ public partial class MainWindow : Window
             else
                 _deactivationRequestedAtUtc = DateTimeOffset.UtcNow;
 
+            if (!shouldBeActive && !_testListening && _receiver is not null)
+                _recentCapture = (Environment.TickCount64, SelectedDevice, BuildLiveFacts(), VirtualTabletBackend.DriverUnresponsive);
             _serviceActive = shouldBeActive;
             _receiverStartFailed = false;
             _receiverRetryAfterMs = 0;
@@ -4182,20 +4184,33 @@ public partial class MainWindow : Window
         }
     }
 
+    private (long Time, TouchpadDevice? Device, DiagnosticFacts Facts, bool Repair)? _recentCapture;
+
+    private void ManageGames_Click(object sender, RoutedEventArgs e) => GamesTab.IsSelected = true;
+
     private void SubmitReport_Click(object sender, RoutedEventArgs e)
     {
-        if (string.IsNullOrWhiteSpace(_reportJson))
-            GenerateReport_Click(sender, e);
-
         try
         {
-            var url = ReportSubmissionService.BuildIssueUrl(_devices);
+            var facts = BuildLiveFacts();
+            var repair = VirtualTabletBackend.DriverUnresponsive;
+            var previous = false;
+            if (!facts.Capturing && _recentCapture is { } last && Environment.TickCount64 - last.Time < 120_000
+                && last.Device == SelectedDevice && last.Facts.ActivationMode == facts.ActivationMode
+                && last.Facts.OutputBackend == facts.OutputBackend && last.Repair == repair
+                && last.Facts.UsbIpClientFound == facts.UsbIpClientFound && !facts.EmergencyPaused)
+            {
+                facts = last.Facts;
+                previous = true;
+            }
+            var code = RecentDiagnoseFinding()?.Code ?? DiagnosticAnalyzer.TopForHint(DiagnosticAnalyzer.Analyze(facts))?.Code;
+            var url = ReportSubmissionService.BuildIssueUrl(SelectedDevice, facts, previous, repair, code);
             Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
-            FooterStatus.Text = "已打开 GitHub 报告页面。请检查内容，并手动附加本地 JSON 报告后提交。";
+            FooterStatus.Text = "已打开 GitHub 草稿。请补充游戏、操作和现象，核对后提交。";
         }
         catch (Exception ex)
         {
-            FooterStatus.Text = "无法打开 GitHub 报告页面：" + ex.Message;
+            FooterStatus.Text = "无法打开 GitHub 草稿：" + LogSafeException.Describe(ex);
         }
     }
 
@@ -4428,7 +4443,7 @@ public partial class MainWindow : Window
                 }
 
                 VirtualTabletBackend.ForgetClientPath();
-                if (process.ExitCode != 0 || VirtualTabletBackend.ClientPath is null)
+                if (process.ExitCode != 0)
                 {
                     FooterStatus.Text = process.ExitCode == 3010
                         ? "请保存工作并重启电脑，随后重新打开应用检查驱动。"
@@ -4438,9 +4453,14 @@ public partial class MainWindow : Window
                 }
 
                 VirtualTabletBackend.ClearDriverVerdict();
+                if (VirtualTabletBackend.ClientPath is null || VirtualTabletBackend.DriverUnresponsive)
+                {
+                    FooterStatus.Text = "未检测到驱动客户端，请重试或提交问题。";
+                    return;
+                }
                 _effectiveBackendOverride = null;
                 NotifyBackendOverrideChanged();
-                FooterStatus.Text = "驱动已就绪。切到游戏菜单，轻触触摸板试试。";
+                FooterStatus.Text = "驱动已就绪。切到 osu! 试一次，或在 Estella 菜单轻触触摸板。";
                 AppLog.Write("driver install finished: usbip client found");
 
                 UpdateDriverPrompt();

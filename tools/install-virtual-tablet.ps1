@@ -100,7 +100,7 @@ if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administra
     $arguments = @(
         '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`""
     )
-    if ($Repair) { $arguments += '-Repair' }
+    if ($Repair.IsPresent) { $arguments += '-Repair' }
     $child = Start-Process -FilePath (Get-Process -Id $PID).Path -Verb RunAs -ArgumentList $arguments -Wait -PassThru
     exit $child.ExitCode
 }
