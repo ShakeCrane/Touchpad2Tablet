@@ -40,7 +40,9 @@ public class ScaledDisplayTests
     {
         var xaml = Xaml();
 
-        Assert.DoesNotContain("HorizontalScrollBarVisibility=\"Disabled\"", xaml, StringComparison.Ordinal);
+        Assert.DoesNotContain("HorizontalScrollBarVisibility=\"Auto\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("Modes_SizeChanged", xaml);
+        Assert.Equal(4, xaml.Split("Columns_SizeChanged").Length - 1);
     }
 
     [Fact]

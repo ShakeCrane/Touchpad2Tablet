@@ -14,6 +14,29 @@ public static class RecommendedSettings
     /// <summary>The programs an osu! player is likely to run.</summary>
     public static IReadOnlyList<string> Whitelist { get; } = new[] { "osu!.exe", "osu!lazer.exe", "osu-lazer.exe", "estella.exe" };
 
+    public static string GameKey(string? process, string? path)
+    {
+        var name = (process ?? "").Trim().ToLowerInvariant();
+        if (name.EndsWith(".exe", System.StringComparison.Ordinal))
+            name = name[..^4];
+        return name switch
+        {
+            "osu!lazer" or "osu-lazer" => "osu-lazer",
+            "osu!" when path?.Contains("lazer", System.StringComparison.OrdinalIgnoreCase) == true => "osu-lazer",
+            "osu!" when Diagnostics.FirstStep.IsStable(process, path) => "osu-stable",
+            _ => name
+        };
+    }
+
+    public static bool NeedsVirtualPen(string? process, string? path,
+        IReadOnlyDictionary<string, string>? overrides = null)
+    {
+        var game = GameKey(process, path);
+        if (overrides != null && overrides.TryGetValue(game, out var backend) && backend is "vmulti" or "tablet")
+            return backend == "vmulti";
+        return game != "osu-lazer";
+    }
+
     public const double AreaLeft = 0;
     public const double AreaTop = 0;
     public const double AreaWidth = 100;

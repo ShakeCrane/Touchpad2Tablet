@@ -26,9 +26,9 @@ public class StatusLineHonestyTests
     {
         var source = Window();
 
-        Assert.Contains("_foregroundIsSelf\n                ? \"当前状态：已暂停（你正在看这个窗口，按设计不采集）\"",
+        Assert.Contains("_foregroundIsSelf\n                ? \"设置窗口中暂停采集\"",
             source.Replace("\r\n", "\n"), StringComparison.Ordinal);
-        Assert.Contains("\"当前状态：已暂停（当前没有采集）\"", source, StringComparison.Ordinal);
+        Assert.Contains("\"等待游戏进入前台\"", source, StringComparison.Ordinal);
     }
 
     [Fact]

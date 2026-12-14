@@ -71,6 +71,8 @@ internal sealed class AppSettings
     /// lazer's Tablet settings (area, rotation, pressure threshold) actually work. When the driver is not
     /// installed yet the app says so and offers to install it instead of silently doing nothing.
     /// </summary>
+    public Dictionary<string, string> GameOutputs { get; set; } = new();
+    public bool AutomaticGameOutput { get; set; }
     public string OutputBackend { get; set; } = "tablet";
 
     /// <summary>Where the pen is mapped: "all" (the whole desktop), "primary" or "index".</summary>
@@ -168,6 +170,7 @@ internal static class SettingsStore
 
             // Out of the box the virtual tablet is the intended backend. If its driver is missing the app
             // keeps the choice (so the UI can offer to install it) but says so loudly in the log.
+            settings.AutomaticGameOutput = true;
             settings.OutputBackend = "tablet";
             AppLog.Write(VirtualTabletBackend.ClientPath is not null
                 ? "first run: starting on the virtual tablet backend"
@@ -177,8 +180,10 @@ internal static class SettingsStore
             return settings;
         }
 
+        settings.GameOutputs ??= new();
         if (ForceSafeMode)
         {
+            settings.AutomaticGameOutput = false;
             var saved = $"{settings.AreaLeft:F0},{settings.AreaTop:F0} {settings.AreaWidth:F0}x{settings.AreaHeight:F0}"
                 + $" rot={settings.RotationDegrees:F0} inv={settings.InvertX}/{settings.InvertY}"
                 + $" tipDown={settings.TipDownOnContact} mode={settings.ActivationMode} backend={settings.OutputBackend}";

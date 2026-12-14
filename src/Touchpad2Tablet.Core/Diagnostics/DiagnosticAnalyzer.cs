@@ -10,6 +10,11 @@ namespace Touchpad2Tablet.Core.Diagnostics;
 /// </summary>
 public sealed record DiagnosticFacts
 {
+    public string Game { get; init; } = "";
+    public string Route { get; init; } = "";
+    public string PenDriver { get; init; } = "";
+    public int? ReportBytes { get; init; }
+    public bool TipEnabled { get; init; }
     public bool RegistrationAttempted { get; init; }
     public bool RegistrationSucceeded { get; init; }
     public int RegistrationWin32Error { get; init; }
