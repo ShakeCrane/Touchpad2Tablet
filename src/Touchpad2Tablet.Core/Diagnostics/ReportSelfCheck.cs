@@ -141,6 +141,9 @@ public static class ReportSelfCheck
             case "hotkey-unavailable":
                 return (!ReadBool(runtime, "hotkeyAvailable"), $"hotkeyAvailable={ReadBool(runtime, "hotkeyAvailable")}");
 
+            case "driver-unresponsive":
+                return (ReadBool(settings, "usbipUnresponsive"), "usbipUnresponsive must be true");
+
             case "driver-missing":
                 // The report has to show the client as missing, and the backend as the virtual tablet.
                 return (!ReadBool(settings, "usbipClientFound")

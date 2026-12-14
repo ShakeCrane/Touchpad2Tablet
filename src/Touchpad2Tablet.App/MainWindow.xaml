@@ -120,10 +120,10 @@
                         <Border x:Name="DriverPromptBox" Style="{StaticResource WarningBox}" Visibility="Collapsed"
                                 Margin="0,0,0,14">
                             <StackPanel>
-                                <TextBlock Text="还差一步：安装虚拟数位板驱动" FontWeight="SemiBold"
+                                <TextBlock x:Name="DriverPromptTitle" Text="还差一步：安装虚拟数位板驱动" FontWeight="SemiBold"
                                            Foreground="{StaticResource WarnInk}"/>
-                                <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0" TextWrapping="Wrap"
-                                               Text="两种驱动都缺失时，能看到触点，游戏里一点反应都没有。安装后可用 lazer 的数位板设置。软件不读游戏内存。"/>
+                                <TextBlock x:Name="DriverPromptDetail" Style="{StaticResource Hint}" Margin="0,6,0,0" TextWrapping="Wrap"
+                                               Text="缺少驱动时，可能能看到触点，游戏里一点反应都没有。软件不读游戏内存。"/>
                                 <DockPanel LastChildFill="False" Margin="0,12,0,0">
                                     <Button x:Name="InstallDriverButton" DockPanel.Dock="Left"
                                             Content="安装驱动" Style="{StaticResource PrimaryButton}"
@@ -193,7 +193,9 @@
                                 <Grid>
                                     <TextBlock x:Name="ActivationModeSummary" Text="当前模式：程序白名单"
                                                FontWeight="SemiBold" Foreground="{StaticResource Ink}"/>
-                                    <TextBlock x:Name="ActivationStateText" Text="当前状态：等待检测"
+                                    <Button x:Name="ResumeModeButton" Visibility="Collapsed" Click="ResumeMode_Click"
+                                            HorizontalAlignment="Right" Content="恢复映射"/>
+                                    <TextBlock IsHitTestVisible="False" x:Name="ActivationStateText" Text="当前状态：等待检测"
                                                HorizontalAlignment="Right"
                                                Foreground="{StaticResource Accent}" FontWeight="SemiBold"/>
                                 </Grid>
@@ -725,7 +727,7 @@
                                 <CheckBox x:Name="ShowIndicatorCheckBox" Content="游戏中显示悬浮状态和快捷键"
                                           Checked="IndicatorChanged" Unchecked="IndicatorChanged"/>
                                 <TextBlock Style="{StaticResource Hint}" Margin="28,6,0,0"
-                                           Text="Ctrl+Alt+F12 暂停或恢复定位。单击悬浮标打开主页，拖动可换位置。独占全屏可能不显示。"/>
+                                           Text="绿点显示正在使用的模式，灰点表示暂停，黄点表示等待。Ctrl+Alt+F12 暂停或恢复。单击打开主页，拖动可换位置。独占全屏可能不显示。"/>
                                 <Border Style="{StaticResource Divider}"/>
                                 <CheckBox x:Name="StartupCheckBox" Content="登录 Windows 时自动启动"
                                           Checked="StartupCheckBox_Changed" Unchecked="StartupCheckBox_Changed"/>

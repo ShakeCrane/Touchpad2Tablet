@@ -7,12 +7,14 @@ public static class IssueDraft
 {
     public static string Diagnosis(DiagnosticFacts facts, DiagnosticFinding? observation = null)
     {
+        if (facts.EmergencyPaused) return "emergency-paused";
         if (facts.DeviceRemoved) return "removed";
         if (facts.EnumerationRan && facts.DevicesAccepted == 0) return "no-touchpad";
         if (facts.RegistrationAttempted && !facts.RegistrationSucceeded) return "registration";
         if (facts.EffectiveBackend == "vmulti" && !facts.OutputConnected
             && facts.PenDriver is "missing" or "conflict" or "unavailable")
             return "pen-" + facts.PenDriver;
+        if (facts.OutputBackend == "tablet" && facts.UsbIpUnresponsive) return "driver-unresponsive";
         if (facts.OutputBackend == "tablet" && !facts.UsbIpClientFound) return "tablet-driver";
         if (observation is { Severity: DiagnosticAnalyzer.High or DiagnosticAnalyzer.Medium })
             return observation.Code;
@@ -40,13 +42,23 @@ public static class IssueDraft
             + $"T2T {version} | Windows build {build} | PTP {device} ({facts.DevicesAccepted})\n"
             + $"{(previous ? "Last capture" : "Current")} | {mode} | {route} | paused={facts.EmergencyPaused} | {output}->{effective} | connected={facts.OutputConnected}\n";
         if (output == "tablet")
-            body += $"USB/IP={(repair ? "unresponsive" : facts.UsbIpClientFound ? "found" : "missing")}\n";
+            body += $"USB/IP={(repair || facts.UsbIpUnresponsive ? "unresponsive" : facts.UsbIpClientFound ? "found" : "missing")}\n";
         if (effective == "vmulti" || route == "auto" && !facts.Capturing)
             body += $"VMulti={pen}\n";
         if (facts.DeviceRemoved)
             body += "Device removed\n";
         if (facts.DevicesAccepted == 0)
-            body += $"scan={facts.EnumerationRan} rejected={facts.DevicesRejected}\n";
+        {
+            var reason = facts.FirstRejectionReason switch
+            {
+                "no preparsed data" => "no-preparsed-data",
+                "RIDI_DEVICEINFO failed" => "device-info",
+                string r when r.StartsWith("no complete contact slots", StringComparison.Ordinal) => "incomplete-slots",
+                string r when r.StartsWith("这不是 Precision Touchpad", StringComparison.Ordinal) => "non-ptp",
+                _ => "unknown"
+            };
+            body += $"scan={facts.EnumerationRan} rejected={facts.DevicesRejected} reason={reason}\n";
+        }
         if (facts.RegistrationAttempted && !facts.RegistrationSucceeded)
             body += $"RawInput error={facts.RegistrationWin32Error}\n";
         if (facts.Capturing)

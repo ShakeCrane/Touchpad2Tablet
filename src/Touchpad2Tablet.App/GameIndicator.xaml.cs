@@ -78,11 +78,12 @@ internal partial class GameIndicator : Window
         Math.Clamp(x, _bounds.Left, _bounds.Left + TravelX),
         Math.Clamp(y, _bounds.Top, _bounds.Top + TravelY), 0, 0, 0x15); // no resize, reorder or activation
 
-    public void Present(nint game, double x, double y, bool paused, bool connected, bool? hotkey)
+    public void Present(nint game, double x, double y, bool paused, bool pen, bool tablet, bool? hotkey)
     {
-        StateLabel.Text = paused ? "暂停" : connected ? "开启" : "等待";
-        Dot.Fill = paused ? Brushes.Gold : connected ? Brushes.MediumSpringGreen : Brushes.LightSalmon;
-        KeyLabel.Text = hotkey switch { true => "Ctrl+Alt+F12", false => "快捷键占用", _ => "检查中" };
+        var connected = hotkey.HasValue && (pen || tablet);
+        StateLabel.Text = paused ? "暂停" : !connected ? "等待" : tablet ? "数位板" : "虚拟笔";
+        Dot.Fill = paused ? Brushes.LightGray : connected ? Brushes.MediumSpringGreen : Brushes.Gold;
+        KeyLabel.Text = hotkey switch { true => "Ctrl+Alt+F12", false => "快捷键占用", _ => "点击查看" };
         var bounds = Forms.Screen.FromHandle(game).Bounds;
         if (IsMouseCaptured || (IsVisible && _bounds == bounds)) return;
         _bounds = bounds;

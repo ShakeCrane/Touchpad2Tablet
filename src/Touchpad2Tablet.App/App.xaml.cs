@@ -265,7 +265,14 @@ public partial class App : System.Windows.Application
             var report = new
             {
                 status = "ok",
+                version = typeof(App).Assembly.GetName().Version?.ToString(),
+                windowsBuild = Environment.OSVersion.Version.Build,
                 detectedCount = devices.Count,
+                hidCount = TouchpadDiscovery.HidDevices,
+                rejectedCount = TouchpadDiscovery.HidDevices - TouchpadDiscovery.Accepted,
+                omitted = TouchpadDiscovery.RejectedNotListed,
+                rejectionReasons = TouchpadDiscovery.Rejected.GroupBy(r => r.Reason)
+                    .Select(group => new { reason = group.Key, count = group.Count() }).ToArray(),
                 devices = devices.Select(device => new
                 {
                     name = device.Name,
@@ -281,7 +288,7 @@ public partial class App : System.Windows.Application
         }
         catch (Exception ex)
         {
-            File.WriteAllText(path, JsonSerializer.Serialize(new { status = "error", error = ex.ToString() },
+            File.WriteAllText(path, JsonSerializer.Serialize(new { status = "error", error = ex.GetType().Name, code = ex.HResult },
                 new JsonSerializerOptions { WriteIndented = true }));
         }
         finally
