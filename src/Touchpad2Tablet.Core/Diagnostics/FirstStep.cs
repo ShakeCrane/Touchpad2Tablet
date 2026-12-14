@@ -48,7 +48,7 @@ public static class FirstStep
             return false;
 
         // Lazer installs into a folder whose name says so ("lazer" / "osulazer"); stable lives in "osu!\osu!.exe".
-        return !executablePath!.Contains("lazer", StringComparison.OrdinalIgnoreCase);
+        return !Input.RecommendedSettings.IsLazerPath(executablePath);
     }
 
     public static FirstStepAdvice Choose(
