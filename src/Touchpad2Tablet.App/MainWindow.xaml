@@ -7,8 +7,8 @@
         MinWidth="720" MinHeight="520"
         WindowStartupLocation="CenterScreen"
         Background="#12121B"
-        FontFamily="Segoe UI, Microsoft YaHei UI"
-        FontSize="12.5"
+        FontFamily="Segoe UI, pack://application:,,,/Assets/#T2T Song, Microsoft YaHei UI"
+        FontSize="13"
         Foreground="#F2F2F2"
         TextOptions.TextFormattingMode="Display"
         UseLayoutRounding="True">
@@ -17,6 +17,7 @@
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="Styles.xaml"/>
+                <ResourceDictionary Source="Assets/Wordmark.xaml"/>
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Window.Resources>
@@ -48,9 +49,10 @@
                 </Border>
 
                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                    <TextBlock Text="Touchpad2Tablet" FontSize="21" FontWeight="SemiBold" Foreground="#F2F2F2"/>
+                    <Path Data="{StaticResource Wordmark}" AutomationProperties.Name="Touchpad2Tablet"
+                          Fill="#FFF5F9" Height="25" Width="184" Stretch="Uniform" HorizontalAlignment="Left"/>
                     <TextBlock Text="触摸板 · 绝对定位"
-                               Margin="0,4,0,0" FontSize="12" Foreground="{StaticResource OnDarkMuted}"/>
+                               Margin="1,6,0,0" FontSize="13" Foreground="{StaticResource OnDarkMuted}"/>
                 </StackPanel>
 
                 <Border Grid.Column="2" Background="{StaticResource DarkPanel}"
@@ -207,7 +209,7 @@
                                     <StackPanel>
                                         <TextBlock Text="游戏里遇到问题？" Style="{StaticResource PageTitle}"/>
                                         <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,6,12,0"
-                                                   Text="在 GitHub 预填版本、设备编号和输入统计。核对后由你发布。"/>
+                                                   Text="在 GitHub 打开问题草稿，自动填入相关诊断信息。核对后由你发布。"/>
                                     </StackPanel>
                                 </DockPanel>
                                         <Button x:Name="DiagnoseNoInputButton" Margin="0,10,0,0" Visibility="Visible"

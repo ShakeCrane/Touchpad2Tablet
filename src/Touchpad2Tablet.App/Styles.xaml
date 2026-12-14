@@ -101,14 +101,14 @@
 
     <!-- ============================== Typography ============================== -->
     <Style x:Key="PageTitle" TargetType="TextBlock">
-        <Setter Property="FontSize" Value="16"/>
+        <Setter Property="FontSize" Value="18"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
         <Setter Property="Foreground" Value="{StaticResource Ink}"/>
         <Setter Property="TextOptions.TextFormattingMode" Value="Ideal"/>
     </Style>
 
     <Style x:Key="Title" TargetType="TextBlock">
-        <Setter Property="FontSize" Value="14"/>
+        <Setter Property="FontSize" Value="15"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
         <Setter Property="Foreground" Value="{StaticResource Ink}"/>
     </Style>
@@ -245,7 +245,7 @@
 
     <!-- ============================== Tabs ============================== -->
     <Style x:Key="TabLike" TargetType="TabItem">
-        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="FontSize" Value="14"/>
         <Setter Property="Foreground" Value="{StaticResource Muted}"/>
         <Setter Property="Padding" Value="18,15,18,13"/>
         <Setter Property="Margin" Value="0,0,4,0"/>

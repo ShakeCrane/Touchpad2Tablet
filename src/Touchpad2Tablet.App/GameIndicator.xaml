@@ -20,9 +20,9 @@
         </Border.Style>
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
             <Ellipse x:Name="Dot" Width="7" Height="7" VerticalAlignment="Center"/>
-            <TextBlock x:Name="StateLabel" Foreground="White" FontFamily="Microsoft YaHei UI"
-                       FontSize="11" Margin="4,0,6,0" VerticalAlignment="Center"/>
-            <TextBlock x:Name="KeyLabel" Foreground="#E2DEEF" FontFamily="Segoe UI"
+            <TextBlock x:Name="StateLabel" Foreground="White" FontFamily="pack://application:,,,/Assets/#T2T Song, Microsoft YaHei UI"
+                       FontSize="11.5" Margin="4,0,6,0" VerticalAlignment="Center"/>
+            <TextBlock x:Name="KeyLabel" Foreground="#E2DEEF" FontFamily="Segoe UI, pack://application:,,,/Assets/#T2T Song, Microsoft YaHei UI"
                        FontSize="10.5" VerticalAlignment="Center"/>
         </StackPanel>
     </Border>
