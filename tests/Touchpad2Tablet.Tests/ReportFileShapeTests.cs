@@ -26,7 +26,7 @@ public class ReportFileShapeTests
         var models = File.ReadAllText(Path.Combine(Root(), "src", "Touchpad2Tablet.App", "ReportModels.cs"));
 
         Assert.Contains("record DiagnosticRuntime", models, StringComparison.Ordinal);
-        Assert.Contains("record PublishedSample", models, StringComparison.Ordinal);
+        Assert.Contains("record struct PublishedSample", models, StringComparison.Ordinal);
         Assert.Contains("RegistrationSnapshot", models, StringComparison.Ordinal);
         Assert.Contains("record DiscoverySnapshot", models, StringComparison.Ordinal);
         Assert.Contains("record DiagnosticDiagnoseSample", models, StringComparison.Ordinal);
@@ -38,7 +38,7 @@ public class ReportFileShapeTests
         var services = File.ReadAllText(Path.Combine(Root(), "src", "Touchpad2Tablet.App", "ReportServices.cs"));
 
         Assert.DoesNotContain("record DiagnosticRuntime", services);
-        Assert.DoesNotContain("record PublishedSample", services);
+        Assert.DoesNotContain("record struct PublishedSample", services);
 
         // the two services stay together: one writes the file, the other decides where it goes
         Assert.Contains("DiagnosticReportService", services, StringComparison.Ordinal);
