@@ -78,7 +78,7 @@ internal static class VMultiDriverManager
                 true,
                 displayName,
                 "检测到同名第三方驱动",
-                $"系统已有 vmulti 服务：{displayName}。它不是标准 VMulti 虚拟笔设备。安装标准驱动可能替换该服务使用的 vmulti.sys，并影响对应厂商设备；需要先确认是否继续。" + GetSecurityNote());
+                $"系统已有 vmulti 服务：{displayName}。它不是标准 VMulti 虚拟笔设备。安装标准驱动可能替换该服务使用的 vmulti.sys，并影响对应厂商设备；已停止安装并保留原驱动。" + GetSecurityNote());
         }
 
         return new VMultiDriverStatus(
@@ -87,7 +87,7 @@ internal static class VMultiDriverManager
             false,
             displayName,
             "尚未安装兼容 VMulti",
-            "安装后才能向 Windows 输出绝对坐标笔输入。驱动只在你点击安装并通过 Windows 管理员授权后安装。" + GetSecurityNote());
+            "安装后才能向 Windows 输出绝对坐标笔输入。安装需要 Windows 管理员授权。" + GetSecurityNote());
     }
 
     private static string? FindInstalledRootDevice()

@@ -3,11 +3,11 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Touchpad2Tablet"
         Icon="Assets/icon.png"
-        Width="1100" Height="840"
+        Width="1000" Height="780"
         MinWidth="720" MinHeight="520"
         WindowStartupLocation="CenterScreen"
-        Background="#151515"
-        FontFamily="Segoe UI"
+        Background="#12121B"
+        FontFamily="Segoe UI, Microsoft YaHei UI"
         FontSize="12.5"
         Foreground="#F2F2F2"
         TextOptions.TextFormattingMode="Display"
@@ -40,7 +40,7 @@
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
-                <Border Grid.Column="0" Width="40" Height="40" CornerRadius="10" Background="#262626"
+                <Border Grid.Column="0" Width="40" Height="40" CornerRadius="10" Background="#2C2A3F"
                         BorderBrush="{StaticResource DarkLine}" BorderThickness="1"
                         VerticalAlignment="Center" Margin="0,0,14,0">
                     <Image Source="Assets/icon.png" Width="28" Height="28"
@@ -48,8 +48,8 @@
                 </Border>
 
                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                    <TextBlock Text="Touchpad2Tablet" FontSize="19" FontWeight="SemiBold" Foreground="#F2F2F2"/>
-                    <TextBlock Text="把 Precision Touchpad 变成绝对坐标数位板输入"
+                    <TextBlock Text="Touchpad2Tablet" FontSize="21" FontWeight="SemiBold" Foreground="#F2F2F2"/>
+                    <TextBlock Text="触摸板 · 绝对定位"
                                Margin="0,4,0,0" FontSize="12" Foreground="{StaticResource OnDarkMuted}"/>
                 </StackPanel>
 
@@ -79,51 +79,42 @@
                                        TextTrimming="CharacterEllipsis" MaxWidth="250"/>
                         </StackPanel>
 
-                        <Border Grid.Column="1" Width="1" Background="{StaticResource DarkLine}"
-                                Margin="16,2"/>
-
-                        <StackPanel Grid.Column="2" VerticalAlignment="Center" MinWidth="92">
-                            <TextBlock Text="输出方式" FontSize="10.5"
-                                       Foreground="{StaticResource OnDarkFaint}"/>
-                            <TextBlock x:Name="HeaderBackendText" Text="VMulti 虚拟笔" Margin="0,3,0,0"
-                                       FontSize="12" Foreground="{StaticResource OnDark}"/>
-                            <TextBlock x:Name="HeaderStatusText" Text="● 正常" Margin="0,2,0,0"
-                                                FontSize="11" Foreground="{StaticResource OnDarkFaint}"/>
-                        </StackPanel>
-
-                        <Border Grid.Column="3" Width="1" Background="{StaticResource DarkLine}"
-                                Margin="16,2"/>
-
-                        <StackPanel Grid.Column="4" VerticalAlignment="Center" MaxWidth="190">
-                            <TextBlock Text="输入设备" FontSize="10.5"
-                                       Foreground="{StaticResource OnDarkFaint}"/>
-                            <TextBlock x:Name="HeaderDeviceText" Text="未选择" Margin="0,3,0,0"
-                                       FontSize="12" Foreground="{StaticResource OnDark}"
-                                       TextTrimming="CharacterEllipsis"/>
-                        </StackPanel>
                     </Grid>
                 </Border>
             </Grid>
         </Border>
 
-        <TabControl Grid.Row="1">
+        <TabControl Grid.Row="1" MaxWidth="1240">
             <!-- ==================================================== 开始 -->
             <TabItem Header="开始">
-                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                               Padding="24,18,24,12">
                     <StackPanel>
                         <!-- One sentence, one button: what to do next. A player who never read the README reads
                              this line first and nothing else needs to compete with it. -->
-                        <Border Style="{StaticResource Card}" Padding="16,14" Margin="0,0,0,14"
+                        <Border Style="{StaticResource Card}" Padding="24,21" Margin="0,0,0,0"
                                 x:Name="NextStepCard" Visibility="Collapsed">
-                            <StackPanel>
-                                <TextBlock x:Name="LiveHintText" TextWrapping="Wrap" FontSize="13"
-                                           Foreground="#C2410C"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <Viewbox Grid.Column="1" Width="154" Height="72" Margin="18,0,0,0" IsHitTestVisible="False">
+                                    <Canvas Width="174" Height="82">
+                                        <Path Data="M 12,62 C 60,62 54,14 94,20 S 122,68 162,36" Stroke="#844C79" StrokeThickness="3"/>
+                                        <Path Data="M 12,62 C 60,62 54,14 94,20" Stroke="{StaticResource Accent}" StrokeThickness="3"/>
+                                        <Ellipse Canvas.Left="5" Canvas.Top="55" Width="14" Height="14" Fill="{StaticResource Accent}"/>
+                                        <Ellipse Canvas.Left="77" Canvas.Top="3" Width="34" Height="34" Stroke="{StaticResource Accent}" StrokeThickness="2"/>
+                                        <Ellipse Canvas.Left="85" Canvas.Top="11" Width="18" Height="18" Fill="{StaticResource Accent}"/>
+                                        <Ellipse Canvas.Left="153" Canvas.Top="27" Width="18" Height="18" Stroke="#B692C8" StrokeThickness="3"/>
+                                    </Canvas>
+                                </Viewbox>
+                                <StackPanel VerticalAlignment="Center">
+                                <TextBlock x:Name="LiveHintText" TextWrapping="Wrap" FontSize="16" FontWeight="SemiBold"
+                                           Foreground="{StaticResource Ink}"/>
                                 <Button x:Name="LiveHintAction" Margin="0,10,0,0" Visibility="Collapsed"
                                         HorizontalAlignment="Left" Style="{StaticResource PrimaryButton}"
                                         Height="30" Padding="14,0" FontSize="12.5"
                                         Click="LiveHintAction_Click"/>
-                            </StackPanel>
+                                </StackPanel>
+                            </Grid>
                         </Border>
 
                         <Border x:Name="DriverPromptBox" Style="{StaticResource WarningBox}" Visibility="Collapsed"
@@ -132,14 +123,14 @@
                                 <TextBlock Text="还差一步：安装虚拟数位板驱动" FontWeight="SemiBold"
                                            Foreground="{StaticResource WarnInk}"/>
                                 <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0" TextWrapping="Wrap"
-                                               Text="虚拟数位板要装一次驱动（会请求一次管理员授权）。不装：触摸板能看到触点，但游戏里一点反应都没有。装好之后，lazer 的 Tablet 区域设置才会生效；只有选虚拟数位板时这一项才有意义。它不读游戏内存、不改游戏文件。"/>
+                                               Text="两种驱动都缺失时，能看到触点，游戏里一点反应都没有。安装后可用 lazer 的数位板设置。软件不读游戏内存。"/>
                                 <DockPanel LastChildFill="False" Margin="0,12,0,0">
                                     <Button x:Name="InstallDriverButton" DockPanel.Dock="Left"
                                             Content="安装驱动" Style="{StaticResource PrimaryButton}"
                                             Click="InstallDriver_Click"/>
-                                    <Button DockPanel.Dock="Left" Content="改用 VMulti（也要一次管理员安装）"
+                                    <Button DockPanel.Dock="Left" Content="先准备虚拟笔"
                                             Style="{StaticResource BaseButton}" Margin="10,0,0,0"
-                                            Click="SwitchToVMulti_Click"/>
+                                            Click="PreparePen_Click"/>
                                 </DockPanel>
                             </StackPanel>
                         </Border>
@@ -149,17 +140,16 @@
                                 <DockPanel LastChildFill="False">
                                     <TextBlock DockPanel.Dock="Left" Text="工作时机"
                                                Style="{StaticResource PageTitle}"/>
-                                    <TextBlock DockPanel.Dock="Right" Text="默认支持 osu! 与 Estella"
-                                               Style="{StaticResource Hint}" VerticalAlignment="Center"/>
+                                    <Button DockPanel.Dock="Right" Content="管理游戏名单  ›" Click="ManageGames_Click" Style="{StaticResource BaseButton}"/>
                                 </DockPanel>
 
-                                <UniformGrid Columns="4" Margin="0,14,0,0">
+                                <UniformGrid SizeChanged="Modes_SizeChanged" Columns="4" Margin="0,14,0,0">
                                     <RadioButton x:Name="ModeAlwaysOn" Style="{StaticResource ModeOption}"
                                                  GroupName="ActivationMode" Tag="AlwaysOn"
                                                  Checked="ActivationModeOption_Checked">
                                         <StackPanel>
                                             <TextBlock Text="总是开启" FontSize="13" FontWeight="SemiBold"/>
-                                            <TextBlock Text="任何前台程序下都输出，适合只玩一个游戏。"
+                                            <TextBlock Text="桌面也启用"
                                                        Margin="0,4,0,0" FontSize="11.5"
                                                        Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
                                         </StackPanel>
@@ -169,7 +159,7 @@
                                                  Checked="ActivationModeOption_Checked">
                                         <StackPanel>
                                             <TextBlock Text="程序白名单" FontSize="13" FontWeight="SemiBold"/>
-                                            <TextBlock Text="仅当列表中的程序在前台时输出。"
+                                            <TextBlock Text="只在指定游戏启用"
                                                        Margin="0,4,0,0" FontSize="11.5"
                                                        Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
                                         </StackPanel>
@@ -179,7 +169,7 @@
                                                  Checked="ActivationModeOption_Checked">
                                         <StackPanel>
                                             <TextBlock Text="程序黑名单" FontSize="13" FontWeight="SemiBold"/>
-                                            <TextBlock Text="前台程序在列表中时暂停输出。"
+                                            <TextBlock Text="指定程序中暂停"
                                                        Margin="0,4,0,0" FontSize="11.5"
                                                        Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
                                         </StackPanel>
@@ -189,7 +179,7 @@
                                                  Checked="ActivationModeOption_Checked">
                                         <StackPanel>
                                             <TextBlock Text="总是关闭" FontSize="13" FontWeight="SemiBold"/>
-                                            <TextBlock Text="完全不输出，只保留托盘与设置。"
+                                            <TextBlock Text="保留托盘与设置"
                                                        Margin="0,4,0,0" FontSize="11.5"
                                                        Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
                                         </StackPanel>
@@ -216,7 +206,7 @@
                                     <StackPanel>
                                         <TextBlock Text="游戏里遇到问题？" Style="{StaticResource PageTitle}"/>
                                         <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,6,12,0"
-                                                   Text="在 GitHub 打开预填草稿，包含版本、触摸板型号编号和输入统计。请补充游戏和现象，确认后再发布。"/>
+                                                   Text="在 GitHub 预填版本、设备编号和输入统计。核对后由你发布。"/>
                                     </StackPanel>
                                 </DockPanel>
                                         <Button x:Name="DiagnoseNoInputButton" Margin="0,10,0,0" Visibility="Visible"
@@ -234,8 +224,7 @@
                                                 Click="DiagnoseCopy_Click"/>
                             </StackPanel>
                         </Border>
-                        <Button Content="管理游戏名单" HorizontalAlignment="Left" Margin="0,12,0,0"
-                                Style="{StaticResource BaseButton}" Click="ManageGames_Click"/>
+
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -243,7 +232,24 @@
             <TabItem x:Name="GamesTab" Header="游戏名单">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="24,18,24,12">
                     <StackPanel>
-                        <Grid Margin="0,14,0,0">
+                        <Border Style="{StaticResource Card}" Loaded="Games_Loaded">
+                            <StackPanel>
+                                <TextBlock Text="按游戏记住输出方式" Style="{StaticResource PageTitle}"/>
+                                <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,6,0,12"
+                                           Text="默认用虚拟笔，osu! lazer 自动用虚拟数位板。单独调整后会启用自动跟随游戏，其他游戏保留各自的选择。"/>
+                                <WrapPanel>
+                                    <ComboBox x:Name="GameSelector" Width="210" Margin="0,0,12,0"
+                                              AutomationProperties.Name="游戏" SelectionChanged="GameSelection_Changed"/>
+                                    <ComboBox x:Name="GameOutput" Width="210" SelectedValuePath="Tag"
+                                              AutomationProperties.Name="此游戏的输出方式" SelectionChanged="GameOutput_Changed">
+                                        <ComboBoxItem Content="跟随推荐" Tag="auto"/>
+                                        <ComboBoxItem Content="虚拟笔" Tag="vmulti"/>
+                                        <ComboBoxItem Content="虚拟数位板" Tag="tablet"/>
+                                    </ComboBox>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+                        <Grid SizeChanged="Columns_SizeChanged" Margin="0,14,0,0">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="14"/>
@@ -312,7 +318,7 @@
                                 <StackPanel>
                                     <TextBlock Text="推荐设置" Style="{StaticResource PageTitle}"/>
                                     <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0" TextWrapping="Wrap"
-                                               Text="只在游戏里生效、映射整块触摸板、清除旋转与反转、过滤触摸板自身的相对鼠标移动；使用虚拟数位板并补全 osu! 和 Estella 名单。只改这些，别的一概不动。"/>
+                                               Text="只在游戏里生效、映射整块触摸板、清除旋转与反转、过滤触摸板自身的相对鼠标移动；按游戏自动选择输出并补全 osu! 和 Estella 名单。只改这些，别的一概不动。"/>
                                 </StackPanel>
                             </DockPanel>
                         </Border>
@@ -351,7 +357,7 @@
             </TabItem>
             <!-- ==================================================== 手感 -->
             <TabItem Header="手感">
-                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                               Padding="24,18,24,12">
                     <StackPanel>
                         <Border Style="{StaticResource Card}" Padding="20,16">
@@ -370,7 +376,7 @@
                             </StackPanel>
                         </Border>
 
-                        <Grid Margin="0,14,0,0">
+                        <Grid SizeChanged="Columns_SizeChanged" Margin="0,14,0,0">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="402"/>
                                 <ColumnDefinition Width="14"/>
@@ -574,14 +580,44 @@
 
             <!-- ==================================================== 高级设置 -->
             <TabItem x:Name="AdvancedTab" Header="高级设置">
-                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                               Padding="24,18,24,12">
                     <StackPanel>
+                        <Border Style="{StaticResource Card}" Margin="0,0,0,16">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="0"/><ColumnDefinition Width="0"/>
+                                    <ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                        <Border Grid.Column="1" Width="1" Background="{StaticResource DarkLine}"
+                                Margin="16,2"/>
+
+                        <StackPanel Grid.Column="2" VerticalAlignment="Center" MinWidth="92">
+                            <TextBlock Text="输出方式" FontSize="10.5"
+                                       Foreground="{StaticResource OnDarkFaint}"/>
+                            <TextBlock x:Name="HeaderBackendText" Text="VMulti 虚拟笔" Margin="0,3,0,0"
+                                       FontSize="12" Foreground="{StaticResource OnDark}"/>
+                            <TextBlock x:Name="HeaderStatusText" Text="● 正常" Margin="0,2,0,0"
+                                                FontSize="11" Foreground="{StaticResource OnDarkFaint}"/>
+                        </StackPanel>
+
+                        <Border Grid.Column="3" Width="1" Background="{StaticResource DarkLine}"
+                                Margin="16,2"/>
+
+                        <StackPanel Grid.Column="4" VerticalAlignment="Center" MaxWidth="190">
+                            <TextBlock Text="输入设备" FontSize="10.5"
+                                       Foreground="{StaticResource OnDarkFaint}"/>
+                            <TextBlock x:Name="HeaderDeviceText" Text="未选择" Margin="0,3,0,0"
+                                       FontSize="12" Foreground="{StaticResource OnDark}"
+                                       TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                            </Grid>
+                        </Border>
                         <TextBlock Text="输出方式" Style="{StaticResource Eyebrow}"/>
                         <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0"
                                    Text="两种输出方式覆盖不同需求：VMulti 虚拟笔延迟低、对 osu!stable 与 lazer 都能用；虚拟数位板会让 lazer 的 Tablet 设置（区域、偏移、旋转、压力阈值）真正生效，但需要先装一次驱动。"/>
 
-                        <Grid Margin="0,14,0,0">
+                        <Grid SizeChanged="Columns_SizeChanged" Margin="0,14,0,0">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="14"/>
@@ -597,6 +633,7 @@
                                         <ComboBox x:Name="BackendCombo" Width="250"
                                                   HorizontalAlignment="Right" SelectedValuePath="Tag"
                                                   SelectionChanged="OutputBackend_SelectionChanged">
+                                            <ComboBoxItem Content="自动跟随游戏（推荐）" Tag="auto"/>
                                             <ComboBoxItem Content="VMulti 虚拟笔" Tag="vmulti"/>
                                             <ComboBoxItem Content="虚拟数位板（需驱动）" Tag="tablet"/>
                                         </ComboBox>
@@ -651,7 +688,7 @@
                                                Style="{StaticResource Hint}" Margin="0,8,0,0"/>
                                     <Border Style="{StaticResource Panel}" Margin="0,14,0,0">
                                         <TextBlock Style="{StaticResource Hint}"
-                                                   Text="驱动不会随Touchpad2Tablet分发。安装只在你点击按钮并确认 Windows 管理员授权后进行，可随时用系统设备管理器移除。"/>
+                                                   Text="安装需要 Windows 管理员授权。检测到冲突时会保留现有驱动。"/>
                                     </Border>
                                 </StackPanel>
                             </Border>
@@ -717,7 +754,8 @@
             <!-- ==================================================== 诊断 -->
             <TabItem x:Name="DeviceTestTab" Header="诊断"
                      IsVisibleChanged="DeviceTestTab_IsVisibleChanged">
-                <Grid Margin="24,18,24,12">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <Grid SizeChanged="Columns_SizeChanged" Margin="24,18,24,12">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="18"/>
@@ -725,7 +763,7 @@
                     </Grid.ColumnDefinitions>
 
                     <!-- 左：触点测试 -->
-                    <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
+                    <Border Grid.Column="0">
                         <StackPanel>
                             <TextBlock Text="触点测试" Style="{StaticResource Eyebrow}"/>
 
@@ -762,10 +800,10 @@
                                 </StackPanel>
                             </Border>
                         </StackPanel>
-                    </ScrollViewer>
+                    </Border>
 
                     <!-- 右：智能检查 + 报告 -->
-                    <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
+                    <Border Grid.Column="2">
                         <StackPanel>
                             <TextBlock Text="检查结果" Style="{StaticResource Eyebrow}"/>
 
@@ -800,9 +838,9 @@
 
                                     <Border Style="{StaticResource DarkSurface}" Margin="0,8,0,0" Height="180">
                                         <TextBox x:Name="ReportPreview" Style="{StaticResource CodeBox}"
-                                                 IsReadOnly="True" TextWrapping="NoWrap" Padding="10,8"
+                                                 IsReadOnly="True" TextWrapping="Wrap" Padding="10,8"
                                                  VerticalScrollBarVisibility="Auto"
-                                                 HorizontalScrollBarVisibility="Auto"/>
+                                                 HorizontalScrollBarVisibility="Disabled"/>
                                     </Border>
 
                                     <TextBlock Style="{StaticResource Hint}" Margin="0,10,0,0"
@@ -810,16 +848,17 @@
                                 </StackPanel>
                             </Border>
                         </StackPanel>
-                    </ScrollViewer>
+                    </Border>
                 </Grid>
+                </ScrollViewer>
             </TabItem>
 
         </TabControl>
 
-        <Border Grid.Row="2" Background="#1A1A1A" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0"
+        <Border Grid.Row="2" Background="#181824" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0"
                 Padding="24,9">
-            <TextBlock x:Name="FooterStatus" Foreground="#8C8C8C" FontSize="11.5"
-                       Text="就绪。所有设置保存在当前 Windows 用户的本地配置目录。"/>
+            <TextBlock x:Name="FooterStatus" TextWrapping="Wrap" Foreground="#A5A1B8" FontSize="11.5"
+                       Text="设置自动保存在本机。"/>
         </Border>
     </Grid>
 </Window>

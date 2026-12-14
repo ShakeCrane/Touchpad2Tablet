@@ -10,6 +10,27 @@ namespace Touchpad2Tablet.Tests;
 /// </summary>
 public class RecommendedSettingsTests
 {
+    [Theory]
+    [InlineData("osu!", @"D:\Games\osu!\osu!.exe", true)]
+    [InlineData("osu!", @"C:\osulazer\current\osu!.exe", false)]
+    [InlineData("osu!", null, true)]
+    [InlineData("ESTELLA.exe", null, true)]
+    [InlineData("estella", null, true)]
+    [InlineData("editor", null, true)]
+    public void GameOutput(string name, string? path, bool pen) =>
+        Assert.Equal(pen, RecommendedSettings.NeedsVirtualPen(name, path));
+
+    [Fact]
+    public void OverridesStayLocalToTheGame()
+    {
+        var map = new System.Collections.Generic.Dictionary<string, string> { ["osu-stable"] = "tablet", ["osu-lazer"] = "vmulti" };
+        Assert.False(RecommendedSettings.NeedsVirtualPen("osu!", @"C:\Games\osu!\osu!.exe", map));
+        Assert.True(RecommendedSettings.NeedsVirtualPen("osu!", @"D:\osulazer\osu!.exe", map));
+        Assert.True(RecommendedSettings.NeedsVirtualPen("estella", null, map));
+        map.Clear();
+        Assert.False(RecommendedSettings.NeedsVirtualPen("osu-lazer.exe", null, map));
+    }
+
     [Fact]
     public void AFreshProfileIsTheRecommendation()
     {

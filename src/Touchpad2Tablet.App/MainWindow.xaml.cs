@@ -197,7 +197,11 @@ public partial class MainWindow : Window
     private volatile string? _effectiveBackendOverride;
 
     /// <summary>The backend actually in use: the configured one unless a temporary override is in effect.</summary>
-    private string EffectiveBackend => _effectiveBackendOverride ?? _settings.OutputBackend;
+    private string _activeGame = "";
+    private volatile bool _gameUsesPen;
+    private bool? _penReady;
+    private string PreferredBackend => _gameUsesPen ? "vmulti" : _settings.OutputBackend;
+    private string EffectiveBackend => _effectiveBackendOverride ?? PreferredBackend;
 
     /// <summary>False until the first device enumeration finished; the first-run note waits for it.</summary>
     private bool _devicesEnumerated;
@@ -547,7 +551,7 @@ public partial class MainWindow : Window
         AreaWidthSlider.Value = Math.Clamp(_settings.AreaWidth, 5, AreaWidthSlider.Maximum);
         AreaHeightSlider.Value = Math.Clamp(_settings.AreaHeight, 5, AreaHeightSlider.Maximum);
         UpdateRangeLabels();
-        BackendCombo.SelectedValue = string.Equals(_settings.OutputBackend, "tablet", StringComparison.OrdinalIgnoreCase)
+        BackendCombo.SelectedValue = _settings.AutomaticGameOutput ? "auto" : string.Equals(_settings.OutputBackend, "tablet", StringComparison.OrdinalIgnoreCase)
             ? "tablet"
             : "vmulti";
         RefreshMonitorChoices();
@@ -760,6 +764,9 @@ public partial class MainWindow : Window
         });
     }
 
+    private bool GameNeedsPen() => RecommendedSettings.NeedsVirtualPen(
+        _foregroundApplication?.ProcessName, _foregroundApplication?.ExecutablePath, _settings.GameOutputs);
+
     private void EvaluateActivationState()
     {
         var shouldBeActive = !_sessionSuspended && ActivationPolicy.ShouldActivate(
@@ -794,10 +801,42 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (shouldBeActive != _serviceActive)
+        var game = shouldBeActive
+            ? RecommendedSettings.GameKey(_foregroundApplication?.ProcessName, _foregroundApplication?.ExecutablePath) : "";
+        var gameUsesPen = shouldBeActive && _settings.AutomaticGameOutput && GameNeedsPen();
+        var routeChanged = gameUsesPen != _gameUsesPen;
+        if (shouldBeActive && _serviceActive && _activeGame != game && !routeChanged)
+            _activeGame = "other"; // counters span more than one game on this uninterrupted connection
+        if (routeChanged && shouldBeActive && _serviceActive)
+            StopCapture();
+
+        if (shouldBeActive != _serviceActive || routeChanged)
         {
             _pendingDeactivationMs = 0;
 
+            if (shouldBeActive)
+                _activationRequestedAtUtc = DateTimeOffset.UtcNow;
+            else
+                _deactivationRequestedAtUtc = DateTimeOffset.UtcNow;
+
+            if (shouldBeActive)
+                _recentCapture = null;
+            else if (!_testListening && _serviceActive)
+                _recentCapture = (Environment.TickCount64, SelectedDevice, BuildLiveFacts(), VirtualTabletBackend.DriverUnresponsive);
+            if (shouldBeActive && _settings.AutomaticGameOutput && _effectiveBackendOverride != null)
+            {
+                _effectiveBackendOverride = null;
+                NotifyBackendOverrideChanged();
+            }
+            _activeGame = game;
+            _gameUsesPen = gameUsesPen;
+            if (routeChanged)
+            {
+                _effectiveBackendOverride = null;
+                NotifyBackendOverrideChanged();
+                AppLog.Write($"game output: {PreferredBackend}");
+            }
+            _serviceActive = shouldBeActive;
             // The interface says "whitelist miss: <program>", but that sentence never reached the log - and
             // "why is it not capturing?" is the most common question a log has to answer.
             AppLog.Write($"activation: -> {(shouldBeActive ? "active" : "inactive")} "
@@ -806,14 +845,7 @@ public partial class MainWindow : Window
                 + $"self={(_foregroundIsSelf ? 1 : 0)} suspended={(_sessionSuspended ? 1 : 0)} "
                 + $"whitelist={_settings.WhitelistApplications.Count} reason={DescribeActivationReason()}");
 
-            if (shouldBeActive)
-                _activationRequestedAtUtc = DateTimeOffset.UtcNow;
-            else
-                _deactivationRequestedAtUtc = DateTimeOffset.UtcNow;
 
-            if (!shouldBeActive && !_testListening && _receiver is not null)
-                _recentCapture = (Environment.TickCount64, SelectedDevice, BuildLiveFacts(), VirtualTabletBackend.DriverUnresponsive);
-            _serviceActive = shouldBeActive;
             _receiverStartFailed = false;
             _receiverRetryAfterMs = 0;
             _lastReceiverError = null;
@@ -921,8 +953,8 @@ public partial class MainWindow : Window
         ActivationModeSummary.Text = $"当前模式：{mode}";
         ActivationStateText.Text = !_serviceActive
             ? (_foregroundIsSelf
-                ? "当前状态：已暂停（你正在看这个窗口，按设计不采集）"
-                : "当前状态：已暂停（当前没有采集）")
+                ? "设置窗口中暂停采集"
+                : "等待游戏进入前台")
             : TouchpadControl.Enabled ? "当前状态：允许工作" : "当前状态：紧急暂停";
         ActivationStateText.Foreground = _serviceActive ? OkTextBrush : PauseTextBrush;
 
@@ -1654,11 +1686,17 @@ public partial class MainWindow : Window
 
         // The header must describe what is actually in use, not what the profile asks for: after a temporary
         // fallback those differ, and silently showing the configured backend reads as "it is working".
-        HeaderBackendText.Text = _effectiveBackendOverride is not null
+        HeaderBackendText.Text = _settings.AutomaticGameOutput && !_serviceActive ? "自动跟随游戏" : _gameUsesPen ? "虚拟笔（自动）" : _effectiveBackendOverride is not null
             ? "虚拟笔（数位板暂不可用）"
             : string.Equals(_settings.OutputBackend, "tablet", StringComparison.OrdinalIgnoreCase)
                 ? "虚拟数位板"
                 : "VMulti 虚拟笔";
+
+        if (_settings.AutomaticGameOutput)
+        {
+            BackendDetailText.Text = "默认使用虚拟笔，osu! lazer 自动使用虚拟数位板。可在「游戏名单」里单独调整。";
+            return;
+        }
 
         if (!string.Equals(_settings.OutputBackend, "tablet", StringComparison.OrdinalIgnoreCase))
         {
@@ -1675,6 +1713,14 @@ public partial class MainWindow : Window
 
     /// <summary>Fills the "output range" picker with the desktop and every connected display.</summary>
     private void RefreshMonitorChoices()
+    {
+        var loading = _loading;
+        _loading = true;
+        try { PopulateMonitorChoices(); }
+        finally { _loading = loading; }
+    }
+
+    private void PopulateMonitorChoices()
     {
         if (MonitorCombo is null)
             return;
@@ -1759,7 +1805,10 @@ public partial class MainWindow : Window
             return;
 
         var tag = (BackendCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? "vmulti";
-        _settings.OutputBackend = tag;
+        _recentCapture = null;
+        _settings.AutomaticGameOutput = tag == "auto";
+        _settings.OutputBackend = tag == "auto" ? "tablet" : tag;
+        _gameUsesPen = _settings.AutomaticGameOutput && _serviceActive && GameNeedsPen();
 
         // The player just chose a backend; a fallback latched from an earlier failure must not outvote that choice.
         if (_effectiveBackendOverride is not null)
@@ -1974,7 +2023,7 @@ public partial class MainWindow : Window
                     try { backend.Dispose(); } catch { }
                     AppLog.Write("tablet backend: result discarded (session changed or backend switched)");
                     if (_serviceActive)
-                        StartBackgroundCaptureCore();
+                        StartBackgroundCapture();
                     return;
                 }
 
@@ -1999,9 +2048,8 @@ public partial class MainWindow : Window
                     try { backend.Dispose(); } catch { }
                     // Say it and mean it: the session really runs on the pen until a retry succeeds, so the
                     // header and the report must be able to show that instead of claiming the configured backend.
-                    if (!string.Equals(_settings.OutputBackend, "vmulti", StringComparison.OrdinalIgnoreCase))
-                        _effectiveBackendOverride = "vmulti";
-                        NotifyBackendOverrideChanged();
+                    _effectiveBackendOverride = "vmulti";
+                    NotifyBackendOverrideChanged();
 
                     AppLog.Write("tablet backend unavailable: " + detail + "; using the virtual pen meanwhile");
 
@@ -2772,7 +2820,7 @@ public partial class MainWindow : Window
             DeviceCount = _devices.Count,
             DeviceRemoved = _deviceRemoved,
 
-            BackendIsTablet = string.Equals(_settings.OutputBackend, "tablet", StringComparison.OrdinalIgnoreCase),
+            BackendIsTablet = string.Equals(PreferredBackend, "tablet", StringComparison.OrdinalIgnoreCase),
             // The same rule the first-step card uses. It used to compare the process name against "osu!.exe", but
             // ProcessName has no extension, so the red dot could never appear - a fact that is always false.
             ForegroundIsStable = FirstStep.IsStable(_foregroundApplication?.ProcessName,
@@ -3249,6 +3297,12 @@ public partial class MainWindow : Window
 
         return new DiagnosticFacts
         {
+            Game = _activeGame,
+            Route = !_settings.AutomaticGameOutput ? "fixed" : _settings.GameOutputs.ContainsKey(_activeGame) ? "override" : "auto",
+            PenDriver = _vmultiOutput != null || _penReady == true ? "ready" : _penConflict ? "conflict"
+                : _penInstalled ? "unavailable" : _penReady == false ? "missing" : "unchecked",
+            ReportBytes = SelectedDevice?.ObservedReportLength,
+            TipEnabled = _settings.TipDownOnContact,
             ForegroundIsSelf = _foregroundIsSelf,
             ForegroundMatchesRules = _foregroundApplication is not null
                 && ActivationPolicy.ShouldActivate(_settings.ActivationMode, _foregroundApplication.ProcessName,
@@ -3283,7 +3337,7 @@ public partial class MainWindow : Window
             FirstRejectionReason = rejected.FirstOrDefault(r => !r.Reason.StartsWith("usage page", StringComparison.Ordinal))?.Reason
                 ?? rejected.FirstOrDefault()?.Reason,
 
-            OutputBackend = _settings.OutputBackend,
+            OutputBackend = PreferredBackend,
             VirtualTabletRunning = _tablet is { IsRunning: true },
             UsbIpClientFound = !(VirtualTabletBackend.ClientPath is null || VirtualTabletBackend.DriverUnresponsive),
 
@@ -3432,6 +3486,8 @@ public partial class MainWindow : Window
         ?? action switch
         {
             FirstStep.InstallDriver => "安装驱动",
+            PreparePen => "安装虚拟笔驱动",
+            FirstStep.OpenAdvanced => "打开高级设置",
             FirstStep.PickDevice => "重新扫描",
             FirstStep.AddYourGame => "添加上一个前台程序",
             _ => null
@@ -3478,6 +3534,13 @@ public partial class MainWindow : Window
 
             // The card's advice when the driver is missing is "press Install driver" - and that button was simply not
             // wired here, so the first instruction a new player follows did nothing but write a log line.
+            case PreparePen:
+                if (InstallVMultiButton.IsEnabled)
+                    InstallVMulti_Click(this, new RoutedEventArgs());
+                else
+                    AdvancedTab.IsSelected = true;
+                break;
+
             case FirstStep.InstallDriver:
                 InstallDriver_Click(this, new RoutedEventArgs());
                 break;
@@ -3833,7 +3896,7 @@ public partial class MainWindow : Window
         // The gap and slow-write numbers used to be zeroed a few lines below without ever being written, so a report
         // generated after the session ended always claimed zero. They belong on this line, before the reset.
         var sessionSummary = $"capture stop: longestGap={_longestPenGapMs}ms "
-            + $"slowWrites={Interlocked.Read(ref _slowPenWrites)} raw={_receiver?.RawReportCount ?? 0} "
+            + $"slowWrites={Interlocked.Read(ref _slowPenWrites)} raw={Math.Max(0, (receiver?.RawReportCount ?? 0) - _rawReportBase)} "
             + $"frames={Interlocked.Read(ref _frameCount)} "
             + $"single={Interlocked.Read(ref _singleFrames)} multi={Interlocked.Read(ref _multiFrames)} "
             + $"penWrites={Interlocked.Read(ref _penWrites)} "
@@ -3934,26 +3997,25 @@ public partial class MainWindow : Window
     {
         try
         {
-            var status = VMultiDriverManager.GetStatus();
-            var allowServiceConflict = false;
+            if (_preparingPen)
+                return;
+            _preparingPen = true;
+            await PrepareVirtualPenAsync();
+        }
+        catch (Exception ex)
+        {
+            // async void means there is no caller to restore the controls.
+            _preparingPen = false;
+            InstallVMultiButton.IsEnabled = !_penInstalled && !_penConflict;
+            RefreshVMultiButton.IsEnabled = true;
+            FooterStatus.Text = LogSafeException.Describe(ex);
+        }
+    }
 
-            if (status.HasServiceConflict)
-            {
-                var answer = System.Windows.MessageBox.Show(
-                    this,
-                    status.Detail + Environment.NewLine + Environment.NewLine
-                    + "继续安装可能替换现有 vmulti.sys，并影响该厂商的数位板或其他输入设备。"
-                    + Environment.NewLine + "只有在你确认可以承担此影响时才继续。",
-                    "VMulti 驱动冲突确认",
-                    MessageBoxButton.YesNo,
-                    MessageBoxImage.Warning);
-
-                if (answer != MessageBoxResult.Yes)
-                    return;
-
-                allowServiceConflict = true;
-            }
-
+    private async Task PrepareVirtualPenAsync()
+    {
+        try
+        {
             InstallVMultiButton.IsEnabled = false;
             RefreshVMultiButton.IsEnabled = false;
             VMultiStatusText.Text = "正在准备 VMulti 驱动…";
@@ -3962,8 +4024,10 @@ public partial class MainWindow : Window
 
             try
             {
-                var result = await VMultiDriverManager.DownloadAndInstallAsync(allowServiceConflict);
+                var result = await VMultiDriverManager.DownloadAndInstallAsync(allowServiceConflict: false);
                 _vmultiReconnectRequired = false;
+                _penReady = result.IsReady;
+                UpdateLiveHint();
                 VMultiStatusText.Text = result.IsReady ? "兼容 VMulti 已就绪" : "驱动已安装，等待 Windows 重新枚举";
                 VMultiDetailText.Text = result.Message;
 
@@ -3995,7 +4059,7 @@ public partial class MainWindow : Window
             finally
             {
                 RefreshVMultiStatus();
-                InstallVMultiButton.IsEnabled = !VMultiDriverManager.GetStatus().IsInstalled;
+                InstallVMultiButton.IsEnabled = !_penInstalled && !_penConflict;
                 RefreshVMultiButton.IsEnabled = true;
             }
         }
@@ -4006,9 +4070,18 @@ public partial class MainWindow : Window
             AppLog.Write("InstallVMulti_Click failed: " + LogSafeException.Describe(ex));
             FooterStatus.Text = $"安装出错：{ex.GetType().Name}: {ex.Message}";
         }
+        finally
+        {
+            _preparingPen = false;
+            UpdateLiveHint();
+        }
     }
 
     private bool _vmultiStatusInFlight;
+    private bool _preparePenOnLaunch = Environment.GetCommandLineArgs().Contains("--prepare-pen");
+    private bool _penConflict;
+    private bool _penInstalled;
+    private bool _preparingPen;
 
     /// <summary>
     /// Refreshes the driver card. The probe enumerates HID devices, so it runs on the thread pool and the
@@ -4038,6 +4111,14 @@ public partial class MainWindow : Window
             {
                 _vmultiStatusInFlight = false;
                 ApplyVMultiStatus(status);
+                if (_preparePenOnLaunch && !_preparingPen)
+                {
+                    _preparePenOnLaunch = false;
+                    if (SelectedDevice is not null && !SettingsStore.ForceSafeMode
+                        && !status.IsInstalled && !status.HasServiceConflict && !status.IsReady)
+                        InstallVMulti_Click(this, new RoutedEventArgs());
+                }
+                UpdateLiveHint();
             }));
         });
     }
@@ -4045,6 +4126,9 @@ public partial class MainWindow : Window
     private void ApplyVMultiStatus(VMultiDriverStatus status)
     {
 
+        _penConflict = status.HasServiceConflict;
+        _penInstalled = status.IsInstalled;
+        _penReady = status.IsReady || _vmultiOutput is not null;
         // When the virtual tablet owns the pen, this card must describe that device instead of
         // claiming a live VMulti channel: the two backends are mutually exclusive and users read
         // this panel to know what is actually mounted.
@@ -4075,7 +4159,7 @@ public partial class MainWindow : Window
             VMultiDetailText.Text = status.Detail;
         }
 
-        InstallVMultiButton.IsEnabled = !status.IsInstalled;
+        InstallVMultiButton.IsEnabled = !status.IsInstalled && !status.HasServiceConflict && !_preparingPen;
     }
 
     private void GenerateReport_Click(object sender, RoutedEventArgs e)
@@ -4089,7 +4173,7 @@ public partial class MainWindow : Window
             var snapshot = new RuntimeSnapshot
             {
                 Capturing = _receiver is not null,
-                OutputBackend = _settings.OutputBackend,
+                OutputBackend = PreferredBackend,
                 TabletRunning = _tablet is { IsRunning: true },
                 SelectedDeviceName = SelectedDevice?.Name ?? "none",
                 DeviceCount = _devices.Count,
@@ -4186,6 +4270,82 @@ public partial class MainWindow : Window
 
     private (long Time, TouchpadDevice? Device, DiagnosticFacts Facts, bool Repair)? _recentCapture;
 
+    private bool _syncingGameOutput;
+    private void Games_Loaded(object sender, RoutedEventArgs e)
+    {
+        var selected = GameSelector.SelectedItem as string;
+        var keys = new List<string> { "osu-stable", "osu-lazer", "estella" };
+        foreach (var entry in _settings.WhitelistApplications)
+        {
+            var key = RecommendedSettings.GameKey(Path.GetFileName(entry), entry);
+            if (!string.IsNullOrEmpty(key) && !keys.Contains(key))
+                keys.Add(key);
+        }
+        GameSelector.ItemsSource = keys;
+        GameSelector.SelectedItem = keys.Contains(selected ?? "") ? selected : keys[0];
+        SyncGameOutput();
+    }
+
+    private void GameSelection_Changed(object sender, SelectionChangedEventArgs e) => SyncGameOutput();
+
+    private void SyncGameOutput()
+    {
+        if (GameSelector.SelectedItem is not string key)
+            return;
+        _syncingGameOutput = true;
+        try
+        {
+            GameOutput.SelectedValue = _settings.GameOutputs.TryGetValue(key, out var value)
+                && value is "tablet" or "vmulti" ? value : "auto";
+        }
+        finally { _syncingGameOutput = false; }
+    }
+
+    private void GameOutput_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading || _syncingGameOutput || GameSelector.SelectedItem is not string key
+            || GameOutput.SelectedValue is not string value)
+            return;
+        if (value == "auto")
+            _settings.GameOutputs.Remove(key);
+        else
+            _settings.GameOutputs[key] = value;
+        _recentCapture = null;
+        BackendCombo.SelectedValue = "auto";
+        SaveSettings();
+        EvaluateActivationState();
+        FooterStatus.Text = $"已保存 {key} 的输出方式，切回游戏时自动应用。";
+    }
+
+    private void Modes_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        var modes = (System.Windows.Controls.Primitives.UniformGrid)sender;
+        var count = e.NewSize.Width < 780 ? 2 : 4;
+        modes.Columns = count;
+        for (var i = 0; i < modes.Children.Count; i++)
+            ((FrameworkElement)modes.Children[i]).Margin = new Thickness(0, 0,
+                (i + 1) % count == 0 ? 0 : 10, i < modes.Children.Count - count ? 10 : 0);
+    }
+
+    private void Columns_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        var grid = (Grid)sender;
+        if (grid.Children.Count != 2 || grid.ColumnDefinitions.Count != 3)
+            return;
+        if (grid.RowDefinitions.Count == 0)
+        {
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        }
+        var stacked = e.NewSize.Width < 890;
+        var right = (FrameworkElement)grid.Children[1];
+        Grid.SetColumnSpan(grid.Children[0], stacked ? 3 : 1);
+        Grid.SetColumn(right, stacked ? 0 : 2);
+        Grid.SetRow(right, stacked ? 1 : 0);
+        Grid.SetColumnSpan(right, stacked ? 3 : 1);
+        right.Margin = stacked ? new Thickness(0, 14, 0, 0) : new Thickness(0);
+    }
+
     private void ManageGames_Click(object sender, RoutedEventArgs e) => GamesTab.IsSelected = true;
 
     private void SubmitReport_Click(object sender, RoutedEventArgs e)
@@ -4195,15 +4355,15 @@ public partial class MainWindow : Window
             var facts = BuildLiveFacts();
             var repair = VirtualTabletBackend.DriverUnresponsive;
             var previous = false;
-            if (!facts.Capturing && _recentCapture is { } last && Environment.TickCount64 - last.Time < 120_000
+            if (!_serviceActive && !facts.Capturing && _recentCapture is { } last && Environment.TickCount64 - last.Time < 120_000
                 && last.Device == SelectedDevice && last.Facts.ActivationMode == facts.ActivationMode
-                && last.Facts.OutputBackend == facts.OutputBackend && last.Repair == repair
+                && (last.Facts.OutputBackend == facts.OutputBackend || _settings.AutomaticGameOutput) && last.Repair == repair
                 && last.Facts.UsbIpClientFound == facts.UsbIpClientFound && !facts.EmergencyPaused)
             {
                 facts = last.Facts;
                 previous = true;
             }
-            var code = RecentDiagnoseFinding()?.Code ?? DiagnosticAnalyzer.TopForHint(DiagnosticAnalyzer.Analyze(facts))?.Code;
+            var code = RecentDiagnoseFinding()?.Code ?? IssueDraft.Diagnosis(facts);
             var url = ReportSubmissionService.BuildIssueUrl(SelectedDevice, facts, previous, repair, code);
             Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
             FooterStatus.Text = "已打开 GitHub 草稿。请补充游戏、操作和现象，核对后提交。";
@@ -4358,14 +4518,41 @@ public partial class MainWindow : Window
     /// <summary>
     /// The single answer to "what should this player do next", shared by every prompt on the first screen.
     /// </summary>
-    private FirstStepAdvice CurrentFirstStep() => FirstStep.Choose(
-        driverMissing: VirtualTabletBackend.ClientPath is null || VirtualTabletBackend.DriverUnresponsive,
-        backendIsTablet: string.Equals(_settings.OutputBackend, "tablet", StringComparison.OrdinalIgnoreCase),
+    private const string PreparePen = "prepare-pen";
+
+    private FirstStepAdvice CurrentFirstStep()
+    {
+        var step = ChooseFirstStep();
+        if (!step.Blocking && !_serviceActive && !_testListening && TouchpadControl.Enabled
+            && _settings.ActivationMode == ActivationPolicy.Whitelist && _settings.WhitelistApplications.Count > 0)
+            step = new FirstStepAdvice("打开名单中的游戏，轻触触摸板开始定位。", null, null, false);
+        if (SelectedDevice is not null && !_deviceRemoved && _penReady == false && _vmultiOutput is null
+            && (PreferredBackend == "vmulti" || (_settings.AutomaticGameOutput && !_serviceActive
+                && _settings.ActivationMode == ActivationPolicy.Whitelist
+                && _settings.WhitelistApplications.Any(name => name is "osu!.exe" or "estella.exe")))
+            && step.ActionId != FirstStep.InstallDriver)
+        {
+            if (_preparingPen)
+                return new FirstStepAdvice("正在准备游戏所需的虚拟笔，请等待 Windows 授权提示。", null, null, true);
+            if (_penConflict)
+                return new FirstStepAdvice("检测到其他数位板驱动，已保留原驱动。虚拟笔不可用，可在下方提交问题。", null, null, true);
+            if (_penInstalled)
+                return new FirstStepAdvice("虚拟笔尚未就绪。请保存工作并重启电脑，仍有问题可在下方提交。", null, null, true);
+            return new FirstStepAdvice("osu! stable 和 Estella 需要 VMulti 虚拟笔。只玩 lazer 可跳过。安装需要管理员授权。",
+                PreparePen, "安装虚拟笔驱动", true);
+        }
+        return step;
+    }
+
+    private FirstStepAdvice ChooseFirstStep() => FirstStep.Choose(
+        driverMissing: PreferredBackend == "vmulti" ? _penReady == false && _vmultiOutput is null
+            : VirtualTabletBackend.ClientPath is null || VirtualTabletBackend.DriverUnresponsive,
+        backendIsTablet: string.Equals(PreferredBackend, "tablet", StringComparison.OrdinalIgnoreCase),
         deviceSelected: SelectedDevice is not null,
         enumerationRan: _devicesEnumerated,
         capturing: _serviceActive && _receiver is not null,
         outputLive: _tablet is { IsRunning: true } || _vmultiOutput is not null,
-        foregroundApplication: (_foregroundApplication ?? _lastExternalForegroundApplication)?.ProcessName,
+        foregroundApplication: (_settings.AutomaticGameOutput ? _foregroundApplication : _foregroundApplication ?? _lastExternalForegroundApplication)?.ProcessName,
         foregroundPath: (_foregroundApplication ?? _lastExternalForegroundApplication)?.ExecutablePath,
         modeAllowsActivation: ActivationPolicy.Normalize(_settings.ActivationMode) is not ("AlwaysOff" or "Blacklist"),
         activationModeLabel: DescribeActivationMode(),
@@ -4384,8 +4571,6 @@ public partial class MainWindow : Window
         if (DriverPromptBox is null)
             return;
 
-        var wantsTablet = string.Equals(_settings.OutputBackend, "tablet", StringComparison.OrdinalIgnoreCase);
-        var missing = VirtualTabletBackend.ClientPath is null || VirtualTabletBackend.DriverUnresponsive;
 
         // Only a blocking first step is shown in this box. The same decision drives the first-run note below it,
         // so the two cannot ask for different things.
@@ -4490,14 +4675,30 @@ public partial class MainWindow : Window
         }
     }
 
+    private void PreparePen_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_settings.AutomaticGameOutput)
+        {
+            SwitchToVMulti_Click(sender, e);
+            return;
+        }
+        if (_penReady == true)
+            FooterStatus.Text = "虚拟笔已就绪，打开 osu! stable 或 Estella 即可。";
+        else if (!_penInstalled && !_penConflict)
+            InstallVMulti_Click(sender, e);
+        else
+            AdvancedTab.IsSelected = true;
+    }
+
     private void SwitchToVMulti_Click(object sender, RoutedEventArgs e)
     {
+        _settings.AutomaticGameOutput = false;
         _settings.OutputBackend = "vmulti";
         SaveSettings();
         BackendCombo.SelectedValue = "vmulti";
         UpdateDriverPrompt();
         UpdateChecklist(force: true);
-        FooterStatus.Text = "已改用 虚拟笔（无需驱动，但 lazer 的 Tablet 设置不可用）。";
+        FooterStatus.Text = "已改用虚拟笔，需要 VMulti 驱动。";
 
         if (_serviceActive)
         {
@@ -4543,11 +4744,16 @@ public partial class MainWindow : Window
 
         // A missing tablet driver does not imply that VMulti is installed.
         const string backend = "tablet";
+        if (!_settings.AutomaticGameOutput)
+            changes.Add("按游戏自动选择输出");
+        _settings.AutomaticGameOutput = true;
+        _gameUsesPen = _serviceActive && GameNeedsPen();
+        _effectiveBackendOverride = null;
 
         if (!string.Equals(_settings.OutputBackend, backend, StringComparison.OrdinalIgnoreCase))
         {
             _settings.OutputBackend = backend;
-            changes.Add($"输出方式切到{(backend == "tablet" ? "虚拟数位板" : "VMulti")}");
+            changes.Add("默认输出恢复为虚拟数位板");
         }
 
         if (_settings.AreaLeft != RecommendedSettings.AreaLeft
@@ -4609,7 +4815,7 @@ public partial class MainWindow : Window
         try
         {
             ModeWhitelist.IsChecked = true;
-            BackendCombo.SelectedValue = string.Equals(_settings.OutputBackend, "tablet", StringComparison.OrdinalIgnoreCase)
+            BackendCombo.SelectedValue = _settings.AutomaticGameOutput ? "auto" : string.Equals(_settings.OutputBackend, "tablet", StringComparison.OrdinalIgnoreCase)
                 ? "tablet"
                 : "vmulti";
             SuppressNativeCheckBox.IsChecked = _settings.SuppressNativeMouseMove;

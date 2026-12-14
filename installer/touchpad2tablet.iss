@@ -55,7 +55,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
-Name: "installdriver"; Description: "安装虚拟数位板驱动（需要一次管理员授权，推荐）"; GroupDescription: "虚拟数位板："; Flags: checkedonce
+Name: "installdriver"; Description: "自动准备 osu! 与 Estella 所需驱动（可能需要两次管理员授权）"; GroupDescription: "游戏输入："; Flags: checkedonce
 
 [Files]
 Source: "{#SourceDir}\Touchpad2Tablet.exe"; DestDir: "{app}"; Flags: ignoreversion
@@ -100,7 +100,9 @@ Filename: "powershell.exe"; \
   Flags: runascurrentuser waituntilterminated; Tasks: installdriver
 
 Filename: "{app}\Touchpad2Tablet.exe"; Description: "{cm:LaunchProgram,Touchpad2Tablet}"; \
-  Flags: nowait postinstall skipifsilent runasoriginaluser
+  Parameters: "--prepare-pen"; Tasks: installdriver; Flags: nowait postinstall skipifsilent runasoriginaluser
+Filename: "{app}\Touchpad2Tablet.exe"; Description: "{cm:LaunchProgram,Touchpad2Tablet}"; \
+  Tasks: not installdriver; Flags: nowait postinstall skipifsilent runasoriginaluser
 
 [UninstallRun]
 ; Stop the app before its files disappear; failures here are not fatal.

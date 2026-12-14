@@ -7,11 +7,19 @@ namespace Touchpad2Tablet.Tests;
 
 public class IssueDraftTests
 {
+    [Theory]
+    [InlineData("missing", "pen-missing")]
+    [InlineData("conflict", "pen-conflict")]
+    [InlineData("unavailable", "pen-unavailable")]
+    public void PenSetupIsActionable(string state, string expected) =>
+        Assert.Equal(expected, IssueDraft.Diagnosis(new DiagnosticFacts { EffectiveBackend = "vmulti", PenDriver = state }));
+
     [Fact]
     public void NoProfileOrDriverNeeded()
     {
         Assert.Contains("estella.exe", RecommendedSettings.Whitelist);
         var f = new DiagnosticFacts { OutputBackend = "tablet", ForegroundApplication = "secret",
+            Game = "secret", Route = "secret", PenDriver = "secret",
             LastInputError = "secret", ReceiverStartupError = "secret", ActivationMode = "secret",
             EffectiveBackend = "secret", FirstRejectionReason = "secret" };
         var url = IssueDraft.Build(new Version(1,17), 26100, null, null, f, false, false, "secret&body=x");
@@ -25,10 +33,11 @@ public class IssueDraftTests
     public void RepairAndLastCaptureAreExplicit()
     {
         var f = new DiagnosticFacts { OutputBackend = "tablet", EffectiveBackend = "vmulti",
+            Game = "estella", Route = "override", PenDriver = "ready", NoMatchingSlots = 3,
             Capturing = true, RawReports = 234, FramesDecoded = 125, PenWrites = 60 };
         var url = IssueDraft.Build(new Version(1,17), 26100, 0x1234, 0x42, f, true, true, "decode-failed");
         var draft = Uri.UnescapeDataString(url);
-        foreach (var value in new[] { "1234:0042", "decode-failed", "USB/IP=unresponsive", "Last capture",
+        foreach (var value in new[] { "estella", "override", "VMulti=ready", "slots=3", "1234:0042", "decode-failed", "USB/IP=unresponsive", "Last capture",
             "tablet->vmulti", "raw=234", "frames=125", "writes=60" })
             Assert.Contains(value, draft);
     }

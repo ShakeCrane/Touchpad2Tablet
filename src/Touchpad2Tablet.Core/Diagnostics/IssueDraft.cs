@@ -5,6 +5,19 @@ namespace Touchpad2Tablet.Core.Diagnostics;
 
 public static class IssueDraft
 {
+    public static string Diagnosis(DiagnosticFacts facts)
+    {
+        if (facts.DeviceRemoved) return "removed";
+        if (facts.EnumerationRan && facts.DevicesAccepted == 0) return "no-touchpad";
+        if (facts.RegistrationAttempted && !facts.RegistrationSucceeded) return "registration";
+        if (facts.EffectiveBackend == "vmulti" && !facts.OutputConnected
+            && facts.PenDriver is "missing" or "conflict" or "unavailable")
+            return "pen-" + facts.PenDriver;
+        if (facts.OutputBackend == "tablet" && !facts.UsbIpClientFound) return "tablet-driver";
+        var finding = DiagnosticAnalyzer.TopForHint(DiagnosticAnalyzer.Analyze(facts));
+        return finding?.Code ?? (facts.PenWrites > 0 ? "output-written" : facts.Capturing ? "capture" : "idle");
+    }
+
     // Never include free-form findings, device labels, process names or paths.
     public static string Build(Version version, int build, uint? vendor, uint? product, DiagnosticFacts facts,
         bool previous, bool repair, string? diagnosis)
@@ -17,16 +30,32 @@ public static class IssueDraft
         var effective = Backend(string.IsNullOrEmpty(facts.EffectiveBackend) ? facts.OutputBackend : facts.EffectiveBackend);
         var code = diagnosis is { Length: > 0 and <= 48 } && diagnosis.All(c => char.IsAsciiLetterOrDigit(c) || c == '-')
             ? diagnosis : "unknown";
-        var title = $"[Input] {code} ({device})";
+        var game = facts.Game is "osu-stable" or "osu-lazer" or "estella" ? facts.Game : "other";
+        var route = facts.Route is "auto" or "override" or "fixed" ? facts.Route : "unknown";
+        var pen = facts.PenDriver is "ready" or "conflict" or "unavailable" or "missing" ? facts.PenDriver : "unchecked";
+        var title = $"[Input] {game} / {code} ({device})";
         var body = "游戏及版本（如 osu! stable / lazer、Estella）：\n操作与实际现象：\n预期结果：\n\n"
             + $"T2T {version} | Windows build {build} | PTP {device} ({facts.DevicesAccepted})\n"
-            + $"{(previous ? "Last capture" : "Current")} | {mode} | paused={facts.EmergencyPaused} | {output}->{effective} | connected={facts.OutputConnected}\n";
+            + $"{(previous ? "Last capture" : "Current")} | {mode} | {route} | paused={facts.EmergencyPaused} | {output}->{effective} | connected={facts.OutputConnected}\n";
         if (output == "tablet")
             body += $"USB/IP={(repair ? "unresponsive" : facts.UsbIpClientFound ? "found" : "missing")}\n";
+        if (effective == "vmulti" || route == "auto" && !facts.Capturing)
+            body += $"VMulti={pen}\n";
+        if (facts.DeviceRemoved)
+            body += "Device removed\n";
+        if (facts.DevicesAccepted == 0)
+            body += $"scan={facts.EnumerationRan} rejected={facts.DevicesRejected}\n";
         if (facts.RegistrationAttempted && !facts.RegistrationSucceeded)
             body += $"RawInput error={facts.RegistrationWin32Error}\n";
         if (facts.Capturing)
-            body += $"raw={facts.RawReports} frames={facts.FramesDecoded} empty={facts.FramesWithNoContacts} writes={facts.PenWrites}\n";
+        {
+            body += $"seconds={(int)facts.CaptureSeconds} bytes={facts.ReportBytes} raw={facts.RawReports} frames={facts.FramesDecoded} empty={facts.FramesWithNoContacts} writes={facts.PenWrites}\n";
+            if (facts.PenWrites > 0)
+                body += $"tip={facts.TipEnabled} monitors={facts.MonitorCount} gate={facts.GateAvailable} suppressed={facts.GateSuppressed}\n";
+            if (facts.HandleMismatchDrops + facts.NoMatchingSlots + facts.NoContactCountValue
+                + facts.SlotValueMissing + facts.DeclaredCountMismatches > 0)
+                body += $"handle={facts.HandleMismatchDrops} slots={facts.NoMatchingSlots} count={facts.NoContactCountValue} missing={facts.SlotValueMissing} mismatch={facts.DeclaredCountMismatches}\n";
+        }
         return "https://github.com/ShakeCrane/Touchpad2Tablet/issues/new?title="
             + Uri.EscapeDataString(title) + "&body=" + Uri.EscapeDataString(body);
     }

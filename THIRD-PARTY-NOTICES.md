@@ -48,11 +48,8 @@ The optional virtual-tablet backend enumerates a real USB HID device through the
 from [vadimgrn/usbip-win2](https://github.com/vadimgrn/usbip-win2) (BSD-2-Clause, Microsoft-signed,
 WHLK certified). Windows refuses unsigned kernel drivers, so this project cannot ship its own.
 
-It is not redistributed inside this package: `tools/install-virtual-tablet.ps1` resolves the latest
-published release of that driver through the GitHub API and downloads it at install time, so users always
-get the current version instead of whatever existed when this app was built. The download must carry a
-valid Authenticode signature before it is run; if the API cannot be reached the script falls back to the
-build this project was tested against (SHA-256
+It is not redistributed inside this package: `tools/install-virtual-tablet.ps1` downloads the reviewed
+release at install time and requires both a valid Authenticode signature and a matching digest (SHA-256
 `38cad6d4432b52d5bb9409d9ad03b72fdffc4ada4cd3a48fbeca1a2752a8518a`). Its BSD-2-Clause text is kept in
 `tools/drivers/LICENSE-usbip-win2.txt` for reference.
 

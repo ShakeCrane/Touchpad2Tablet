@@ -8,11 +8,7 @@
     driver from vadimgrn/usbip-win2 (WHLK certified, Microsoft-signed, BSD-2-Clause) enumerate it as
     real USB hardware.
 
-    By default this script resolves the LATEST published release of that driver from GitHub's release page,
-    so it never pins the user to whatever version existed when the app was built. If the API cannot be
-    reached (offline, rate limit), it falls back to the build this project was tested against. Either way
-    the file must carry a valid Authenticode signature before it is run; the known-good SHA256 is reported
-    so it is clear whether a newer build is being installed.
+    The client installer must match the reviewed build and have a valid Authenticode signature.
 
     Nothing here disables Secure Boot, HVCI, driver signature enforcement, or test signing.
 
@@ -31,9 +27,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-# The latest published release is resolved through the GitHub API at run time, so this script never
-# pins the user to whatever version happened to exist when the app shipped. This pair is only the
-# fallback used when the API cannot be reached, and the build this project was tested against.
+# Update URL and digest together after testing.
 $KnownGoodUrl = 'https://github.com/vadimgrn/usbip-win2/releases/download/v.0.9.8.1/USBip-0.9.8.1-x64.exe'
 $KnownGoodSha256 = '38cad6d4432b52d5bb9409d9ad03b72fdffc4ada4cd3a48fbeca1a2752a8518a'
 
@@ -92,19 +86,6 @@ if ($Uninstall)
     exit 0
 }
 
-$identity = [Security.Principal.WindowsIdentity]::GetCurrent()
-$principal = [Security.Principal.WindowsPrincipal]::new($identity)
-if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator))
-{
-    Write-Step 'not elevated: relaunching with an elevation prompt'
-    $arguments = @(
-        '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`""
-    )
-    if ($Repair.IsPresent) { $arguments += '-Repair' }
-    $child = Start-Process -FilePath (Get-Process -Id $PID).Path -Verb RunAs -ArgumentList $arguments -Wait -PassThru
-    exit $child.ExitCode
-}
-
 # "Installed" is not the same as "working". A driver whose service is not running leaves the machine with a device
 # that appears in the game and never moves, and this script used to say "already installed" and exit - which blocked
 # the one button that could have repaired it. Only skip when the file AND the running service are both there.
@@ -130,69 +111,31 @@ if ($state.UsbipExe -and $state.DriverPresent -and -not $state.DriverRunning)
     Write-Step "the driver files are present but the service is not running; repairing"
 }
 
-$installer = $null
-
-try
+$identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+$principal = [Security.Principal.WindowsPrincipal]::new($identity)
+if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator))
 {
-    # Resolve the newest tag from the redirect of /releases/latest. curl.exe ships with Windows 10+ and
-    # reports the redirect target directly; the REST API is deliberately avoided because api.github.com
-    # allows only 60 anonymous requests per hour per IP, and the resulting HTTP 403 looks exactly like
-    # "no internet" to a user.
-    Write-Step 'looking up the latest usbip-win2 release on GitHub'
-    $latestPage = 'https://github.com/vadimgrn/usbip-win2/releases/latest'
-    $curl = Join-Path $env:SystemRoot 'system32\curl.exe'
-    $location = $null
-
-    if (Test-Path $curl)
-    {
-        $location = (& $curl -sS -o NUL -w '%{redirect_url}' $latestPage 2>$null)
-    }
-
-    if ($location -and $location -match '/releases/tag/(.+)$')
-    {
-        $tag = $matches[1].Trim('/')
-        # v.0.9.8.1 -> 0.9.8.1 -> USBip-0.9.8.1-x64.exe
-        $fileVersion = $tag -replace '^v\.?', ''
-        $assetName = "USBip-$fileVersion-x64.exe"
-        $assetUrl = "https://github.com/vadimgrn/usbip-win2/releases/download/$tag/$assetName"
-        $installer = Join-Path $env:TEMP $assetName
-        if (Test-Path $installer)
-        {
-            Write-Step "using the cached download: $($installer) ($tag)"
-        }
-        else
-        {
-            Write-Step "downloading $($tag) ($assetName)"
-            Invoke-WebRequest -Uri $assetUrl -OutFile $installer -UseBasicParsing -TimeoutSec 600
-        }
-    }
-    else
-    {
-        Write-Step 'could not resolve the latest release tag'
-        $installer = $null
-    }
-}
-catch
-{
-    Write-Step "latest-release lookup failed: $($_.Exception.Message)"
-    $installer = $null
+    Write-Step 'not elevated: relaunching with an elevation prompt'
+    $arguments = @(
+        '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`""
+    )
+    if ($Repair.IsPresent) { $arguments += '-Repair' }
+    $child = Start-Process -FilePath (Get-Process -Id $PID).Path -Verb RunAs -ArgumentList $arguments -Wait -PassThru
+    exit $child.ExitCode
 }
 
-if (-not $installer -or -not (Test-Path $installer))
+$installer = Join-Path $env:TEMP 'USBip-0.9.8.1-x64.exe'
+if (!(Test-Path -LiteralPath $installer -PathType Leaf) -or
+    (Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash -ne $KnownGoodSha256)
 {
-    Write-Step "falling back to the build this project was tested against: $KnownGoodUrl"
-    $installer = Join-Path $env:TEMP 'USBip-0.9.8.1-x64.exe'
-    Invoke-WebRequest -Uri $KnownGoodUrl -OutFile $installer -UseBasicParsing -TimeoutSec 600
+    $installer = Join-Path $env:TEMP ("USBip-{0}.exe" -f [guid]::NewGuid())
+    Write-Step 'downloading the reviewed USB/IP client'
+    Invoke-WebRequest -Uri $KnownGoodUrl -OutFile $installer -UseBasicParsing -TimeoutSec 180
 }
-
-$hash = (Get-FileHash $installer -Algorithm SHA256).Hash.ToLower()
-if ($hash -eq $KnownGoodSha256)
+if ((Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash -ne $KnownGoodSha256)
 {
-    Write-Step "SHA256 matches the build this project was tested with: $hash"
-}
-else
-{
-    Write-Step "SHA256 $hash differs from the build this project was tested with, so this is a newer release; the signature check below is the trust anchor"
+    Write-Step 'REFUSING to install: SHA256 mismatch'
+    exit 2
 }
 $signature = Get-AuthenticodeSignature $installer
 Write-Step "installer signature: $($signature.Status) / $($signature.SignerCertificate.Subject)"
