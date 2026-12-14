@@ -25,6 +25,12 @@ public class RecommendedSettingsTests
     [InlineData("D:/Blazer/osu!/osu!.exe", true)]
     [InlineData("D:/osu! lazer/current/osu!.exe", false)]
     [InlineData("D:/osu! (lazer)/osu!.exe", false)]
+    [InlineData("D:/Games/osu!lazer-2026.1117.0/osu!.exe", false)]
+    [InlineData("D:/Games/osu!lazer-portable/osu!.exe", false)]
+    [InlineData("D:/Games/osu! lazer (portable)/osu!.exe", false)]
+    [InlineData("D:/Games/osulazer_2026/osu!.exe", false)]
+    [InlineData("D:/Games/Blazer-portable/osu!.exe", true)]
+    [InlineData("C:/Users/osulazer-2026/Games/osu!/osu!.exe", true)]
     [InlineData("D:/OSU-LAZER/osu!.exe", false)]
     [InlineData("C:/Users/lazer/AppData/Local/osulazer/current/osu!.exe", false)]
     public void EditionMatchesAcrossSetupRuntimeAndAdvice(string path, bool stable)
