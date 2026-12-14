@@ -12,6 +12,7 @@ public sealed record DiagnosticFacts
 {
     public string Game { get; init; } = "";
     public string Route { get; init; } = "";
+    public Input.OutputFault OutputFailure { get; init; }
     public string PenDriver { get; init; } = "";
     public bool AutomaticTouchpad { get; init; }
     public string? DescriptorStatus { get; init; }

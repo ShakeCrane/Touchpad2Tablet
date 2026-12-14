@@ -284,9 +284,8 @@ public partial class MainWindow : Window
     private long _tabletRetryAtMs;
     /// <summary>How many consecutive tablet retries were attempted for this activation.</summary>
     private int _tabletRetryAttempts;
-    /// <summary>Consecutive external-detach re-attach attempts, reset once the client is back.</summary>
-    private int _tabletReattachAttempts;
-    private const int MaxTabletReattachAttempts = 3;
+    private long _penProbeAtMs;
+    private OutputFault _outputFault;
     private bool _receiverStartFailed;
     /// <summary>When the next capture-start attempt is allowed after a failure (5s cooldown).</summary>
     private long _receiverRetryAfterMs;
@@ -936,7 +935,7 @@ public partial class MainWindow : Window
                 _recentCapture = null;
             else if (!_testListening && _serviceActive)
                 _recentCapture = (Environment.TickCount64, SelectedDevice, BuildLiveFacts(), VirtualTabletBackend.DriverUnresponsive);
-            if (shouldBeActive && _settings.AutomaticGameOutput && _effectiveBackendOverride != null)
+            if (shouldBeActive && _effectiveBackendOverride != null)
             {
                 _effectiveBackendOverride = null;
                 NotifyBackendOverrideChanged();
@@ -970,6 +969,7 @@ public partial class MainWindow : Window
             _lastReceiverError = null;
             _tabletRetryAtMs = 0;
             _tabletRetryAttempts = 0;
+            _outputFault = OutputFault.None;
             if (_serviceActive)
             {
                 if (_testListening)
@@ -2223,7 +2223,8 @@ public partial class MainWindow : Window
                 {
                     _tablet = backend;
                     _tabletRetryAttempts = 0;
-                    _tabletReattachAttempts = 0;
+                    _tabletRetryAtMs = 0;
+                    _outputFault = OutputFault.None;
                     _lastTabletStartFailure = null;
                     if (_effectiveBackendOverride is not null)
                     {
@@ -2240,22 +2241,23 @@ public partial class MainWindow : Window
                     try { backend.Dispose(); } catch { }
                     // Say it and mean it: the session really runs on the pen until a retry succeeds, so the
                     // header and the report must be able to show that instead of claiming the configured backend.
-                    _effectiveBackendOverride = "vmulti";
-                    NotifyBackendOverrideChanged();
-
-                    AppLog.Write("tablet backend unavailable: " + detail + "; using the virtual pen meanwhile");
-
-                    if (_tabletRetryAttempts < 3)
-                    {
-                        _tabletRetryAttempts++;
-                        _tabletRetryAtMs = MonotonicClock.Deadline(5_000);
-                        AppLog.Write($"tablet backend retry {_tabletRetryAttempts}/3 scheduled in 5s");
-                    }
+                    UseTemporaryPen(OutputFault.TabletAttach);
                 }
 
                 StartBackgroundCaptureCore();
             }));
         });
+    }
+
+    private void UseTemporaryPen(OutputFault reason)
+    {
+        // Deliberately NOT saved: the next activation starts with the configured device.
+        _effectiveBackendOverride = "vmulti";
+        _outputFault = reason;
+        NotifyBackendOverrideChanged();
+        _tabletRetryAtMs = MonotonicClock.Deadline(_tabletRetryAttempts < 3 ? 5_000 : 60_000);
+        _tabletRetryAttempts = Math.Min(3, _tabletRetryAttempts + 1);
+        AppLog.Write($"tablet unavailable ({reason}); using the virtual pen for this session if available");
     }
 
     private void StartBackgroundCaptureCore()
@@ -2309,7 +2311,7 @@ public partial class MainWindow : Window
             {
                 _vmultiBlockedLogged = true;
                 AppLog.Write($"output: VMulti stayed unavailable after {_vmultiAutoRetries} automatic retries; "
-                    + "waiting for the player to press 'refresh and reconnect'");
+                    + "checking for recovery in the background");
             }
 
             if (_serviceActive && !useTablet && !vmultiBlocked)
@@ -2324,6 +2326,7 @@ public partial class MainWindow : Window
                 if (!VMultiOutputDevice.TryOpen(out _vmultiOutput, out outputMessage)
                     && _vmultiAutoRetries < MaxVMultiAutoRetries && EffectiveBackend == "vmulti")
                 {
+                    if (_outputFault == OutputFault.None) _outputFault = OutputFault.PenOpen;
                     _vmultiReconnectRequired = true;
                     _receiverRetryAfterMs = MonotonicClock.Deadline(1000 << _vmultiAutoRetries);
                     FooterStatus.Text = "正在等待虚拟笔就绪，将自动重连。";
@@ -2335,6 +2338,9 @@ public partial class MainWindow : Window
             var outputEnabled = _tablet is { IsRunning: true } || _vmultiOutput is not null;
             if (outputEnabled)
             {
+                _penProbeAtMs = 0;
+                _tabletRetryAtMs = 0;
+                _receiverRetryAfterMs = 0;
                 // A start that worked must clear the previous failure: otherwise a later stop would
                 // still report "start failed" and the status card would lie.
                 _receiverStartFailed = false;
@@ -2399,7 +2405,7 @@ public partial class MainWindow : Window
 
             // A working session is the proof the note was talking about: stop saying it, and record that it
             // was said so the next launch does not start over.
-            if (!_settings.FirstRunAcknowledged)
+            if (outputEnabled && !_settings.FirstRunAcknowledged)
             {
                 _settings.FirstRunAcknowledged = true;
                 SaveSettings();
@@ -2435,11 +2441,16 @@ public partial class MainWindow : Window
             }
             else
             {
-                var status = VMultiDriverManager.GetStatus();
-                VMultiStatusText.Text = _vmultiReconnectRequired ? "虚拟笔输出需要重新连接" : status.Title;
-                VMultiDetailText.Text = _vmultiReconnectRequired ? outputMessage : status.Detail;
-                InputPreviewText.Text = "后台只读监听已启动；安装并连接兼容 VMulti 后才会输出笔输入。";
-                FooterStatus.Text = "后台输入监听已启动，当前仅预览。";
+                if (_serviceActive)
+                {
+                    if (_outputFault == OutputFault.None) _outputFault = OutputFault.PenOpen;
+                    _penProbeAtMs = MonotonicClock.Deadline(15_000);
+                    VMultiStatusText.Text = "正在等待输出设备";
+                    VMultiDetailText.Text = "已保留原生触摸板操作。检测到虚拟笔就绪后将自动重连。";
+                    RefreshVMultiStatus();
+                }
+                InputPreviewText.Text = "触点预览已启动，当前不输出定位。";
+                FooterStatus.Text = _serviceActive ? "正在等待输出设备就绪。" : "触点测试中。";
             }
         }
         catch (Exception ex)
@@ -3290,18 +3301,25 @@ public partial class MainWindow : Window
         }
 
         CheckStaleContact();
-        CheckTabletAttachment();
+        if (CheckTabletAttachment()) return;
 
-        if (_serviceActive && PreferredBackend == "tablet" && _tabletRetryAtMs != 0 && MonotonicClock.IsDue(_tabletRetryAtMs))
+        var recovery = OutputRecovery.Choose(CanPublish, _vmultiOutput != null || _tablet is { IsRunning: true },
+            PreferredBackend == "tablet", MonotonicClock.IsDue(_tabletRetryAtMs),
+            MonotonicClock.IsDue(_penProbeAtMs), _diagnoseUntil != null);
+        if (recovery == RecoveryStep.RetryTablet)
         {
             _tabletRetryAtMs = 0;
-            
-
             _vmultiReconnectRequired = false;
-            AppLog.Write("retrying the virtual tablet backend");
+            _receiverRetryAfterMs = 0;
+            AppLog.Write("no working output; retrying the virtual tablet backend");
             StopCapture();
             EvaluateActivationState();
             return;
+        }
+        if (recovery == RecoveryStep.ProbePen)
+        {
+            _penProbeAtMs = MonotonicClock.Deadline(15_000);
+            RefreshVMultiStatus(recover: true);
         }
 
         var frames = Interlocked.Read(ref _frameCount);
@@ -3389,48 +3407,17 @@ public partial class MainWindow : Window
     /// Notices that the USB/IP client dropped its session (the device was detached underneath us) and
     /// tears the session down so the retry logic re-attaches instead of publishing into a dead device.
     /// </summary>
-    private void CheckTabletAttachment()
+    private bool CheckTabletAttachment()
     {
-        if (_tablet is not { } tablet)
-            return;
-
-        var running = tablet.IsRunning;
-        if (running)
-        {
-            _tabletReattachAttempts = 0;
-            return;
-        }
-
-        _tabletReattachAttempts++;
-        if (_tabletReattachAttempts > MaxTabletReattachAttempts)
-        {
-            AppLog.Write($"virtual tablet still detached after {MaxTabletReattachAttempts} attempts; "
-                + "falling back to the virtual pen and retrying the tablet in 60s");
-            _receiverStartFailed = true;
-
-            // Latch it, but only for a minute and with a usable backend in the meantime: latching for ever left
-            // the user with no pen output at all, and the 250 ms watchdog could not be told apart from an
-            // endless attach/detach loop without some delay.
-            if (!string.Equals(_settings.OutputBackend, "vmulti", StringComparison.OrdinalIgnoreCase))
-            {
-                // Deliberately NOT saved: a driver that is temporarily busy must not rewrite the user's choice.
-                _effectiveBackendOverride = "vmulti";
-                AppLog.Write("virtual tablet unavailable: using the virtual pen for now "
-                    + "(the configured backend is unchanged and is retried in 60s)");
-            }
-
-            _receiverRetryAfterMs = MonotonicClock.Deadline(60_000);
-            StopCapture();
-            UpdateActivationStatus();
-            return;
-        }
-
-        AppLog.Write($"virtual tablet detached externally (attempt {_tabletReattachAttempts}/"
-            + $"{MaxTabletReattachAttempts}); stopping capture to re-attach");
-        _receiverStartFailed = false;
-        _receiverRetryAfterMs = MonotonicClock.Deadline(2_000 * _tabletReattachAttempts);
+        if (_tablet is not { IsRunning: false } || !CanPublish) return false;
         StopCapture();
+        _vmultiAutoRetries = 0;
+        _vmultiReconnectRequired = false;
+        _receiverRetryAfterMs = 0;
+        UseTemporaryPen(OutputFault.TabletDetached);
+        StartBackgroundCapture();
         UpdateActivationStatus();
+        return true;
     }
 
     private void HandleVMultiOutputFailure(Exception exception)
@@ -3438,13 +3425,16 @@ public partial class MainWindow : Window
         if (_vmultiReconnectRequired)
             return;
 
+        _outputFault = OutputFault.PenWrite;
+        if (PreferredBackend == "tablet" && _tabletRetryAtMs == 0)
+            _tabletRetryAtMs = MonotonicClock.Deadline(5_000);
         _vmultiReconnectRequired = true;
         _receiverRetryAfterMs = MonotonicClock.Deadline(1000 << Math.Min(_vmultiAutoRetries, MaxVMultiAutoRetries));
         _receiverStartFailed = true;
         StopCapture();
-        AppLog.Write("output failure: " + exception);
+        AppLog.Write("output failure: " + LogSafeException.Describe(exception));
         VMultiStatusText.Text = "虚拟笔输出发生错误";
-        VMultiDetailText.Text = exception.Message + " 已停止输入监听并释放笔状态；请点「高级设置」里的「刷新并重连」重试。";
+        VMultiDetailText.Text = "已释放笔状态，正在自动重连。";
         FooterStatus.Text = "虚拟笔输出失败，已停止监听并恢复原生触摸板行为。";
         UpdateActivationStatus();
     }
@@ -3524,6 +3514,7 @@ public partial class MainWindow : Window
         return new DiagnosticFacts
         {
             Game = _activeGame,
+            OutputFailure = _serviceActive ? _outputFault : OutputFault.None,
             Route = !_settings.AutomaticGameOutput ? "fixed" : _serviceActive && _activeOverride ? "override" : "auto",
             PenDriver = _vmultiOutput != null || _penReady == true ? "ready" : _penConflict ? "conflict"
                 : _penInstalled ? "unavailable" : _penReady == false ? "missing" : "unchecked",
@@ -4146,6 +4137,7 @@ public partial class MainWindow : Window
         // Nothing below needs a periodic snapshot once the session is gone; without this the timer kept firing
         // the live-hint analysis every two seconds for the rest of the process.
         _statsTimer.Stop();
+        _penProbeAtMs = 0;
 
         if (wasCapturing && _deactivationRequestedAtUtc is { } released)
         {
@@ -4370,11 +4362,12 @@ public partial class MainWindow : Window
     /// result is applied back on the UI thread; doing it inline froze the window whenever a game was
     /// entered or left.
     /// </summary>
-    private void RefreshVMultiStatus()
+    private void RefreshVMultiStatus(bool recover = false)
     {
         if (_vmultiStatusInFlight)
             return;
 
+        var generation = Volatile.Read(ref _frameGeneration);
         _vmultiStatusInFlight = true;
         _ = Task.Run(() =>
         {
@@ -4393,6 +4386,17 @@ public partial class MainWindow : Window
             {
                 _vmultiStatusInFlight = false;
                 ApplyVMultiStatus(status);
+                if (recover && status.IsReady && generation == Volatile.Read(ref _frameGeneration)
+                    && CanPublish && _receiver != null && _vmultiOutput == null && _tablet == null
+                    && _diagnoseUntil == null && !_preparingPen && !_tabletStartInFlight)
+                {
+                    _vmultiAutoRetries = 0;
+                    _vmultiReconnectRequired = false;
+                    _receiverRetryAfterMs = 0;
+                    StopCapture();
+                    StartBackgroundCapture();
+                    UpdateActivationStatus();
+                }
                 if (_preparePenOnLaunch && !_preparingPen && SelectedDevice is not null)
                 {
                     _preparePenOnLaunch = false;

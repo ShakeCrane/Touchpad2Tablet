@@ -11,6 +11,7 @@ public static class IssueDraft
         if (facts.DeviceRemoved) return "removed";
         if (facts.EnumerationRan && facts.DevicesAccepted == 0) return "no-touchpad";
         if (facts.RegistrationAttempted && !facts.RegistrationSucceeded) return "registration";
+        if (facts.OutputFailure == Input.OutputFault.PenWrite && !facts.OutputConnected) return "pen-write";
         if (facts.EffectiveBackend == "vmulti" && !facts.OutputConnected
             && facts.PenDriver is "missing" or "conflict" or "unavailable")
             return "pen-" + facts.PenDriver;
@@ -41,6 +42,8 @@ public static class IssueDraft
         var body = "游戏及版本（如 osu! stable / lazer、Estella）：\n操作与实际现象：\n预期结果：\n\n"
             + $"T2T {version} | Windows build {build} | PTP {device} ({facts.DevicesAccepted})\n"
             + $"{(previous ? "Last capture" : "Current")} | {mode} | {route} | paused={facts.EmergencyPaused} | {output}->{effective} | connected={facts.OutputConnected}\n";
+        if (facts.OutputFailure != Input.OutputFault.None && Enum.IsDefined(facts.OutputFailure))
+            body += $"lastOutputFault={facts.OutputFailure}\n";
         if (output == "tablet")
             body += $"USB/IP={(repair || facts.UsbIpUnresponsive ? "unresponsive" : facts.UsbIpClientFound ? "found" : "missing")}\n";
         if (effective == "vmulti" || route == "auto" && !facts.Capturing)
