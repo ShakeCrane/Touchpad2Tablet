@@ -3,12 +3,17 @@ using System.Runtime.InteropServices;
 
 namespace Touchpad2Tablet.Core.Hid;
 
+internal interface IHidReportWriter : IDisposable
+{
+    bool TryWriteReport(byte[] report, out int bytesWritten, out string error);
+}
+
 /// <summary>
 /// Owns an open HID collection handle. Writes are synchronous and return the exact Win32
 /// error instead of silently succeeding, so callers can distinguish "driver accepted the
 /// report" from "the report was consumed".
 /// </summary>
-public sealed class HidDeviceConnection : IDisposable
+public sealed class HidDeviceConnection : IHidReportWriter
 {
     private IntPtr _handle;
     private bool _disposed;
