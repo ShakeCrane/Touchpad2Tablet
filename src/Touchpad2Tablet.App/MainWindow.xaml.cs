@@ -2445,6 +2445,7 @@ public partial class MainWindow : Window
             _receiver = new TouchpadReceiver(device, integration: false, suppressRelative: false,
                 alternatives: _settings.AutomaticTouchpad ? _devices : null,
                 canChoose: () => CanPublish || _testListening);
+            _lastInputError = null;
             _captureStartedAtUtc = DateTimeOffset.UtcNow;
             _lastReceiverError = null;
 
@@ -3515,6 +3516,7 @@ public partial class MainWindow : Window
         return new DiagnosticFacts
         {
             Game = _activeGame,
+            WaitingForGames = WaitingDriverNeeds,
             OutputFailure = _serviceActive ? _outputFault : OutputFault.None,
             Route = !_settings.AutomaticGameOutput ? "fixed" : _serviceActive && _activeOverride ? "override" : "auto",
             PenDriver = _vmultiOutput != null || _penReady == true ? "ready" : _penConflict ? "conflict"
@@ -4356,10 +4358,14 @@ public partial class MainWindow : Window
     private bool _recheckingTablet;
     private DriverSetup? _setupFailure = DriverSetup.FromArguments(Environment.GetCommandLineArgs());
 
-    private bool AlsoPreparePen => _settings.AutomaticGameOutput && !_serviceActive
-        && _settings.ActivationMode == ActivationPolicy.Whitelist && _penReady == false
+    private DriverNeeds? WaitingDriverNeeds => _settings.AutomaticGameOutput && !_serviceActive
+        && _settings.ActivationMode == ActivationPolicy.Whitelist
+            ? RecommendedSettings.DriversForGames(_settings.WhitelistApplications, _settings.GameOutputs)
+            : null;
+
+    private bool AlsoPreparePen => _penReady == false
         && !_penInstalled && !_penConflict && !_preparingPen && SelectedDevice is not null
-        && _settings.WhitelistApplications.Any(entry => RecommendedSettings.EntryNeedsPen(entry, _settings.GameOutputs));
+        && WaitingDriverNeeds is { Pen: true };
 
     /// <summary>
     /// Refreshes the driver card. The probe enumerates HID devices, so it runs on the thread pool and the
@@ -4663,27 +4669,23 @@ public partial class MainWindow : Window
     {
         try
         {
-            if (_setupFailure is { } failure)
+            var facts = BuildLiveFacts();
+            var repair = VirtualTabletBackend.DriverUnresponsive;
+            var previous = false;
+            if (_recentCapture is { } last && Environment.TickCount64 - last.Time < 120_000
+                && last.Device == SelectedDevice && IssueDraft.CanUsePrevious(facts, last.Facts, _settings.AutomaticGameOutput))
+            {
+                facts = last.Facts;
+                repair = last.Repair;
+                previous = true;
+            }
+            if (_setupFailure is { } failure && failure.AppliesTo(facts))
             {
                 var draft = failure.IssueUrl(typeof(MainWindow).Assembly.GetName().Version ?? new Version(0, 0),
                     Environment.OSVersion.Version.Build);
                 Process.Start(new ProcessStartInfo(draft) { UseShellExecute = true });
                 FooterStatus.Text = "已打开驱动问题草稿。请补充操作和现象，核对后提交。";
                 return;
-            }
-            var facts = BuildLiveFacts();
-            var repair = VirtualTabletBackend.DriverUnresponsive;
-            var previous = false;
-            if (!facts.DeviceRemoved && (!facts.RegistrationAttempted || facts.RegistrationSucceeded)
-                && !_serviceActive && !facts.Capturing && _recentCapture is { } last
-                && Environment.TickCount64 - last.Time < 120_000
-                && last.Device == SelectedDevice && last.Facts.ActivationMode == facts.ActivationMode
-                && (last.Facts.OutputBackend == facts.OutputBackend || _settings.AutomaticGameOutput) && last.Repair == repair
-                && last.Facts.UsbIpClientFound == facts.UsbIpClientFound
-                && last.Facts.UsbIpUnresponsive == facts.UsbIpUnresponsive && !facts.EmergencyPaused)
-            {
-                facts = last.Facts;
-                previous = true;
             }
             var code = IssueDraft.Diagnosis(facts, previous ? null : RecentDiagnoseFinding());
             var url = ReportSubmissionService.BuildIssueUrl(SelectedDevice, facts, previous, repair, code);
@@ -4870,9 +4872,7 @@ public partial class MainWindow : Window
             step = new FirstStepAdvice(hint, null, null, false);
         }
         if (SelectedDevice is not null && !_deviceRemoved && _penReady == false && _vmultiOutput is null
-            && (PreferredBackend == "vmulti" || (_settings.AutomaticGameOutput && !_serviceActive
-                && _settings.ActivationMode == ActivationPolicy.Whitelist
-                && _settings.WhitelistApplications.Any(entry => RecommendedSettings.EntryNeedsPen(entry, _settings.GameOutputs))))
+            && (PreferredBackend == "vmulti" || WaitingDriverNeeds is { Pen: true })
             && step.ActionId != FirstStep.InstallDriver)
         {
             if (_preparingPen)
@@ -4889,9 +4889,7 @@ public partial class MainWindow : Window
         return step;
     }
 
-    private bool NeedsTabletDriverHere() =>
-        !_settings.AutomaticGameOutput || _serviceActive || _settings.ActivationMode != ActivationPolicy.Whitelist
-        || _settings.WhitelistApplications.Any(entry => !RecommendedSettings.EntryNeedsPen(entry, _settings.GameOutputs));
+    private bool NeedsTabletDriverHere() => WaitingDriverNeeds?.Tablet ?? true;
 
     private FirstStepAdvice ChooseFirstStep() => FirstStep.Choose(
         driverMissing: PreferredBackend == "vmulti" ? _penReady == false && _vmultiOutput is null

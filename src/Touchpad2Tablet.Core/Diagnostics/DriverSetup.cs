@@ -61,6 +61,18 @@ public sealed record DriverSetup(bool Pen, SetupProblem Problem, int? Exit = nul
         _ => "安装未完成。请重试，若仍失败请提交问题。"
     };
 
+    public bool AppliesTo(DiagnosticFacts facts)
+    {
+        if (facts.EmergencyPaused || facts.DeviceRemoved || facts.EnumerationRan && facts.DevicesAccepted == 0
+            || facts.RegistrationAttempted && !facts.RegistrationSucceeded || facts.TestListening
+            || facts.OutputFailure != Input.OutputFault.None || !string.IsNullOrEmpty(facts.ReceiverStartupError)
+            || !string.IsNullOrEmpty(facts.LastInputError))
+            return false;
+        return Pen
+            ? facts.NeedsPen && facts.PenDriver != "ready" && !facts.OutputConnected
+            : facts.NeedsTablet && (!facts.UsbIpClientFound || facts.UsbIpUnresponsive || Problem == SetupProblem.Reboot && !facts.OutputConnected);
+    }
+
     public string IssueUrl(Version version, int build)
     {
         var driver = Pen ? "VMulti" : "USB-IP";

@@ -13,6 +13,11 @@ public sealed record DiagnosticFacts
     public string Game { get; init; } = "";
     public string Route { get; init; } = "";
     public Input.OutputFault OutputFailure { get; init; }
+    // While waiting for an allowlisted game there is no active route.
+    public Input.DriverNeeds? WaitingForGames { get; init; }
+    public bool NeedsTablet => WaitingForGames?.Tablet ?? string.Equals(OutputBackend, "tablet", StringComparison.OrdinalIgnoreCase);
+    public bool NeedsPen => WaitingForGames?.Pen ?? (EffectiveBackend == "vmulti" || OutputBackend == "vmulti");
+    public bool PenUnavailable => NeedsPen && !OutputConnected && PenDriver is "missing" or "conflict" or "unavailable";
     public string PenDriver { get; init; } = "";
     public bool AutomaticTouchpad { get; init; }
     public string? DescriptorStatus { get; init; }
@@ -331,7 +336,24 @@ public static class DiagnosticAnalyzer
                 $"设备的接触计数与实测触点不一致 {facts.DeclaredCountMismatches} 次（属正常现象，Touchpad2Tablet已不依赖该计数）。"));
         }
 
-        if (string.Equals(facts.OutputBackend, "vmulti", StringComparison.OrdinalIgnoreCase))
+        if (facts.PenUnavailable)
+        {
+            switch (facts.PenDriver)
+            {
+                case "conflict":
+                    findings.Add(new(High, "pen-conflict", "检测到其他数位板驱动，已保留原驱动。虚拟笔不可用。"));
+                    break;
+                case "unavailable":
+                    findings.Add(new(High, "pen-unavailable", "虚拟笔驱动已安装但尚未就绪。请保存工作并重启电脑。"));
+                    break;
+                case "missing":
+                    findings.Add(new(High, "pen-missing", "缺少游戏所需的虚拟笔驱动。请在开始页安装。"));
+                    break;
+            }
+        }
+
+        if (facts.WaitingForGames is null && !facts.PenUnavailable
+            && string.Equals(facts.OutputBackend, "vmulti", StringComparison.OrdinalIgnoreCase))
         {
             findings.Add(new(Info, "vmulti-backend",
                 "当前用虚拟笔输出：osu!lazer 的 Tablet 设置不会生效，需要虚拟数位板。"
@@ -341,13 +363,13 @@ public static class DiagnosticAnalyzer
                 // Offered in both cases: when the driver is missing the same button starts the install flow.
                 Actions.SwitchToTablet));
         }
-        else if (string.Equals(facts.OutputBackend, "tablet", StringComparison.OrdinalIgnoreCase)
+        else if (facts.NeedsTablet
                  && facts.UsbIpUnresponsive)
         {
             findings.Add(new(High, "driver-unresponsive",
                 "已安装的 USB/IP 驱动无响应，点击修复后重试。", Actions.SwitchToTablet));
         }
-        else if (string.Equals(facts.OutputBackend, "tablet", StringComparison.OrdinalIgnoreCase)
+        else if (facts.NeedsTablet
                  && !facts.UsbIpClientFound)
         {
             // A clean machine gets here: the default backend is the virtual tablet and nothing is installed yet.

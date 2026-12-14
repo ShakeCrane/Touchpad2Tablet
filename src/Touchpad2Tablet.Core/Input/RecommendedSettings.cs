@@ -2,6 +2,8 @@ using System.Collections.Generic;
 
 namespace Touchpad2Tablet.Core.Input;
 
+public readonly record struct DriverNeeds(bool Pen, bool Tablet);
+
 /// <summary>
 /// The settings that make the program work for an osu! player with no further tuning.
 ///
@@ -104,6 +106,28 @@ public static class RecommendedSettings
         string trimmed = entry.Trim();
         int separator = Math.Max(trimmed.LastIndexOf('/'), trimmed.LastIndexOf('\\'));
         return NeedsVirtualPen(trimmed[(separator + 1)..], trimmed, overrides);
+    }
+
+    public static DriverNeeds DriversForGames(IEnumerable<string> entries, IReadOnlyDictionary<string, string>? overrides)
+    {
+        bool pen = false, tablet = false;
+        foreach (var entry in entries)
+        {
+            if (string.IsNullOrWhiteSpace(entry)) continue;
+            if (EntryNeedsPen(entry, overrides)) pen = true;
+            else tablet = true;
+
+            // A bare osu!.exe rule activates both editions. An exact path only activates that file.
+            var trimmed = entry.Trim();
+            if (trimmed.Equals("osu!", StringComparison.OrdinalIgnoreCase)
+                || trimmed.Equals("osu!.exe", StringComparison.OrdinalIgnoreCase))
+            {
+                if (NeedsVirtualPen("osu-lazer", null, overrides)) pen = true;
+                else tablet = true;
+            }
+            if (pen && tablet) break;
+        }
+        return new(pen, tablet);
     }
 
     public const double AreaLeft = 0;
