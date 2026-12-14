@@ -86,7 +86,7 @@
 
         <TabControl Grid.Row="1" MaxWidth="1240">
             <!-- ==================================================== 开始 -->
-            <TabItem Header="开始">
+            <TabItem x:Name="HomeTab" Header="开始">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                               Padding="24,18,24,12">
                     <StackPanel>
@@ -140,6 +140,8 @@
                                 <DockPanel LastChildFill="False">
                                     <TextBlock DockPanel.Dock="Left" Text="工作时机"
                                                Style="{StaticResource PageTitle}"/>
+                                    <Button DockPanel.Dock="Right" Content="添加游戏" Click="BrowseWhitelist_Click"
+                                            Margin="8,0,0,0" Style="{StaticResource BaseButton}"/>
                                     <Button DockPanel.Dock="Right" Content="管理游戏名单  ›" Click="ManageGames_Click" Style="{StaticResource BaseButton}"/>
                                 </DockPanel>
 
@@ -318,7 +320,7 @@
                                 <StackPanel>
                                     <TextBlock Text="推荐设置" Style="{StaticResource PageTitle}"/>
                                     <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0" TextWrapping="Wrap"
-                                               Text="只在游戏里生效、映射整块触摸板、清除旋转与反转、过滤触摸板自身的相对鼠标移动；按游戏自动选择输出并补全 osu! 和 Estella 名单。只改这些，别的一概不动。"/>
+                                               Text="只在游戏里生效、映射整块触摸板、清除旋转与反转、过滤触摸板自身的相对鼠标移动；虚拟笔跟随游戏屏幕，按游戏自动选择输出并补全 osu!、INARI 和 Estella 名单。只改这些，别的一概不动。"/>
                                 </StackPanel>
                             </DockPanel>
                         </Border>
@@ -720,6 +722,11 @@
 
                         <Border Style="{StaticResource Card}" Margin="0,10,0,0">
                             <StackPanel>
+                                <CheckBox x:Name="ShowIndicatorCheckBox" Content="游戏中显示悬浮状态和快捷键"
+                                          Checked="IndicatorChanged" Unchecked="IndicatorChanged"/>
+                                <TextBlock Style="{StaticResource Hint}" Margin="28,6,0,0"
+                                           Text="Ctrl+Alt+F12 暂停或恢复定位。单击悬浮标打开主页，拖动可换位置。独占全屏可能不显示。"/>
+                                <Border Style="{StaticResource Divider}"/>
                                 <CheckBox x:Name="StartupCheckBox" Content="登录 Windows 时自动启动"
                                           Checked="StartupCheckBox_Changed" Unchecked="StartupCheckBox_Changed"/>
                                 <TextBlock Style="{StaticResource Hint}" Margin="28,6,0,0"

@@ -32,7 +32,7 @@ public static class IssueDraft
         var effective = Backend(string.IsNullOrEmpty(facts.EffectiveBackend) ? facts.OutputBackend : facts.EffectiveBackend);
         var code = diagnosis is { Length: > 0 and <= 48 } && diagnosis.All(c => char.IsAsciiLetterOrDigit(c) || c == '-')
             ? diagnosis : "unknown";
-        var game = facts.Game is "osu-stable" or "osu-lazer" or "estella" ? facts.Game : "other";
+        var game = facts.Game is "osu-stable" or "osu-lazer" or "estella" or "inari" ? facts.Game : "other";
         var route = facts.Route is "auto" or "override" or "fixed" ? facts.Route : "unknown";
         var pen = facts.PenDriver is "ready" or "conflict" or "unavailable" or "missing" ? facts.PenDriver : "unchecked";
         var title = $"[Input] {game} / {code} ({device})";
@@ -53,7 +53,7 @@ public static class IssueDraft
         {
             body += $"seconds={(int)facts.CaptureSeconds} bytes={facts.ReportBytes} raw={facts.RawReports} frames={facts.FramesDecoded} empty={facts.FramesWithNoContacts} writes={facts.PenWrites}\n";
             if (facts.PenWrites > 0)
-                body += $"tip={facts.TipEnabled} monitors={facts.MonitorCount} gate={facts.GateAvailable} suppressed={facts.GateSuppressed}\n";
+                body += $"tip={facts.TipEnabled} monitors={facts.MonitorCount} follow={facts.FollowsGameDisplay} gate={facts.GateAvailable} suppressed={facts.GateSuppressed}\n";
             if (facts.HandleMismatchDrops + facts.NoMatchingSlots + facts.NoContactCountValue
                 + facts.SlotValueMissing + facts.DeclaredCountMismatches > 0)
                 body += $"handle={facts.HandleMismatchDrops} slots={facts.NoMatchingSlots} count={facts.NoContactCountValue} missing={facts.SlotValueMissing} mismatch={facts.DeclaredCountMismatches}\n";

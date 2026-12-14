@@ -32,6 +32,13 @@ internal static class ForegroundApplicationDetector
     [DllImport("user32.dll", SetLastError = true)]
     private static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
 
+    public static IntPtr WindowFor(uint expectedPid)
+    {
+        var window = GetForegroundWindow();
+        return window != IntPtr.Zero && GetWindowThreadProcessId(window, out var pid) != 0 && pid == expectedPid
+            ? window : IntPtr.Zero;
+    }
+
     public static ForegroundApplication? GetCurrent(out bool isOwnProcess)
     {
         isOwnProcess = false;

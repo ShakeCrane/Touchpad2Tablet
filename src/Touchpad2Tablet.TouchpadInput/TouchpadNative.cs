@@ -207,6 +207,7 @@ public sealed class TouchpadReceiver : IDisposable
     public event Action<byte[], List<TouchPoint>>? Report;
     /// <summary>First raw input report seen, kept for the diagnostic report.</summary>
     /// <summary>False when another program already owns the emergency hotkey; input still works.</summary>
+    public event Action? MappingToggled;
     public bool HotkeyRegistered { get; private set; } = true;
 
     /// <summary>False when the optional relative-movement hook could not be installed.</summary>
@@ -371,6 +372,7 @@ public sealed class TouchpadReceiver : IDisposable
             TouchpadControl.Enabled = !TouchpadControl.Enabled;
             TouchpadControl.Reset();
             Frame?.Invoke(new TouchFrame(new(), 0, null));
+            MappingToggled?.Invoke();
             Report?.Invoke(Array.Empty<byte>(), new List<TouchPoint>());
             return IntPtr.Zero;
         }

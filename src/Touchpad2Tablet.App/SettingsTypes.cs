@@ -72,6 +72,10 @@ internal sealed class AppSettings
     /// installed yet the app says so and offers to install it instead of silently doing nothing.
     /// </summary>
     public Dictionary<string, string> GameOutputs { get; set; } = new();
+    public bool ShowGameIndicator { get; set; } = true;
+    public double IndicatorX { get; set; } = 0.985;
+    public double IndicatorY { get; set; } = 0.025;
+    public int GamePresetRevision { get; set; }
     public bool AutomaticGameOutput { get; set; }
     public string OutputBackend { get; set; } = "tablet";
 
@@ -170,6 +174,8 @@ internal static class SettingsStore
 
             // Out of the box the virtual tablet is the intended backend. If its driver is missing the app
             // keeps the choice (so the UI can offer to install it) but says so loudly in the log.
+            settings.GamePresetRevision = 1;
+            settings.OutputMonitorMode = "game";
             settings.AutomaticGameOutput = true;
             settings.OutputBackend = "tablet";
             AppLog.Write(VirtualTabletBackend.ClientPath is not null
@@ -236,6 +242,14 @@ internal static class SettingsStore
             settings.AreaWidth = 100;
             settings.AreaHeight = 100;
             settings.AreaRecovered = true;
+        }
+
+        if (settings.GamePresetRevision == 0 && !ForceSafeMode)
+        {
+            if (settings.AutomaticGameOutput && settings.ActivationMode == ActivationPolicy.Whitelist
+                && RecommendedSettings.IsOriginalGameList(settings.WhitelistApplications))
+                settings.WhitelistApplications.Add("Inari.exe");
+            settings.GamePresetRevision = 1;
         }
 
         var migration = SettingsMigration.Apply(settings.SchemaVersion, settings.TipDownOnContact);
