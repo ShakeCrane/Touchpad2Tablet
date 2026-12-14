@@ -80,6 +80,15 @@ jobs:
           "SETUP_SHA256=$hash" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           Write-Host ("Created {0} ({1:N1} MB, sha256 {2})" -f $setup.Name, ($setup.Length / 1MB), $hash)
 
+      - name: Verify a clean Windows install and first launch
+        shell: pwsh
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: |
+          ./tools/driver-detection-test.ps1
+          $installer = Get-ChildItem installer-output -Filter '*-setup.exe' | Select-Object -First 1
+          ./tools/clean-runner-test.ps1 -Installer $installer.FullName
+
       - name: Explain the two assets on the release page
         shell: pwsh
         run: |
