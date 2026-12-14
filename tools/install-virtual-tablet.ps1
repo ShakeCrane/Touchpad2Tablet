@@ -50,10 +50,13 @@ function Write-Step([string]$message)
 
 function Test-Installed
 {
-    $command = Get-Command usbip.exe -ErrorAction SilentlyContinue
+    # PATH in the parent installer predates the driver installation.
+    $client = @($env:ProgramFiles, ${env:ProgramFiles(x86)}) |
+        Where-Object { $_ } | ForEach-Object { Join-Path $_ 'USBip\usbip.exe' } |
+        Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
     $driver = Get-CimInstance Win32_SystemDriver -Filter "Name='usbip2_ude'" -ErrorAction SilentlyContinue
     [pscustomobject]@{
-        UsbipExe = if ($command) { $command.Source } else { $null }
+        UsbipExe = $client
         DriverRunning = $driver -and $driver.State -eq 'Running'
         DriverPresent = [bool]$driver
     }
@@ -94,10 +97,12 @@ $principal = [Security.Principal.WindowsPrincipal]::new($identity)
 if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator))
 {
     Write-Step 'not elevated: relaunching with an elevation prompt'
-    Start-Process -FilePath (Get-Process -Id $PID).Path -Verb RunAs -ArgumentList @(
+    $arguments = @(
         '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`""
-    ) | Out-Null
-    exit 0
+    )
+    if ($Repair) { $arguments += '-Repair' }
+    $child = Start-Process -FilePath (Get-Process -Id $PID).Path -Verb RunAs -ArgumentList $arguments -Wait -PassThru
+    exit $child.ExitCode
 }
 
 # "Installed" is not the same as "working". A driver whose service is not running leaves the machine with a device
@@ -201,8 +206,11 @@ Write-Step 'running the silent installer (it restarts USB 3.0 hubs; a reboot may
 $process = Start-Process -FilePath $installer -ArgumentList '/VERYSILENT', '/NORESTART', '/SUPPRESSMSGBOXES' -Wait -PassThru
 Write-Step "installer exit code: $($process.ExitCode)"
 
+if ($process.ExitCode -ne 0) { exit $process.ExitCode }
 Start-Sleep -Seconds 3
 $state = Test-Installed
 $state | Format-List | Out-String | Add-Content -Path $logPath -Encoding utf8
 Write-Step "result: usbip.exe=$($state.UsbipExe) driverPresent=$($state.DriverPresent) driverRunning=$($state.DriverRunning)"
 Write-Step 'done. If the driver is not running yet, a reboot is required before the virtual tablet can enumerate.'
+if (-not $state.UsbipExe -or -not $state.DriverPresent) { exit 1 }
+if (-not $state.DriverRunning) { exit 3010 }

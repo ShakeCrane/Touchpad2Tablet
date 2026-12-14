@@ -4421,26 +4421,27 @@ public partial class MainWindow : Window
                 // The full path carries the user name when the app runs from a user folder.
                 AppLog.Write("driver install started: " + Path.GetFileName(script));
                 using var process = Process.Start(startInfo);
-                if (process is not null)
-                    await Task.Run(() => process.WaitForExit(240_000));
+                if (process is null || !await Task.Run(() => process.WaitForExit(240_000)))
+                {
+                    FooterStatus.Text = "未能确认安装结果。请等待安装窗口结束后重新打开应用。";
+                    return;
+                }
 
-                // The filesystem just changed, so the cached answer is stale by definition.
-            VirtualTabletBackend.ForgetClientPath();
+                VirtualTabletBackend.ForgetClientPath();
+                if (process.ExitCode != 0 || VirtualTabletBackend.ClientPath is null)
+                {
+                    FooterStatus.Text = process.ExitCode == 3010
+                        ? "请保存工作并重启电脑，随后重新打开应用检查驱动。"
+                        : $"未能确认驱动可用（安装返回 {process.ExitCode}）。请重试或提交问题。";
+                    AppLog.Write($"driver install not verified: exit={process.ExitCode}");
+                    return;
+                }
 
-            // The old verdict is about the driver that was broken; after a successful install it is stale, and keeping
-            // it made the first screen ask for the install forever while the header said the driver was fine.
-            VirtualTabletBackend.ClearDriverVerdict();
-
-            // A fallback that was latched because the driver was missing no longer applies once it is installed.
-            _effectiveBackendOverride = null;
-            NotifyBackendOverrideChanged();
-            var installed = !(VirtualTabletBackend.ClientPath is null || VirtualTabletBackend.DriverUnresponsive);
-                FooterStatus.Text = installed
-                    ? "驱动已安装。现在切到 osu! 试一次；游戏里仍没反应就按托盘「退出」再打开Touchpad2Tablet（一般不用重启电脑）。"
-                    : "驱动安装未完成，可以重试，或先用 虚拟笔。";
-                AppLog.Write(installed
-                    ? "driver install finished: usbip client found"
-                    : "driver install finished but the usbip client is still missing");
+                VirtualTabletBackend.ClearDriverVerdict();
+                _effectiveBackendOverride = null;
+                NotifyBackendOverrideChanged();
+                FooterStatus.Text = "驱动已就绪。切到游戏菜单，轻触触摸板试试。";
+                AppLog.Write("driver install finished: usbip client found");
 
                 UpdateDriverPrompt();
                 UpdateChecklist(force: true);
@@ -4449,7 +4450,7 @@ public partial class MainWindow : Window
             catch (Exception ex)
             {
                 // 1223 is the user pressing "No" on the UAC prompt: not an error worth shouting about.
-                FooterStatus.Text = ex.HResult == 1223
+                FooterStatus.Text = ex is System.ComponentModel.Win32Exception { NativeErrorCode: 1223 }
                     ? "已取消安装（需要管理员授权才能装驱动）。"
                     : "安装驱动失败：" + ex.Message;
                 AppLog.Write("driver install failed: " + LogSafeException.Describe(ex));
@@ -4520,12 +4521,8 @@ public partial class MainWindow : Window
             }
         }
 
-        // Falling back to the virtual pen because the tablet driver is missing is reasonable, but it must be said out
-        // loud: the virtual pen needs its own driver, so the player is not "ready" after this button either.
-        var tabletDriverMissing = VirtualTabletBackend.ClientPath is null || VirtualTabletBackend.DriverUnresponsive;
-        var backend = tabletDriverMissing ? "vmulti" : "tablet";
-        if (tabletDriverMissing)
-            changes.Add("还没装驱动，暂时用虚拟笔（它也要装一次驱动，在「高级设置」里）");
+        // A missing tablet driver does not imply that VMulti is installed.
+        const string backend = "tablet";
 
         if (!string.Equals(_settings.OutputBackend, backend, StringComparison.OrdinalIgnoreCase))
         {
