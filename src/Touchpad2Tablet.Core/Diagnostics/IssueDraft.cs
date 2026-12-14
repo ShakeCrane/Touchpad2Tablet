@@ -10,6 +10,8 @@ public static class IssueDraft
         if (current.ServiceActive || current.Capturing || current.TestListening || current.EmergencyPaused
             || current.DeviceRemoved || current.EnumerationRan && current.DevicesAccepted == 0
             || current.RegistrationAttempted && !current.RegistrationSucceeded
+            || !string.IsNullOrEmpty(current.LastInputError) && current.LastInputError != last.LastInputError
+            || !string.IsNullOrEmpty(current.ReceiverStartupError) && current.ReceiverStartupError != last.ReceiverStartupError
             || current.ActivationMode != last.ActivationMode
             || !automatic && current.OutputBackend != last.OutputBackend)
             return false;

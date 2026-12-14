@@ -108,7 +108,19 @@ public static class RecommendedSettings
         return NeedsVirtualPen(trimmed[(separator + 1)..], trimmed, overrides);
     }
 
-    public static DriverNeeds DriversForGames(IEnumerable<string> entries, IReadOnlyDictionary<string, string>? overrides)
+    // Removing a path from the allowlist does not erase the saved output for that installation.
+    // It is still active if a bare process name matches the executable.
+    public static IEnumerable<string> RememberedPaths(IReadOnlyCollection<string> entries,
+        IReadOnlyDictionary<string, string>? overrides)
+    {
+        if (overrides is null || entries.Count == 0) yield break;
+        foreach (var (key, value) in overrides)
+            if (value is "vmulti" or "tablet" && ActivationPolicy.LooksLikePath(key)
+                && ActivationPolicy.Matches(Path.GetFileNameWithoutExtension(key), null, entries))
+                yield return key;
+    }
+
+    public static DriverNeeds DriversForGames(IReadOnlyCollection<string> entries, IReadOnlyDictionary<string, string>? overrides)
     {
         bool pen = false, tablet = false;
         foreach (var entry in entries)
@@ -125,7 +137,16 @@ public static class RecommendedSettings
                 if (NeedsVirtualPen("osu-lazer", null, overrides)) pen = true;
                 else tablet = true;
             }
-            if (pen && tablet) break;
+            if (pen && tablet) return new(true, true);
+        }
+        if (overrides is { Count: > 0 })
+        {
+            foreach (var path in RememberedPaths(entries, overrides))
+            {
+                if (overrides[path] == "vmulti") pen = true;
+                else tablet = true;
+                if (pen && tablet) break;
+            }
         }
         return new(pen, tablet);
     }
