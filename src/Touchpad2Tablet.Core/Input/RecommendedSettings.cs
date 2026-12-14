@@ -28,13 +28,26 @@ public static class RecommendedSettings
         };
     }
 
+    public static string ProfileKey(string entry) =>
+        ActivationPolicy.LooksLikePath(entry)
+            ? ActivationPolicy.NormalizePath(entry.Trim()).ToLowerInvariant()
+            : GameKey(entry, entry);
+
+    public static string? Override(string? process, string? path, IReadOnlyDictionary<string, string>? overrides)
+    {
+        if (overrides is not { Count: > 0 })
+            return null;
+        if (!string.IsNullOrWhiteSpace(path) && ActivationPolicy.LooksLikePath(path)
+            && overrides.TryGetValue(ProfileKey(path), out var exact) && exact is "vmulti" or "tablet")
+            return exact;
+        return overrides.TryGetValue(GameKey(process, path), out var name) && name is "vmulti" or "tablet" ? name : null;
+    }
+
     public static bool NeedsVirtualPen(string? process, string? path,
         IReadOnlyDictionary<string, string>? overrides = null)
     {
-        var game = GameKey(process, path);
-        if (overrides != null && overrides.TryGetValue(game, out var backend) && backend is "vmulti" or "tablet")
-            return backend == "vmulti";
-        return game != "osu-lazer";
+        return Override(process, path, overrides) is { } backend
+            ? backend == "vmulti" : GameKey(process, path) != "osu-lazer";
     }
 
     public const double AreaLeft = 0;

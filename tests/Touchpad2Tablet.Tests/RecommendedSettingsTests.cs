@@ -21,6 +21,21 @@ public class RecommendedSettingsTests
         Assert.Equal(pen, RecommendedSettings.NeedsVirtualPen(name, path));
 
     [Fact]
+    public void ExactPathWinsAndNamesRemainACompatibleFallback()
+    {
+        var key = RecommendedSettings.ProfileKey(@"D:\A\game.exe");
+        var map = new System.Collections.Generic.Dictionary<string, string>
+        {
+            [key] = "tablet",
+            ["game"] = "vmulti"
+        };
+        Assert.NotEqual(key, RecommendedSettings.ProfileKey(@"D:\B\game.exe"));
+        Assert.False(RecommendedSettings.NeedsVirtualPen("game", @"D:\A\GAME.exe", map));
+        Assert.True(RecommendedSettings.NeedsVirtualPen("game", @"D:\B\game.exe", map));
+        Assert.True(RecommendedSettings.NeedsVirtualPen("game", null, map));
+    }
+
+    [Fact]
     public void OverridesStayLocalToTheGame()
     {
         var map = new System.Collections.Generic.Dictionary<string, string> { ["osu-stable"] = "tablet", ["osu-lazer"] = "vmulti" };

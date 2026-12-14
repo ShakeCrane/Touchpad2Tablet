@@ -5,7 +5,7 @@ namespace Touchpad2Tablet.Core.Diagnostics;
 
 public static class IssueDraft
 {
-    public static string Diagnosis(DiagnosticFacts facts)
+    public static string Diagnosis(DiagnosticFacts facts, DiagnosticFinding? observation = null)
     {
         if (facts.DeviceRemoved) return "removed";
         if (facts.EnumerationRan && facts.DevicesAccepted == 0) return "no-touchpad";
@@ -14,6 +14,8 @@ public static class IssueDraft
             && facts.PenDriver is "missing" or "conflict" or "unavailable")
             return "pen-" + facts.PenDriver;
         if (facts.OutputBackend == "tablet" && !facts.UsbIpClientFound) return "tablet-driver";
+        if (observation is { Severity: DiagnosticAnalyzer.High or DiagnosticAnalyzer.Medium })
+            return observation.Code;
         var finding = DiagnosticAnalyzer.TopForHint(DiagnosticAnalyzer.Analyze(facts));
         return finding?.Code ?? (facts.PenWrites > 0 ? "output-written" : facts.Capturing ? "capture" : "idle");
     }

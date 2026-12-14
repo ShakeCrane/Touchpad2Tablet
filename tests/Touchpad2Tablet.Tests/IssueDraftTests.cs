@@ -15,6 +15,18 @@ public class IssueDraftTests
         Assert.Equal(expected, IssueDraft.Diagnosis(new DiagnosticFacts { EffectiveBackend = "vmulti", PenDriver = state }));
 
     [Fact]
+    public void ObservationCannotHideRemovalOrRegistrationFailure()
+    {
+        var ok = new DiagnosticFinding(DiagnosticAnalyzer.Info, "test-ok", "ok");
+        var failed = new DiagnosticFinding(DiagnosticAnalyzer.High, "test-failed", "failed");
+        var facts = new DiagnosticFacts { DeviceRemoved = true };
+        Assert.Equal("removed", IssueDraft.Diagnosis(facts, ok));
+        Assert.Equal("removed", IssueDraft.Diagnosis(facts, failed));
+        Assert.Equal("registration", IssueDraft.Diagnosis(new DiagnosticFacts { RegistrationAttempted = true }, failed));
+        Assert.Equal("test-failed", IssueDraft.Diagnosis(new DiagnosticFacts(), failed));
+    }
+
+    [Fact]
     public void NoProfileOrDriverNeeded()
     {
         Assert.Contains("estella.exe", RecommendedSettings.Whitelist);

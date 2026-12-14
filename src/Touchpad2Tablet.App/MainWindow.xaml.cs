@@ -63,6 +63,7 @@ public partial class MainWindow : Window
     private long _emptyFrames;
     private long _rawReportBase;
     private long _declaredMismatchBase;
+    private (long Handle, long Slots, long Count, long Missing) _decodeBase;
     private long _penWrites;
     private long _lastTracedReportTick;
     private readonly DispatcherTimer _statsTimer = new() { Interval = TimeSpan.FromSeconds(2) };
@@ -186,6 +187,8 @@ public partial class MainWindow : Window
 
     /// <summary>When the last window conclusion was taken, on the clock that only moves forward.</summary>
     private long _lastDiagnoseAtMs;
+    private TouchpadDevice? _diagnosedDevice;
+    private int _diagnosedSession;
     private (long Frames, long WithContact, long Empty, long Single, long Multi, int? ReportLength) _lastDiagnoseStats;
 
     /// <summary>
@@ -198,6 +201,7 @@ public partial class MainWindow : Window
 
     /// <summary>The backend actually in use: the configured one unless a temporary override is in effect.</summary>
     private string _activeGame = "";
+    private bool _activeOverride;
     private volatile bool _gameUsesPen;
     private bool? _penReady;
     private string PreferredBackend => _gameUsesPen ? "vmulti" : _settings.OutputBackend;
@@ -803,6 +807,9 @@ public partial class MainWindow : Window
 
         var game = shouldBeActive
             ? RecommendedSettings.GameKey(_foregroundApplication?.ProcessName, _foregroundApplication?.ExecutablePath) : "";
+        if (shouldBeActive)
+            _activeOverride = RecommendedSettings.Override(_foregroundApplication?.ProcessName,
+                _foregroundApplication?.ExecutablePath, _settings.GameOutputs) is not null;
         var gameUsesPen = shouldBeActive && _settings.AutomaticGameOutput && GameNeedsPen();
         var routeChanged = gameUsesPen != _gameUsesPen;
         if (shouldBeActive && _serviceActive && _activeGame != game && !routeChanged)
@@ -1277,6 +1284,8 @@ public partial class MainWindow : Window
         }
 
         _selectedDevicePath = SelectedDevice?.Path;
+        if (IsLoaded && _preparePenOnLaunch && SelectedDevice is not null)
+            RefreshVMultiStatus();
         UpdateDeviceSummary();
         UpdateStatusBadge();
         UpdateTouchCanvasSize();
@@ -1343,6 +1352,8 @@ public partial class MainWindow : Window
         {
             _settings.SelectedDevicePath = selected.Path;
             _settings.SelectedDeviceSignature = selected.Signature;
+            if (_preparePenOnLaunch && IsLoaded)
+                RefreshVMultiStatus();
         }
 
         StopCapture();
@@ -1806,6 +1817,8 @@ public partial class MainWindow : Window
 
         var tag = (BackendCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? "vmulti";
         _recentCapture = null;
+        _tabletRetryAtMs = 0;
+        _tabletRetryAttempts = 0;
         _settings.AutomaticGameOutput = tag == "auto";
         _settings.OutputBackend = tag == "auto" ? "tablet" : tag;
         _gameUsesPen = _settings.AutomaticGameOutput && _serviceActive && GameNeedsPen();
@@ -2084,6 +2097,8 @@ public partial class MainWindow : Window
         Interlocked.Exchange(ref _emptyFrames, 0);
         Interlocked.Exchange(ref _penWrites, 0);
         _rawReportBase = _receiver?.RawReportCount ?? 0;
+        _decodeBase = (_devices.Sum(d => d.HandleMismatchDrops), _devices.Sum(d => d.NoMatchingSlots),
+            _devices.Sum(d => d.NoContactCountValue), _devices.Sum(d => d.SlotValueMissing));
         _declaredMismatchBase = _devices.Sum(device => device.Frames.DeclaredCountMismatches);
         _lastStatsFrames = 0;
         _lastStatsPenWrites = 0;
@@ -3072,7 +3087,7 @@ public partial class MainWindow : Window
         CheckStaleContact();
         CheckTabletAttachment();
 
-        if (_tabletRetryAtMs != 0 && MonotonicClock.IsDue(_tabletRetryAtMs))
+        if (_serviceActive && PreferredBackend == "tablet" && _tabletRetryAtMs != 0 && MonotonicClock.IsDue(_tabletRetryAtMs))
         {
             _tabletRetryAtMs = 0;
             
@@ -3298,7 +3313,7 @@ public partial class MainWindow : Window
         return new DiagnosticFacts
         {
             Game = _activeGame,
-            Route = !_settings.AutomaticGameOutput ? "fixed" : _settings.GameOutputs.ContainsKey(_activeGame) ? "override" : "auto",
+            Route = !_settings.AutomaticGameOutput ? "fixed" : _serviceActive && _activeOverride ? "override" : "auto",
             PenDriver = _vmultiOutput != null || _penReady == true ? "ready" : _penConflict ? "conflict"
                 : _penInstalled ? "unavailable" : _penReady == false ? "missing" : "unchecked",
             ReportBytes = SelectedDevice?.ObservedReportLength,
@@ -3351,10 +3366,10 @@ public partial class MainWindow : Window
             RawReports = Math.Max(0, (_receiver?.RawReportCount ?? 0) - _rawReportBase),
             FramesDecoded = Interlocked.Read(ref _frameCount),
             FramesWithNoContacts = Interlocked.Read(ref _emptyFrames),
-            HandleMismatchDrops = devices.Sum(device => device.HandleMismatchDrops),
-            NoMatchingSlots = devices.Sum(device => device.NoMatchingSlots),
-            NoContactCountValue = devices.Sum(device => device.NoContactCountValue),
-            SlotValueMissing = devices.Sum(device => device.SlotValueMissing),
+            HandleMismatchDrops = Math.Max(0, devices.Sum(device => device.HandleMismatchDrops) - _decodeBase.Handle),
+            NoMatchingSlots = Math.Max(0, devices.Sum(device => device.NoMatchingSlots) - _decodeBase.Slots),
+            NoContactCountValue = Math.Max(0, devices.Sum(device => device.NoContactCountValue) - _decodeBase.Count),
+            SlotValueMissing = Math.Max(0, devices.Sum(device => device.SlotValueMissing) - _decodeBase.Missing),
             // Session-scoped like the rest: a lifetime total would keep telling a new session about the past.
             DeclaredCountMismatches = Math.Max(0,
                 devices.Sum(device => device.Frames.DeclaredCountMismatches) - _declaredMismatchBase),
@@ -3649,6 +3664,9 @@ public partial class MainWindow : Window
             return;
         }
 
+        _recentCapture = null;
+        _lastDiagnoseFinding = null;
+        DiagnoseCopyButton.Visibility = Visibility.Collapsed;
         _diagnoseStartedSession = false;
         if (_receiver is null)
         {
@@ -3701,7 +3719,9 @@ public partial class MainWindow : Window
 
     /// <summary>The observation-window conclusion, but only while it still describes the recent past.</summary>
     private DiagnosticFinding? RecentDiagnoseFinding() =>
-        DiagnoseFindingCache.RecentMonotonic(MonotonicClock.NowMs, _lastDiagnoseAtMs, _lastDiagnoseFinding);
+        !_deviceRemoved && _diagnosedDevice == SelectedDevice && _diagnosedSession == _frameGeneration
+            ? DiagnoseFindingCache.RecentMonotonic(MonotonicClock.NowMs, _lastDiagnoseAtMs, _lastDiagnoseFinding)
+            : null;
 
     /// <summary>
     /// The header used to show only what was wrong, so "everything is fine" had to be inferred from silence. This
@@ -3774,6 +3794,8 @@ public partial class MainWindow : Window
                 StopCapture();
             _diagnoseStartedSession = false;
         }
+        _diagnosedDevice = SelectedDevice;
+        _diagnosedSession = _frameGeneration;
     }
 
     /// <summary>
@@ -3865,6 +3887,13 @@ public partial class MainWindow : Window
         // _tabletStartInFlight is deliberately left alone: an attach may still be running on the pool, and
         // clearing the flag here is what let a second Start() race it over the fixed USB/IP port. The async
         // completion always clears it.
+        if (_diagnoseUntil is not null)
+        {
+            _diagnoseUntil = null;
+            _diagnoseStartedSession = false;
+            DiagnoseResultText.Text = "采集已切换，请重新开始触点自检。";
+            DiagnoseCopyButton.Visibility = Visibility.Collapsed;
+        }
         _tabletHasPosition = false;
         Interlocked.Increment(ref _sessionGeneration);
 
@@ -4111,10 +4140,10 @@ public partial class MainWindow : Window
             {
                 _vmultiStatusInFlight = false;
                 ApplyVMultiStatus(status);
-                if (_preparePenOnLaunch && !_preparingPen)
+                if (_preparePenOnLaunch && !_preparingPen && SelectedDevice is not null)
                 {
                     _preparePenOnLaunch = false;
-                    if (SelectedDevice is not null && !SettingsStore.ForceSafeMode
+                    if (!SettingsStore.ForceSafeMode
                         && !status.IsInstalled && !status.HasServiceConflict && !status.IsReady)
                         InstallVMulti_Click(this, new RoutedEventArgs());
                 }
@@ -4277,7 +4306,7 @@ public partial class MainWindow : Window
         var keys = new List<string> { "osu-stable", "osu-lazer", "estella" };
         foreach (var entry in _settings.WhitelistApplications)
         {
-            var key = RecommendedSettings.GameKey(Path.GetFileName(entry), entry);
+            var key = RecommendedSettings.ProfileKey(entry);
             if (!string.IsNullOrEmpty(key) && !keys.Contains(key))
                 keys.Add(key);
         }
@@ -4355,7 +4384,9 @@ public partial class MainWindow : Window
             var facts = BuildLiveFacts();
             var repair = VirtualTabletBackend.DriverUnresponsive;
             var previous = false;
-            if (!_serviceActive && !facts.Capturing && _recentCapture is { } last && Environment.TickCount64 - last.Time < 120_000
+            if (!facts.DeviceRemoved && (!facts.RegistrationAttempted || facts.RegistrationSucceeded)
+                && !_serviceActive && !facts.Capturing && _recentCapture is { } last
+                && Environment.TickCount64 - last.Time < 120_000
                 && last.Device == SelectedDevice && last.Facts.ActivationMode == facts.ActivationMode
                 && (last.Facts.OutputBackend == facts.OutputBackend || _settings.AutomaticGameOutput) && last.Repair == repair
                 && last.Facts.UsbIpClientFound == facts.UsbIpClientFound && !facts.EmergencyPaused)
@@ -4363,7 +4394,7 @@ public partial class MainWindow : Window
                 facts = last.Facts;
                 previous = true;
             }
-            var code = RecentDiagnoseFinding()?.Code ?? IssueDraft.Diagnosis(facts);
+            var code = IssueDraft.Diagnosis(facts, previous ? null : RecentDiagnoseFinding());
             var url = ReportSubmissionService.BuildIssueUrl(SelectedDevice, facts, previous, repair, code);
             Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
             FooterStatus.Text = "已打开 GitHub 草稿。请补充游戏、操作和现象，核对后提交。";
@@ -4746,6 +4777,8 @@ public partial class MainWindow : Window
         const string backend = "tablet";
         if (!_settings.AutomaticGameOutput)
             changes.Add("按游戏自动选择输出");
+        _tabletRetryAtMs = 0;
+        _tabletRetryAttempts = 0;
         _settings.AutomaticGameOutput = true;
         _gameUsesPen = _serviceActive && GameNeedsPen();
         _effectiveBackendOverride = null;

@@ -93,12 +93,6 @@ Name: "{group}\{cm:UninstallProgram,Touchpad2Tablet}"; Filename: "{uninstallexe}
 Name: "{autodesktop}\Touchpad2Tablet"; Filename: "{app}\Touchpad2Tablet.exe"; Tasks: desktopicon
 
 [Run]
-; The driver script elevates itself when it needs to, so this row runs as the plain user.
-Filename: "powershell.exe"; \
-  Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\tools\install-virtual-tablet.ps1"""; \
-  StatusMsg: "正在安装虚拟数位板驱动（如出现询问请允许）…"; \
-  Flags: runascurrentuser waituntilterminated; Tasks: installdriver
-
 Filename: "{app}\Touchpad2Tablet.exe"; Description: "{cm:LaunchProgram,Touchpad2Tablet}"; \
   Parameters: "--prepare-pen"; Tasks: installdriver; Flags: nowait postinstall skipifsilent runasoriginaluser
 Filename: "{app}\Touchpad2Tablet.exe"; Description: "{cm:LaunchProgram,Touchpad2Tablet}"; \
@@ -115,3 +109,29 @@ Filename: "{cmd}"; Parameters: "/c taskkill /IM Touchpad2Tablet.exe /F"; Flags: 
 Type: files; Name: "{app}\tools\install-virtual-tablet.ps1"
 Type: files; Name: "{app}\tools\install-app.ps1"
 Type: dirifempty; Name: "{app}\tools"
+
+[Code]
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  ResultCode: Integer;
+  Params, Notice: String;
+begin
+  if (CurStep <> ssPostInstall) or (not WizardIsTaskSelected('installdriver')) then
+    Exit;
+
+  WizardForm.StatusLabel.Caption := '正在检查游戏所需驱动…';
+  Params := ExpandConstant('-NoProfile -ExecutionPolicy Bypass -File "{app}\tools\install-virtual-tablet.ps1"');
+  if not Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'), Params,
+              ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+    Notice := '无法启动驱动安装程序。请打开应用，在首页重试。'
+  else if ResultCode = 3010 then
+    Notice := '请保存工作并重启电脑，然后打开应用检查驱动。'
+  else if ResultCode <> 0 then
+    Notice := '虚拟数位板驱动未安装完成。请检查网络和管理员授权，在首页重试。'
+  else
+    Exit;
+
+  Log('USB/IP setup result ' + IntToStr(ResultCode));
+  SuppressibleMsgBox('应用已安装。' + Notice + '（代码 ' + IntToStr(ResultCode) + '）',
+                     mbInformation, MB_OK, IDOK);
+end;
