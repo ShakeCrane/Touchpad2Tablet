@@ -64,7 +64,7 @@ file starts with a header listing every local change.
 ## Interface typography
 
 The Touchpad2Tablet wordmark is fixed artwork set in Floane Bold Italic by Daler Mukhiddinov.
-No Floane font software is distributed. https://www.behance.net/gallery/85254581/
+The UI also uses Floane if locally installed. No Floane font software is distributed. https://www.behance.net/gallery/85254581/
 
 T2T Song is a renamed, static UI subset of Noto Serif SC, copyright © 2017-2023 Adobe
 (http://www.adobe.com/). Rebuild with fontTools and tools/subset-ui-font.py using NotoSerifSC-VF.ttf.

@@ -7,7 +7,7 @@
         MinWidth="720" MinHeight="520"
         WindowStartupLocation="CenterScreen"
         Background="#12121B"
-        FontFamily="Segoe UI, pack://application:,,,/Assets/#T2T Song, Microsoft YaHei UI"
+        FontFamily="{StaticResource InterfaceFont}"
         FontSize="13"
         Foreground="#F2F2F2"
         TextOptions.TextFormattingMode="Display"
