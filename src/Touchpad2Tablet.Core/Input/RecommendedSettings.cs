@@ -55,6 +55,13 @@ public static class RecommendedSettings
             ? backend == "vmulti" : GameKey(process, path) != "osu-lazer";
     }
 
+    public static bool EntryNeedsPen(string entry, IReadOnlyDictionary<string, string>? overrides)
+    {
+        string trimmed = entry.Trim();
+        int separator = Math.Max(trimmed.LastIndexOf('/'), trimmed.LastIndexOf('\\'));
+        return NeedsVirtualPen(trimmed[(separator + 1)..], trimmed, overrides);
+    }
+
     public const double AreaLeft = 0;
     public const double AreaTop = 0;
     public const double AreaWidth = 100;

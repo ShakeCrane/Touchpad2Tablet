@@ -260,6 +260,9 @@ public partial class MainWindow : Window
     private int _firstContactLogged;
     private int _firstWriteLogged;
     private int _deviceRecoveryProbeRunning;
+    private long _checkTopologyAfter;
+    private bool _refreshWhenIdle;
+    private int _enumerationGeneration;
 
     /// <summary>Bumped per capture session; a reader from an older one must not drive the pen.</summary>
     private int _frameGeneration;
@@ -767,7 +770,13 @@ public partial class MainWindow : Window
     /// </summary>
     private void RecoverRemovedDeviceIfAny()
     {
-        if (!DeviceRecovery.Due(_deviceRemoved, DateTime.UtcNow, _deviceRecoveryAfterUtc))
+        if (_refreshWhenIdle && _receiver?.FirstContactReport == null)
+        {
+            RefreshDevices();
+            return;
+        }
+        bool topology = _checkTopologyAfter != 0 && MonotonicClock.IsDue(_checkTopologyAfter);
+        if (!topology && !DeviceRecovery.Due(_deviceRemoved, DateTime.UtcNow, _deviceRecoveryAfterUtc))
             return;
 
         // One probe at a time. The enumeration opens the registry and every device, and this method runs from a
@@ -775,12 +784,17 @@ public partial class MainWindow : Window
         if (Interlocked.CompareExchange(ref _deviceRecoveryProbeRunning, 1, 0) != 0)
             return;
 
+        if (topology) _checkTopologyAfter = 0;
+        var generation = _enumerationGeneration;
+        var known = _devices.Select(d => (d.Handle, d.Path)).ToHashSet();
+        bool removed = _deviceRemoved;
+        bool automatic = _settings.AutomaticTouchpad;
         _deviceRecoveryAfterUtc = DateTime.UtcNow.Add(DeviceRecovery.RetryInterval);
-        _deviceRecoveryAttempts++;
+        if (removed) _deviceRecoveryAttempts++;
 
         // Say it out loud, rate-limited: a user whose touchpad vanished needs to see the loop is still trying,
         // and the log is the only place that survives without a debugger.
-        if (_deviceRecoveryAttempts == 1 || DateTime.UtcNow - _deviceRecoveryLastLogUtc > TimeSpan.FromSeconds(30))
+        if (removed && (_deviceRecoveryAttempts == 1 || DateTime.UtcNow - _deviceRecoveryLastLogUtc > TimeSpan.FromSeconds(30)))
         {
             _deviceRecoveryLastLogUtc = DateTime.UtcNow;
             AppLog.Write($"device recovery attempt {_deviceRecoveryAttempts}: looking for the selected touchpad again");
@@ -799,16 +813,18 @@ public partial class MainWindow : Window
                 // Every enumerated device owns an unmanaged descriptor, so the ones that do not match must be
                 // disposed too - otherwise a touchpad that stays unplugged leaks one block per device per retry.
                 var devices = TouchpadNative.Enumerate().ToList();
-                var matched = devices.FirstOrDefault(device => DeviceRecovery.Matches(device.Path, expectedPath));
-                foreach (var other in devices.Where(device => !ReferenceEquals(device, matched)))
+                try
                 {
-                    try { other.Dispose(); }
-                    // Disposing a descriptor we did not pick must not turn into a recovery failure.
-                    catch { }
+                    found = removed
+                        ? devices.Any(d => DeviceRecovery.CanRecover(d.Path, expectedPath, automatic,
+                            d.Connection == TouchpadConnection.Receiver))
+                        : topology && (automatic || known.Count == 0)
+                            && !known.SetEquals(devices.Select(d => (d.Handle, d.Path)));
                 }
-
-                using var probe = matched;
-                found = probe is not null;
+                finally
+                {
+                    foreach (var device in devices) device.Dispose();
+                }
             }
             catch (Exception ex)
             {
@@ -825,7 +841,14 @@ public partial class MainWindow : Window
             // Back on the UI thread: RefreshDevices touches the window.
             Dispatcher.BeginInvoke(() =>
             {
-                AppLog.Write($"touchpad reappeared after {_deviceRecoveryAttempts} attempt(s): refreshing devices and restarting capture");
+                if (_allowExit || generation != _enumerationGeneration || _deviceRemoved != removed
+                    || automatic != _settings.AutomaticTouchpad) return;
+                if (!removed && _receiver?.FirstContactReport != null)
+                {
+                    _refreshWhenIdle = true;
+                    return;
+                }
+                AppLog.Write("touchpad topology changed: refreshing devices");
                 _deviceRecoveryAttempts = 0;
                 RefreshDevices();
             });
@@ -1292,6 +1315,8 @@ public partial class MainWindow : Window
 
     private void RefreshDevices()
     {
+        _enumerationGeneration++;
+        _refreshWhenIdle = false;
         StopCapture();
         _receiverStartFailed = false;
         _deviceRemoved = false;
@@ -1487,6 +1512,7 @@ public partial class MainWindow : Window
             _settings.SelectedDevicePath = selected.Path;
             _settings.SelectedDeviceSignature = selected.Signature;
             _selectedDevicePath = selected.Path;
+            _deviceRemoved = false;
             _settings.AutomaticTouchpad = false;
             AutoTouchpadCheck.IsChecked = false;
             if (_preparePenOnLaunch && IsLoaded)
@@ -4080,11 +4106,8 @@ public partial class MainWindow : Window
             if (generation != Volatile.Read(ref _frameGeneration)) return;
             // Keep the watchdog from re-opening the same dead handle: only a device refresh clears
             // this, and that is exactly what the hint below asks for.
-            if (_settings.AutomaticTouchpad && _devices.Count > 1)
-            {
-                RefreshDevices();
-                if (SelectedDevice != null) return;
-            }
+            // Keep the removed path until an actual alternative or the original device returns.
+            _deviceRecoveryAfterUtc = DateTime.MinValue;
             _deviceRemoved = true;
             AppLog.Write("touchpad removed: capture stopped, waiting for the device to reappear");
             StopCapture();
@@ -4795,7 +4818,7 @@ public partial class MainWindow : Window
         if (SelectedDevice is not null && !_deviceRemoved && _penReady == false && _vmultiOutput is null
             && (PreferredBackend == "vmulti" || (_settings.AutomaticGameOutput && !_serviceActive
                 && _settings.ActivationMode == ActivationPolicy.Whitelist
-                && _settings.WhitelistApplications.Any(name => name is "osu!.exe" or "estella.exe" or "Inari.exe")))
+                && _settings.WhitelistApplications.Any(entry => RecommendedSettings.EntryNeedsPen(entry, _settings.GameOutputs))))
             && step.ActionId != FirstStep.InstallDriver)
         {
             if (_preparingPen)
@@ -4804,15 +4827,19 @@ public partial class MainWindow : Window
                 return new FirstStepAdvice("检测到其他数位板驱动，已保留原驱动。虚拟笔不可用，可在下方提交问题。", null, null, true);
             if (_penInstalled)
                 return new FirstStepAdvice("虚拟笔尚未就绪。请保存工作并重启电脑，仍有问题可在下方提交。", null, null, true);
-            return new FirstStepAdvice("osu! stable、INARI 和 Estella 需要 VMulti 虚拟笔。只玩 lazer 可跳过。安装需要管理员授权。",
+            return new FirstStepAdvice("名单中有游戏使用虚拟笔。安装虚拟笔驱动需要 Windows 管理员授权。",
                 PreparePen, "安装虚拟笔驱动", true);
         }
         return step;
     }
 
+    private bool NeedsTabletDriverHere() =>
+        !_settings.AutomaticGameOutput || _serviceActive || _settings.ActivationMode != ActivationPolicy.Whitelist
+        || _settings.WhitelistApplications.Any(entry => !RecommendedSettings.EntryNeedsPen(entry, _settings.GameOutputs));
+
     private FirstStepAdvice ChooseFirstStep() => FirstStep.Choose(
         driverMissing: PreferredBackend == "vmulti" ? _penReady == false && _vmultiOutput is null
-            : VirtualTabletBackend.ClientPath is null || VirtualTabletBackend.DriverUnresponsive,
+            : NeedsTabletDriverHere() && (VirtualTabletBackend.ClientPath is null || VirtualTabletBackend.DriverUnresponsive),
         backendIsTablet: string.Equals(PreferredBackend, "tablet", StringComparison.OrdinalIgnoreCase),
         deviceSelected: SelectedDevice is not null,
         enumerationRan: _devicesEnumerated,
