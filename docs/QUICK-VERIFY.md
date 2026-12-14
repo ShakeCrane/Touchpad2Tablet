@@ -255,6 +255,9 @@ deactivation latency: N ms (focus lost to pen released)
 | `device-disappeared` | 触摸板被拔掉或禁用 | 插回 / 重新启用；程序每 2 秒自动重连 |
 | `hotkey-unavailable` | Ctrl+Alt+F12 被别的程序占用 | 笔照常工作；用托盘菜单暂停，或关掉占用它的程序后重启 |
 | `driver-unresponsive` | 已安装的 USB/IP 驱动无响应 | 点击修复驱动，完成后重试 |
+| `pen-missing` | 需要虚拟笔但驱动未安装 | 在开始页安装虚拟笔驱动 |
+| `pen-conflict` | 虚拟笔与已有驱动冲突 | 程序会保留原驱动，可在开始页提交问题 |
+| `pen-unavailable` | 虚拟笔驱动已安装但尚未就绪 | 保存工作并重启电脑，仍未恢复时提交问题 |
 | `driver-missing` | 选了虚拟数位板但没装驱动 | 点按钮装一次（一次管理员授权），装完即用 |
 | `output-not-connected` | 在采集但笔没连上 | 点「刷新并重连」；或换个后端 |
 | `no-mouse-filter` | 触摸板移动会和笔抢光标 | 高级设置里装一次鼠标过滤 |

@@ -5,6 +5,27 @@ namespace Touchpad2Tablet.Core.Diagnostics;
 
 public static class IssueDraft
 {
+    public static bool CanUsePrevious(DiagnosticFacts current, DiagnosticFacts last, bool automatic)
+    {
+        if (current.ServiceActive || current.Capturing || current.TestListening || current.EmergencyPaused
+            || current.DeviceRemoved || current.EnumerationRan && current.DevicesAccepted == 0
+            || current.RegistrationAttempted && !current.RegistrationSucceeded
+            || current.ActivationMode != last.ActivationMode
+            || !automatic && current.OutputBackend != last.OutputBackend)
+            return false;
+
+        if (last.NeedsPen && (last.OutputBackend == "vmulti" && current.WaitingForGames is { Pen: false }
+            || current.PenDriver != last.PenDriver))
+            return false;
+        if (last.NeedsTablet && (current.WaitingForGames is { Tablet: false }
+            || current.UsbIpClientFound != last.UsbIpClientFound || current.UsbIpUnresponsive != last.UsbIpUnresponsive))
+            return false;
+
+        // A successful game must not hide a different missing driver on the start page.
+        return !last.OutputConnected || last.PenWrites == 0 || last.OutputFailure != Input.OutputFault.None
+            || !(current.PenUnavailable || current.NeedsTablet && (!current.UsbIpClientFound || current.UsbIpUnresponsive));
+    }
+
     public static string Diagnosis(DiagnosticFacts facts, DiagnosticFinding? observation = null)
     {
         if (facts.EmergencyPaused) return "emergency-paused";
@@ -12,12 +33,13 @@ public static class IssueDraft
         if (facts.EnumerationRan && facts.DevicesAccepted == 0) return "no-touchpad";
         if (facts.RegistrationAttempted && !facts.RegistrationSucceeded) return "registration";
         if (facts.OutputFailure == Input.OutputFault.PenWrite && !facts.OutputConnected) return "pen-write";
-        if (facts.EffectiveBackend == "vmulti" && !facts.OutputConnected
-            && facts.PenDriver is "missing" or "conflict" or "unavailable")
-            return "pen-" + facts.PenDriver;
-        if (facts.OutputFailure == Input.OutputFault.PenOpen && !facts.OutputConnected) return "pen-open";
-        if (facts.OutputBackend == "tablet" && facts.UsbIpUnresponsive) return "driver-unresponsive";
-        if (facts.OutputBackend == "tablet" && !facts.UsbIpClientFound) return "tablet-driver";
+        if (facts.OutputFailure == Input.OutputFault.PenOpen && !facts.OutputConnected)
+            return facts.PenUnavailable ? "pen-" + facts.PenDriver : "pen-open";
+        if (!string.IsNullOrEmpty(facts.ReceiverStartupError)) return "receiver-start-failed";
+        if (!string.IsNullOrEmpty(facts.LastInputError)) return "input-error";
+        if (facts.PenUnavailable) return "pen-" + facts.PenDriver;
+        if (facts.NeedsTablet && facts.UsbIpUnresponsive) return "driver-unresponsive";
+        if (facts.NeedsTablet && !facts.UsbIpClientFound) return "tablet-driver";
         if (observation is { Severity: DiagnosticAnalyzer.High or DiagnosticAnalyzer.Medium })
             return observation.Code;
         var finding = DiagnosticAnalyzer.TopForHint(DiagnosticAnalyzer.Analyze(facts));
@@ -39,15 +61,23 @@ public static class IssueDraft
         var game = facts.Game is "osu-stable" or "osu-lazer" or "estella" or "inari" ? facts.Game : "other";
         var route = facts.Route is "auto" or "override" or "fixed" ? facts.Route : "unknown";
         var pen = facts.PenDriver is "ready" or "conflict" or "unavailable" or "missing" ? facts.PenDriver : "unchecked";
+        var routing = facts.WaitingForGames switch
+        {
+            { Pen: true, Tablet: true } => "waiting=vmulti+tablet",
+            { Pen: true } => "waiting=vmulti",
+            { Tablet: true } => "waiting=tablet",
+            { } => "waiting=none",
+            null => $"{output}->{effective} | connected={facts.OutputConnected}"
+        };
         var title = $"[Input] {game} / {code} ({device})";
         var body = "游戏及版本（如 osu! stable / lazer、Estella）：\n操作与实际现象：\n预期结果：\n\n"
             + $"T2T {version} | Windows build {build} | PTP {device} ({facts.DevicesAccepted})\n"
-            + $"{(previous ? "Last capture" : "Current")} | {mode} | {route} | paused={facts.EmergencyPaused} | {output}->{effective} | connected={facts.OutputConnected}\n";
+            + $"{(previous ? "Last capture" : "Current")} | {mode} | {route} | paused={facts.EmergencyPaused} | {routing}\n";
         if (facts.OutputFailure != Input.OutputFault.None && Enum.IsDefined(facts.OutputFailure))
             body += $"lastOutputFault={facts.OutputFailure}\n";
-        if (output == "tablet")
+        if (facts.NeedsTablet)
             body += $"USB/IP={(repair || facts.UsbIpUnresponsive ? "unresponsive" : facts.UsbIpClientFound ? "found" : "missing")}\n";
-        if (effective == "vmulti" || route == "auto" && !facts.Capturing)
+        if (facts.NeedsPen)
             body += $"VMulti={pen}\n";
         if (facts.DevicesAccepted > 1)
             body += $"source={(facts.AutomaticTouchpad ? "auto" : "fixed")}\n";
