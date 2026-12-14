@@ -28,7 +28,7 @@ public class DriverSetupTests
     [InlineData(true, false, false, false, 11)]
     [InlineData(false, false, false, true, 10)]
     [InlineData(true, false, false, true, 13)]
-    [InlineData(true, false, true, false, 3010)]
+    [InlineData(true, false, true, false, 20005)]
     public void OnlyPrepareMissingDrivers(bool tablet, bool pen, bool installed, bool conflict, int expected)
         => Assert.Equal(expected, DriverSetup.Plan(tablet, pen, installed, conflict));
 
@@ -37,6 +37,21 @@ public class DriverSetupTests
     {
         Assert.Null(DriverSetup.FromArguments(["--setup-result=1223"]));
         Assert.Equal(new DriverSetup(true, SetupProblem.Download), DriverSetup.FromArguments(["--setup-result=20001"]));
+    }
+
+    [Theory]
+    [InlineData(20005, "VMulti | Reboot")]
+    [InlineData(13, "VMulti | Conflict")]
+    [InlineData(3010, "USB-IP | Reboot")]
+    public void SetupDraftStaysMinimalWhenNoInstallActionIsAvailable(int code, string status)
+    {
+        var failure = DriverSetup.FromArguments([$"--setup-result={code}"]);
+        Assert.NotNull(failure);
+        var url = Uri.UnescapeDataString(failure.IssueUrl(new Version(1,2), 26100));
+        Assert.Contains(status, url);
+        Assert.DoesNotContain("PTP", url);
+        Assert.DoesNotContain("osu", url);
+        Assert.DoesNotContain("Whitelist", url);
     }
 
     [Fact]
