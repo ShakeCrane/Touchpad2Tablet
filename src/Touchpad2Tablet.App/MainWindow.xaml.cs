@@ -563,6 +563,7 @@ public partial class MainWindow : Window
         InvertYCheckBox.IsChecked = _settings.InvertY;
         TipDownCheckBox.IsChecked = _settings.TipDownOnContact;
         ShowIndicatorCheckBox.IsChecked = _settings.ShowGameIndicator;
+        AutoTouchpadCheck.IsChecked = _settings.AutomaticTouchpad;
         SuppressNativeCheckBox.IsChecked = _settings.SuppressNativeMouseMove;
         _penClicks.Mode = _settings.TipDownOnContact ? PenClickMode.ContactClicks : PenClickMode.MoveOnly;
 
@@ -1278,6 +1279,15 @@ public partial class MainWindow : Window
         EvaluateActivationState();
     }
 
+    private static string DeviceLabel(TouchpadDevice device) => device.Connection switch
+    {
+        TouchpadConnection.I2C => "内置触摸板",
+        TouchpadConnection.Receiver => "USB 接收器接口",
+        TouchpadConnection.Usb => "USB 触摸板",
+        TouchpadConnection.Bluetooth => "蓝牙触摸板",
+        _ => device.Name
+    };
+
     private void RefreshDevices_Click(object sender, RoutedEventArgs e) => RefreshDevices();
 
     private void RefreshDevices()
@@ -1310,6 +1320,8 @@ public partial class MainWindow : Window
         try
         {
             _devices = TouchpadNative.Enumerate();
+            foreach (var candidate in _devices)
+                candidate.DescriptorStatus = DescriptorCheck.Run(candidate);
             Volatile.Write(ref _lastPublished, null);
         }
         catch (Exception ex)
@@ -1328,7 +1340,9 @@ public partial class MainWindow : Window
             var size = device.Width.HasValue && device.Height.HasValue
                 ? $"{device.Width.Value:F0} × {device.Height.Value:F0} mm"
                 : "尺寸未知";
-            return $"{device.Name} [{device.Vendor:X4}:{device.Product:X4}] · {size}";
+            return device.Connection == TouchpadConnection.Receiver
+                ? $"USB 接收器接口 [{device.Vendor:X4}:{device.Product:X4}]"
+                : $"{DeviceLabel(device)} · {size} [{device.Vendor:X4}:{device.Product:X4}]";
         }).ToArray();
 
         // Profiles written before signatures existed have the path only. Requiring both made those upgrades look like
@@ -1365,7 +1379,7 @@ public partial class MainWindow : Window
         {
             _settings.SelectedDevicePath = selected.Path;
             _settings.SelectedDeviceSignature = selected.Signature;
-            FooterStatus.Text = $"已识别触摸板：{selected.Name}。";
+            FooterStatus.Text = $"已识别输入接口：{DeviceLabel(selected)}。";
             AppLog.Write($"devices: using '{selected.Name}' {selected.Vendor:X4}:{selected.Product:X4}");
         }
         else if (_devices.Count == 0)
@@ -1374,9 +1388,12 @@ public partial class MainWindow : Window
         }
         else
         {
-            FooterStatus.Text = $"发现 {_devices.Count} 个触摸板，请选择要使用的设备。";
+            FooterStatus.Text = $"发现 {_devices.Count} 个输入接口，请选择要使用的设备。";
         }
 
+        TouchpadHint.Text = _devices.Any(d => d.Connection == TouchpadConnection.Receiver)
+            ? "接收器也会显示输入接口，不代表多了一块触摸板。自动模式按实际触点选择，手动选择可固定设备。"
+            : "每次开始定位时，以第一块收到触点的触摸板为准。手动选择可固定设备。";
         _selectedDevicePath = SelectedDevice?.Path;
         if (IsLoaded && _preparePenOnLaunch && SelectedDevice is not null)
             RefreshVMultiStatus();
@@ -1396,30 +1413,23 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Default device for a first run: the largest physical touchpad surface, falling back to the
-    /// longest input report and then to the first entry. On this machine two collections claim to be
-    /// a "HID-compliant touch pad" (a 117 x 75.5 mm one and the 124 x 80 mm built-in panel), and the
-    /// bigger surface is the one the user means.
-    /// </summary>
-    /// <summary>
-    /// Picks the touchpad to listen to when the profile has none yet.
-    ///
-    /// The integrated panel wins even when a USB device advertises a slightly larger surface: a wireless
-    /// receiver exposes a "touch pad" collection too (a Logitech C548 does), and choosing it means the user's
-    /// real touchpad does nothing while the app looks healthy. Only when no integrated device exists does the
-    /// largest surface decide, which is the old behaviour.
+    /// Prefer the integrated device, then a verified decoder and physical area. In automatic mode
+    /// the first real contact confirms the source even if Windows enumerated a receiver first.
     /// </summary>
     private int PickDefaultDeviceIndex()
     {
         var best = 0;
-        var bestScore = (-1, -1d, -1);
+        var bestScore = (-1, -1, -1d, -1);
 
         for (var i = 0; i < _devices.Count; i++)
         {
             var device = _devices[i];
-            var integrated = !device.Path.Contains("VID_", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+            int priority = device.Connection switch
+            {
+                TouchpadConnection.I2C => 2, TouchpadConnection.Receiver => 0, _ => 1
+            };
             var area = device.Width is { } w && device.Height is { } h ? w * h : -1d;
-            var score = (integrated, area, device.InputLength);
+            var score = (priority, device.DescriptorStatus == "ok" ? 1 : 0, area, device.InputLength);
 
             if (score.CompareTo(bestScore) > 0)
             {
@@ -1429,6 +1439,36 @@ public partial class MainWindow : Window
         }
 
         return best;
+    }
+
+    private void AutoTouchpad_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading || _settings.AutomaticTouchpad == (AutoTouchpadCheck.IsChecked == true)) return;
+        _settings.AutomaticTouchpad = AutoTouchpadCheck.IsChecked == true;
+        SaveSettings();
+        if (_receiver != null)
+        {
+            StopCapture();
+            EvaluateActivationState();
+        }
+    }
+
+    private void RememberActivePad(TouchpadDevice pad, int generation)
+    {
+        if (generation != Volatile.Read(ref _frameGeneration) || !_settings.AutomaticTouchpad
+            || _receiver?.ActiveDevice != pad) return;
+        int index = _devices.IndexOf(pad);
+        if (index < 0) return;
+        _loading = true;
+        try { DeviceCombo.SelectedIndex = index; }
+        finally { _loading = false; }
+        _settings.SelectedDevicePath = pad.Path;
+        _settings.SelectedDeviceSignature = pad.Signature;
+        _selectedDevicePath = pad.Path;
+        SaveSettings();
+        UpdateDeviceSummary();
+        UpdateStatusBadge();
+        AppLog.Write($"devices: selected from contact {pad.Vendor:X4}:{pad.Product:X4}");
     }
 
     private void DeviceCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -1446,6 +1486,9 @@ public partial class MainWindow : Window
         {
             _settings.SelectedDevicePath = selected.Path;
             _settings.SelectedDeviceSignature = selected.Signature;
+            _selectedDevicePath = selected.Path;
+            _settings.AutomaticTouchpad = false;
+            AutoTouchpadCheck.IsChecked = false;
             if (_preparePenOnLaunch && IsLoaded)
                 RefreshVMultiStatus();
         }
@@ -1471,15 +1514,16 @@ public partial class MainWindow : Window
         var width = device.Width.HasValue ? $"{device.Width.Value:F1} mm" : "未知";
         var height = device.Height.HasValue ? $"{device.Height.Value:F1} mm" : "未知";
         DeviceSummary.Text =
-            $"{device.Name}\nVID/PID：{device.Vendor:X4}:{device.Product:X4}\n"
-            + $"物理尺寸：{width} × {height}\n"
-            + $"输入报告长度：{device.InputLength} bytes · 坐标轴：{device.Axes.Count}";
+            $"{DeviceLabel(device)}\nVID/PID：{device.Vendor:X4}:{device.Product:X4}\n"
+            + (device.Connection == TouchpadConnection.Receiver ? "接收器声明的接口，不代表连接了另一块实体触摸板。\n" : $"物理尺寸：{width} × {height}\n")
+            + $"输入报告长度：{device.InputLength} bytes · 坐标轴：{device.Axes.Count}"
+            + (device.DescriptorStatus == "ok" ? "\n坐标解码自检通过" : "");
     }
 
     private void UpdateStatusBadge()
     {
-        HeaderDeviceText.Text = SelectedDevice?.Name
-            ?? (_devices.Count == 0 ? "未发现触摸板" : "未选择设备");
+        HeaderDeviceText.Text = SelectedDevice is { } device ? DeviceLabel(device)
+            : (_devices.Count == 0 ? "未发现触摸板" : "未选择设备");
     }
 
     private void Range_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -1570,7 +1614,7 @@ public partial class MainWindow : Window
         AreaPreviewXAxis.Text = invertX ? "X ←" : "X →";
         AreaPreviewYAxis.Text = invertY ? "Y ↑" : "Y ↓";
 
-        var parts = new List<string> { SelectedDevice?.Name ?? "触摸板" };
+        var parts = new List<string> { SelectedDevice is { } pad ? DeviceLabel(pad) : "触摸板" };
         if (invertX || invertY)
         {
             var axes = invertX && invertY ? "X 与 Y" : invertX ? "X" : "Y";
@@ -2311,7 +2355,9 @@ public partial class MainWindow : Window
             // The window owns the shortcut so a paused player can resume even after leaving the game.
             // Relative-movement suppression is handled by NativeMouseGate: the upstream low-level
             // hook cannot tell the virtual pen apart from a real mouse, which froze the cursor.
-            _receiver = new TouchpadReceiver(device, integration: false, suppressRelative: false);
+            _receiver = new TouchpadReceiver(device, integration: false, suppressRelative: false,
+                alternatives: _settings.AutomaticTouchpad ? _devices : null,
+                canChoose: () => CanPublish || _testListening);
             _captureStartedAtUtc = DateTimeOffset.UtcNow;
             _lastReceiverError = null;
 
@@ -2416,6 +2462,12 @@ public partial class MainWindow : Window
     {
         if (generation != Volatile.Read(ref _frameGeneration))
             return;
+
+        if (_receiver?.ActiveDevice is { } winner && _selectedDevicePath != winner.Path)
+        {
+            _selectedDevicePath = winner.Path;
+            Dispatcher.BeginInvoke(new Action(() => RememberActivePad(winner, generation)));
+        }
 
         var startedTicks = Stopwatch.GetTimestamp();
         try
@@ -2951,7 +3003,7 @@ public partial class MainWindow : Window
         // the rows out.
         var facts = new ChecklistFacts
         {
-            SelectedDeviceName = SelectedDevice?.Name,
+            SelectedDeviceName = SelectedDevice is { } selectedPad ? DeviceLabel(selectedPad) : null,
             DeviceCount = _devices.Count,
             DeviceRemoved = _deviceRemoved,
 
@@ -3447,7 +3499,9 @@ public partial class MainWindow : Window
             Route = !_settings.AutomaticGameOutput ? "fixed" : _serviceActive && _activeOverride ? "override" : "auto",
             PenDriver = _vmultiOutput != null || _penReady == true ? "ready" : _penConflict ? "conflict"
                 : _penInstalled ? "unavailable" : _penReady == false ? "missing" : "unchecked",
-            ReportBytes = SelectedDevice?.ObservedReportLength,
+            ReportBytes = SelectedDevice?.ObservedReportLength ?? SelectedDevice?.InputLength,
+            AutomaticTouchpad = _settings.AutomaticTouchpad,
+            DescriptorStatus = SelectedDevice?.DescriptorStatus,
             FollowsGameDisplay = _settings.OutputMonitorMode == "game" && EffectiveBackend == "vmulti" && _gameDisplay is not null,
             TipEnabled = _settings.TipDownOnContact,
             ForegroundIsSelf = _foregroundIsSelf,
@@ -3634,9 +3688,11 @@ public partial class MainWindow : Window
         ?? action switch
         {
             FirstStep.InstallDriver => "安装驱动",
+            BrowseGame => "添加游戏",
             PreparePen => "安装虚拟笔驱动",
             FirstStep.OpenAdvanced => "打开高级设置",
             FirstStep.PickDevice => "重新扫描",
+            FirstStep.RestoreOsu => "添加 osu!",
             FirstStep.AddYourGame => "添加上一个前台程序",
             _ => null
         };
@@ -3652,6 +3708,11 @@ public partial class MainWindow : Window
         {
             case Actions.ResumeInput:
                 if (!TouchpadControl.Enabled) ToggleEmergencyPause();
+                break;
+
+            case Actions.AutoTouchpad:
+                AutoTouchpadCheck.IsChecked = true;
+                FooterStatus.Text = "已开启自动识别，请在需要使用的触摸板上单指滑动。";
                 break;
 
             case Actions.RescanDevices:
@@ -3682,6 +3743,10 @@ public partial class MainWindow : Window
 
             // The card's advice when the driver is missing is "press Install driver" - and that button was simply not
             // wired here, so the first instruction a new player follows did nothing but write a log line.
+            case BrowseGame:
+                BrowseApplications(_settings.WhitelistApplications);
+                break;
+
             case PreparePen:
                 if (InstallVMultiButton.IsEnabled)
                     InstallVMulti_Click(this, new RoutedEventArgs());
@@ -3704,8 +3769,17 @@ public partial class MainWindow : Window
                 RefreshDevices();
                 break;
 
+            case FirstStep.RestoreOsu:
+                foreach (var name in RecommendedSettings.Whitelist.Where(n => n.StartsWith("osu", StringComparison.OrdinalIgnoreCase)))
+                    if (!_settings.WhitelistApplications.Contains(name, StringComparer.OrdinalIgnoreCase))
+                        _settings.WhitelistApplications.Add(name);
+                SaveSettings();
+                UpdateApplicationLists();
+                EvaluateActivationState();
+                break;
+
             case FirstStep.AddYourGame:
-                QuickSetup_Click(this, new RoutedEventArgs());
+                AddForegroundApplication(_settings.WhitelistApplications);
                 break;
 
             // The evidence lives in the report, so the button takes the reader there instead of guessing.
@@ -4003,8 +4077,14 @@ public partial class MainWindow : Window
 
         Dispatcher.BeginInvoke(new Action(() =>
         {
+            if (generation != Volatile.Read(ref _frameGeneration)) return;
             // Keep the watchdog from re-opening the same dead handle: only a device refresh clears
             // this, and that is exactly what the hint below asks for.
+            if (_settings.AutomaticTouchpad && _devices.Count > 1)
+            {
+                RefreshDevices();
+                if (SelectedDevice != null) return;
+            }
             _deviceRemoved = true;
             AppLog.Write("touchpad removed: capture stopped, waiting for the device to reappear");
             StopCapture();
@@ -4685,6 +4765,7 @@ public partial class MainWindow : Window
     /// <summary>
     /// The single answer to "what should this player do next", shared by every prompt on the first screen.
     /// </summary>
+    private const string BrowseGame = "browse-game";
     private const string PreparePen = "prepare-pen";
 
     private FirstStepAdvice CurrentFirstStep()
@@ -4692,6 +4773,11 @@ public partial class MainWindow : Window
         if (!TouchpadControl.Enabled)
             return new FirstStepAdvice("已临时关闭定位，恢复后将沿用之前的模式。", Actions.ResumeInput, "恢复定位", true);
         var step = ChooseFirstStep();
+        if (_settings.ActivationMode == ActivationPolicy.Whitelist && _settings.WhitelistApplications.Count == 0
+            && (!step.Blocking || step.ActionId == FirstStep.RestoreOsu))
+            return new FirstStepAdvice("游戏名单为空。选择要使用触摸板定位的游戏。", BrowseGame, "添加游戏", true);
+        if (step.ActionId == FirstStep.RestoreOsu && _settings.WhitelistApplications.Count > 0)
+            step = new FirstStepAdvice("打开名单中的游戏即可定位。", null, null, false);
         if (!step.Blocking && !_serviceActive && !_testListening && TouchpadControl.Enabled
             && _settings.ActivationMode == ActivationPolicy.Whitelist && _settings.WhitelistApplications.Count > 0)
             step = new FirstStepAdvice("打开名单中的游戏即可定位。Ctrl+Alt+F12 暂停或恢复。", null, null, false);
@@ -4937,6 +5023,7 @@ public partial class MainWindow : Window
         _tabletRetryAtMs = 0;
         _tabletRetryAttempts = 0;
         _settings.AutomaticGameOutput = true;
+        _settings.AutomaticTouchpad = true;
         _settings.GamePresetRevision = 1;
         if (_settings.OutputMonitorMode != "game")
         {
@@ -5015,6 +5102,7 @@ public partial class MainWindow : Window
         try
         {
             ModeWhitelist.IsChecked = true;
+            AutoTouchpadCheck.IsChecked = _settings.AutomaticTouchpad;
             BackendCombo.SelectedValue = _settings.AutomaticGameOutput ? "auto" : string.Equals(_settings.OutputBackend, "tablet", StringComparison.OrdinalIgnoreCase)
                 ? "tablet"
                 : "vmulti";

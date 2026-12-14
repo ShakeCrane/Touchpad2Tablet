@@ -18,6 +18,7 @@ internal static class Program
         {
             return command switch
             {
+                "ptp-selftest" => CheckTouchpads(),
                 "list" => List(args.Skip(1).ToArray()),
                 "descriptor" => Descriptor(args.Skip(1).ToArray()),
                 "vmulti" => VMulti(args.Skip(1).ToArray()),
@@ -53,12 +54,31 @@ internal static class Program
         }
     }
 
+    private static int CheckTouchpads()
+    {
+        var devices = AsusTouchpad.TouchpadNative.Enumerate();
+        try
+        {
+            if (devices.Count == 0) { Console.WriteLine("No Precision Touchpad detected"); return 2; }
+            int result = 0;
+            foreach (var device in devices)
+            {
+                var check = AsusTouchpad.DescriptorCheck.Run(device);
+                Console.WriteLine($"{device.Vendor:X4}:{device.Product:X4} bus={device.Connection} bytes={device.InputLength} check={check}");
+                if (check != "ok") result = 1;
+            }
+            return result;
+        }
+        finally { foreach (var device in devices) device.Dispose(); }
+    }
+
     private static int Usage()
     {
         Console.WriteLine(
             """
             Touchpad2Tablet.Diagnostics - HID evidence probe
 
+              ptp-selftest         verify each Precision Touchpad descriptor using in-memory input reports
               list [filter]        list every present HID collection with its real caps
               descriptor <filter>  hex dump the report descriptor of matching collections
               vmulti [filter]      inspect candidate virtual pen control channels

@@ -16,6 +16,7 @@ public static class FirstStep
     public const string InstallDriver = "install-driver";
     public const string OpenAdvanced = "open-advanced";
     
+    public const string RestoreOsu = "restore-osu";
     public const string AddYourGame = "add-your-game";
     public const string PickDevice = "pick-device";
 
@@ -152,8 +153,8 @@ public static class FirstStep
             // It used to claim "osu! is in the whitelist" without ever looking, and an edited list made that a lie.
             return osuInWhitelist
                 ? new FirstStepAdvice("已经准备好了：打开 osu! 就会自动生效（osu! 已在白名单里）。", null, null, Blocking: false)
-                : new FirstStepAdvice("已经准备好了，但白名单里没有 osu!：打开游戏也不会生效。点「应用推荐设置」把三个 osu! 名字补回去，"
-                    + "或到「开始」页手动添加。", FirstStep.AddYourGame, "应用推荐设置", Blocking: true);
+                : new FirstStepAdvice("已经准备好了，但白名单里没有 osu!：打开游戏也不会生效。点「添加 osu!」补回游戏名单，"
+                    + "或到「开始」页手动添加。", FirstStep.RestoreOsu, "添加 osu!", Blocking: true);
         }
 
         // Saying "不在白名单里" without asking was a guess. When the program really is whitelisted but no frames

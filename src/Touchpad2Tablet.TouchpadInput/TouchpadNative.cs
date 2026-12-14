@@ -197,7 +197,9 @@ public sealed class TouchpadReceiver : IDisposable
         return CallNextHookEx(mouseHook, code, message, data);
     }
 
-    readonly TouchpadDevice device;
+    readonly TouchpadSession session;
+    readonly Func<bool>? canChoose;
+    public TouchpadDevice ActiveDevice => session.Active;
     readonly Thread thread;
     readonly ManualResetEventSlim ready = new();
     readonly WndProc proc;
@@ -244,9 +246,11 @@ public sealed class TouchpadReceiver : IDisposable
     public event Action<Exception>? Error;
     public event Action<TouchFrame>? Frame;
     public event Action? Removed;
-    public TouchpadReceiver(TouchpadDevice device, bool integration = false, bool suppressRelative = true)
+    public TouchpadReceiver(TouchpadDevice device, bool integration = false, bool suppressRelative = true,
+        IEnumerable<TouchpadDevice>? alternatives = null, Func<bool>? canChoose = null)
     {
-        this.device = device;
+        session = new TouchpadSession(device, alternatives);
+        this.canChoose = canChoose;
         this.integration = integration;
         this.suppressRelative = suppressRelative;
         mouseProc = MouseHook;
@@ -377,7 +381,7 @@ public sealed class TouchpadReceiver : IDisposable
             return IntPtr.Zero;
         }
 
-        if (msg == 0xfe && w.ToUInt64() == 2 && l == device.Handle)
+        if (msg == 0xfe && w.ToUInt64() == 2 && session.Remove(l))
         {
             TouchpadControl.Reset();
             Removed?.Invoke();
@@ -410,15 +414,16 @@ public sealed class TouchpadReceiver : IDisposable
                 throw new Win32Exception();
             if (size < (uint)(header + 8))
             {
-                device.ShortPackets++;
+                session.Active.ShortPackets++;
                 return;
             }
 
-            if (Marshal.ReadInt32(buffer) != 2 || Marshal.ReadIntPtr(buffer, 8) != device.Handle)
+            var device = Marshal.ReadInt32(buffer) == 2 ? session.Resolve(Marshal.ReadIntPtr(buffer, 8)) : null;
+            if (device is null)
             {
                 // Reports for another handle: the usual reason a device that works in Windows produces
                 // nothing here (a different collection of the same HID stack was selected).
-                device.HandleMismatchDrops++;
+                session.Active.HandleMismatchDrops++;
                 return;
             }
 
@@ -439,16 +444,23 @@ public sealed class TouchpadReceiver : IDisposable
                 // Counters for the diagnostic report: how many raw reports arrive at all, and what the
                 // decoder made of them. Without these a report cannot say why a device produced no touch.
                 device.RawReports++;
-                Interlocked.Increment(ref rawReportCount);
                 device.ObservedReportLength ??= length;
                 device.LastReportAtUtc = DateTimeOffset.UtcNow;
                 if (device.FirstReportAtUtc is null)
                     device.FirstReportAtUtc = device.LastReportAtUtc;
-                var firstSeen = Volatile.Read(ref firstRawReport);
-                if (firstSeen is null)
-                    Volatile.Write(ref firstRawReport, (byte[])bytes.Clone());
-
+                var previous = session.Active;
                 var frame = TouchpadNative.Decode(device, bytes);
+                if (frame != null && !session.Accept(device, frame, canChoose?.Invoke() ?? true))
+                    continue;
+                if (session.Active != device) continue;
+                if (previous != device)
+                {
+                    Volatile.Write(ref firstRawReport, null);
+                    Volatile.Write(ref firstContactReport, null);
+                }
+                Interlocked.Increment(ref rawReportCount);
+                if (Volatile.Read(ref firstRawReport) is null)
+                    Volatile.Write(ref firstRawReport, (byte[])bytes.Clone());
                 if (frame != null)
                 {
                     if (frame.Points.Count > 0 && Volatile.Read(ref firstContactReport) is null)

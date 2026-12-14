@@ -21,7 +21,7 @@ try {
     Start-Sleep -Seconds 2
     if ($app.HasExited) { throw "Unexpected first launch exit: $($app.ExitCode)" }
     $settings = Get-Content $profilePath -Raw | ConvertFrom-Json
-    if (!$settings.AutomaticGameOutput -or !$settings.ShowGameIndicator -or $settings.OutputMonitorMode -ne 'game' -or
+    if (!$settings.AutomaticTouchpad -or !$settings.AutomaticGameOutput -or !$settings.ShowGameIndicator -or $settings.OutputMonitorMode -ne 'game' -or
         $settings.ActivationMode -ne 'Whitelist' -or $settings.TipDownOnContact) { throw 'Unexpected first-run settings.' }
     foreach ($game in 'osu!.exe','estella.exe','Inari.exe') {
         if ($game -notin $settings.WhitelistApplications) { throw "Missing default: $game" }

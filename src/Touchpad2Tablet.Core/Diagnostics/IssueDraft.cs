@@ -45,6 +45,11 @@ public static class IssueDraft
             body += $"USB/IP={(repair || facts.UsbIpUnresponsive ? "unresponsive" : facts.UsbIpClientFound ? "found" : "missing")}\n";
         if (effective == "vmulti" || route == "auto" && !facts.Capturing)
             body += $"VMulti={pen}\n";
+        if (facts.DevicesAccepted > 1)
+            body += $"source={(facts.AutomaticTouchpad ? "auto" : "fixed")}\n";
+        if (facts.PenWrites == 0 && facts.DevicesAccepted > 0 && facts.DescriptorStatus is
+            "ok" or "no-contact" or "lift-mismatch" or "axis-mismatch" or "unsupported" or "no-slot")
+            body += $"descriptor={facts.DescriptorStatus}\n";
         if (facts.DeviceRemoved)
             body += "Device removed\n";
         if (facts.DevicesAccepted == 0)

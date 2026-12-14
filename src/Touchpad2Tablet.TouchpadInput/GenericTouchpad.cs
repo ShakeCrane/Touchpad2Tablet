@@ -26,6 +26,8 @@ public sealed partial class TouchpadDevice
 {
     public uint Vendor, Product;
     public string Name = "Precision Touchpad", Signature = "";
+    public TouchpadConnection Connection { get; internal set; }
+    public string DescriptorStatus { get; set; } = "unchecked";
     public int InputLength;
 
     /// <summary>Descriptor summary, so a report can be matched against a known-good device.</summary>
@@ -274,6 +276,7 @@ public static partial class TouchpadNative
                 try
                 {
                     var parts = dev.Path.Substring(4).Split('#');
+                    dev.Connection = TouchpadBus.Lookup(string.Join("\\", parts.Take(3)));
                     using var key = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Enum\" + string.Join("\\", parts.Take(3)));
                     dev.Name = ((key?.GetValue("FriendlyName") ?? key?.GetValue("DeviceDesc")) as string)?.Split(';').Last() ?? dev.Name;
                 }
@@ -405,7 +408,7 @@ public static partial class TouchpadNative
     /// <summary>Most buttons read from one link. The buffer used to be fixed at 128 with no explanation on overflow.</summary>
     private const int MaxButtonsPerLink = 128;
 
-    static IEnumerable<TouchpadDevice.Axis> Slots(TouchpadDevice d) => d.Axes.Where(x => x.Usage == 0x30 && d.Axes.Any(y => y.Usage == 0x31 && y.Link == x.Link && y.ReportId == x.ReportId) && d.Fields.Any(f => f.Report == x.ReportId && f.Link == x.Link && f.Page == 13 && f.Usage == 0x51 && !f.Button) && d.Fields.Any(f => f.Report == x.ReportId && f.Link == x.Link && f.Page == 13 && f.Usage == 0x42 && f.Button) && d.Fields.Any(f => f.Report == x.ReportId && f.Page == 13 && f.Usage == 0x54 && !f.Button));
+    internal static IEnumerable<TouchpadDevice.Axis> Slots(TouchpadDevice d) => d.Axes.Where(x => x.Usage == 0x30 && d.Axes.Any(y => y.Usage == 0x31 && y.Link == x.Link && y.ReportId == x.ReportId) && d.Fields.Any(f => f.Report == x.ReportId && f.Link == x.Link && f.Page == 13 && f.Usage == 0x51 && !f.Button) && d.Fields.Any(f => f.Report == x.ReportId && f.Link == x.Link && f.Page == 13 && f.Usage == 0x42 && f.Button) && d.Fields.Any(f => f.Report == x.ReportId && f.Page == 13 && f.Usage == 0x54 && !f.Button));
     static uint? Value(TouchpadDevice d, byte[] raw, ushort page, ushort link, ushort usage) => HidP_GetUsageValue(0, page, link, usage, out uint v, d.Descriptor, raw, (uint)raw.Length) == Success ? v : null;
     public static ushort NormalizeAxis(uint raw, TouchpadDevice.Axis axis)
     {
