@@ -112,8 +112,8 @@ internal static class FramePipelineProbe
             var regionFailures = 0;
             foreach (var (label, regionMapping, nx, ny, ex, ey) in configurations)
             {
-                var frame = BuildAndDecode(device, nx, ny, reportId, hasConfidence, countField?.Link ?? 0, out var note);
-                if (frame is null || frame.Points.Count != 1)
+                var decoded = BuildAndDecode(device, nx, ny, reportId, hasConfidence, countField?.Link ?? 0, out var note);
+                if (decoded is not { } frame || frame.Points.Count != 1)
                 {
                     Console.WriteLine($"  {label} DECODE FAILED ({note})");
                     regionFailures++;
@@ -150,8 +150,8 @@ internal static class FramePipelineProbe
                 var ny = 0.5 + 0.3 * Math.Sin(t * Math.PI);
 
                 var started = System.Diagnostics.Stopwatch.GetTimestamp();
-                var frame = BuildAndDecode(device, nx, ny, reportId, hasConfidence, countField?.Link ?? 0, out _);
-                if (frame is null || frame.Points.Count != 1)
+                var decoded = BuildAndDecode(device, nx, ny, reportId, hasConfidence, countField?.Link ?? 0, out _);
+                if (decoded is not { } frame || frame.Points.Count != 1)
                 {
                     rateFailures++;
                     continue;
@@ -188,8 +188,8 @@ internal static class FramePipelineProbe
         {
             foreach (var (nx, ny, label) in cases)
             {
-                var frame = BuildAndDecode(device, nx, ny, reportId, hasConfidence, countField?.Link ?? 0, out var decodeNote);
-                if (frame is null || frame.Points.Count != 1 || frame.ContactCount != 1)
+                var decoded = BuildAndDecode(device, nx, ny, reportId, hasConfidence, countField?.Link ?? 0, out var decodeNote);
+                if (decoded is not { } frame || frame.Points.Count != 1 || frame.ContactCount != 1)
                 {
                     Console.WriteLine($"  {label,-12} DECODE FAILED ({decodeNote})");
                     failures++;

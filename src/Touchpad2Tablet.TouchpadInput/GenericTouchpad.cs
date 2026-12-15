@@ -21,7 +21,56 @@ using Microsoft.Win32;
 
 namespace AsusTouchpad;
 public record HidField(byte Report, ushort Page, ushort Usage, ushort Link, bool Button, bool Absolute, int Min, int Max, int PhysicalMin, int PhysicalMax, uint Units, int Exponent, int Bits);
-public record TouchFrame(List<TouchPoint> Points, uint ContactCount, uint? Scan);
+public readonly record struct TouchFrame
+{
+    public TouchPoints Points { get; }
+    public uint ContactCount { get; }
+    public uint? Scan { get; }
+
+    public TouchFrame(List<TouchPoint> points, uint contactCount, uint? scan)
+    {
+        var snapshot = new TouchPoints();
+        foreach (var point in points) snapshot.Append(point);
+        Points = snapshot;
+        ContactCount = contactCount;
+        Scan = scan;
+    }
+
+    internal TouchFrame(TouchPoints points, uint? scan)
+    {
+        Points = points;
+        ContactCount = (uint)points.Count;
+        Scan = scan;
+    }
+}
+
+// Built locally, then owned by one published frame. A preview may retain it indefinitely.
+// The normal zero/one-finger case needs neither a List nor a separate point allocation.
+public struct TouchPoints : IReadOnlyList<TouchPoint>
+{
+    private TouchPoint first;
+    private List<TouchPoint>? additional;
+    public int Count { get; private set; }
+
+    public readonly TouchPoint this[int index] => (uint)index >= (uint)Count
+        ? throw new ArgumentOutOfRangeException(nameof(index))
+        : index == 0 ? first : additional![index - 1];
+
+    internal void Append(TouchPoint point)
+    {
+        if (Count == 0) first = point;
+        else (additional ??= new List<TouchPoint>(1)).Add(point);
+        Count++;
+    }
+
+    public readonly IEnumerator<TouchPoint> GetEnumerator()
+    {
+        for (int i = 0; i < Count; i++) yield return this[i];
+    }
+
+    readonly System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+}
+
 public sealed partial class TouchpadDevice
 {
     public uint Vendor, Product;
@@ -88,32 +137,31 @@ public sealed class ContactFrames
     /// to a scan time that changed in between; multi-finger gestures simply arrive as consecutive
     /// one-contact frames, which is all this application supports anyway.
     /// </summary>
-    public TouchFrame? Push(uint count, uint? timestamp, List<(TouchPoint Point, bool Active)> slots)
+    public TouchFrame Push(uint count, uint? timestamp, List<(TouchPoint Point, bool Active)> slots)
     {
-        var distinct = new List<TouchPoint>();
+        var distinct = new TouchPoints();
         foreach (var slot in slots)
-            if (slot.Active) Add(distinct, slot.Point);
+            if (slot.Active) Add(ref distinct, slot.Point);
         return Finish(count, timestamp, distinct);
     }
 
-    internal void Add(List<TouchPoint> distinct, TouchPoint point)
+    internal void Add(ref TouchPoints distinct, TouchPoint point)
     {
         // The decoder bounds this list at 16 contacts. Most reports contain zero or one.
-        foreach (var seen in distinct)
-            if (seen.Id == point.Id)
+        for (int i = 0; i < distinct.Count; i++)
+            if (distinct[i].Id == point.Id)
             {
                 DuplicateContactsIgnored++;
                 return;
             }
-        if (distinct.Capacity == 0) distinct.Capacity = 1;
-        distinct.Add(point);
+        distinct.Append(point);
     }
 
-    internal TouchFrame Finish(uint count, uint? timestamp, List<TouchPoint> distinct)
+    internal TouchFrame Finish(uint count, uint? timestamp, TouchPoints distinct)
     {
         if (count > 127) ImpossibleCounts++;
         if (distinct.Count > 0 && count != distinct.Count) DeclaredCountMismatches++;
-        return new(distinct, (uint)distinct.Count, timestamp);
+        return new(distinct, timestamp);
     }
 
     /// <summary>Frame-assembly decisions worth seeing in a diagnostic report.</summary>
@@ -447,6 +495,7 @@ public static partial class TouchpadNative
     }
 
     [ThreadStatic] private static ushort[]? usageBuffer;
+    [ThreadStatic] private static byte[]? prefixedReport;
 
     public static TouchFrame? Decode(TouchpadDevice d, byte[] raw)
     {
@@ -462,7 +511,9 @@ public static partial class TouchpadNative
                 return null;
             }
             format = layout.Reports[match.ReportId];
-            report = new byte[raw.Length + 1];
+            int size = raw.Length + 1;
+            report = size > 4096 ? new byte[size]
+                : prefixedReport?.Length == size ? prefixedReport : prefixedReport = new byte[size];
             report[0] = match.ReportId;
             Buffer.BlockCopy(raw, 0, report, 1, raw.Length);
             d.DecodeReportIds++;
@@ -477,7 +528,7 @@ public static partial class TouchpadNative
         }
 
         var scan = format.ScanLink is ushort scanLink ? Value(d, report, 13, scanLink, 0x56) : null;
-        var contacts = new List<TouchPoint>();
+        var contacts = new TouchPoints();
         var buttons = usageBuffer ??= new ushort[MaxButtonsPerLink];
         bool anyValidSlot = false;
         int visited = 0;
@@ -517,7 +568,7 @@ public static partial class TouchpadNative
             d.LastNormalizedY = normalizedY;
             d.LastAxisMinX = x.Min;
             d.LastAxisMaxX = x.Max;
-            d.Frames.Add(contacts, new(id.Value, normalizedX, normalizedY, vx.Value, vy.Value));
+            d.Frames.Add(ref contacts, new(id.Value, normalizedX, normalizedY, vx.Value, vy.Value));
         }
 
         d.FramesDecoded++;

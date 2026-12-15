@@ -36,10 +36,10 @@ public static class SlotSelector
 
         if (firstByte is { } id)
         {
-            foreach (var candidate in slotReportIds)
+            for (int i = 0; i < slotReportIds.Count; i++)
             {
-                if (candidate == id)
-                    return (SlotMatch.Direct, candidate);
+                if (slotReportIds[i] == id)
+                    return (SlotMatch.Direct, id);
             }
         }
 

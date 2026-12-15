@@ -42,7 +42,7 @@ public sealed partial class TouchpadDevice : IDisposable
 /// One contact: <paramref name="X"/>/<paramref name="Y"/> are the normalised 0..65535 values, and the raw
 /// usages are kept alongside so a diagnostic sample is always self-consistent.
 /// </summary>
-public record TouchPoint(uint Id, ushort X, ushort Y, uint RawX = 0, uint RawY = 0);
+public readonly record struct TouchPoint(uint Id, ushort X, ushort Y, uint RawX = 0, uint RawY = 0);
 public static class TouchpadControl
 {
     public static volatile bool Enabled = true;
@@ -457,8 +457,8 @@ public sealed class TouchpadReceiver : IDisposable
                 if (device.FirstReportAtUtc is null)
                     device.FirstReportAtUtc = device.LastReportAtUtc;
                 var previous = session.Active;
-                var frame = TouchpadNative.Decode(device, bytes);
-                if (frame != null && !session.Accept(device, frame, canChoose?.Invoke() ?? true))
+                var decoded = TouchpadNative.Decode(device, bytes);
+                if (decoded is { } candidate && !session.Accept(device, candidate, canChoose?.Invoke() ?? true))
                     continue;
                 if (session.Active != device) continue;
                 if (previous != device)
@@ -469,7 +469,7 @@ public sealed class TouchpadReceiver : IDisposable
                 Interlocked.Increment(ref rawReportCount);
                 if (Volatile.Read(ref firstRawReport) is null)
                     Volatile.Write(ref firstRawReport, (byte[])bytes.Clone());
-                if (frame != null)
+                if (decoded is { } frame)
                 {
                     if (frame.Points.Count > 0 && Volatile.Read(ref firstContactReport) is null)
                     {
@@ -488,7 +488,7 @@ public sealed class TouchpadReceiver : IDisposable
                     else
                         TouchpadControl.Reset();
                     Frame?.Invoke(frame);
-                    reportHandler?.Invoke(bytes, frame.Points);
+                    reportHandler?.Invoke(bytes, frame.Points.ToList());
                 }
             }
         }
