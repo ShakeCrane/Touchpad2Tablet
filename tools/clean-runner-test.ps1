@@ -37,7 +37,18 @@ try {
 } finally {
     [IO.File]::WriteAllBytes($probe, $original)
 }
-Test-DriverPackages 0
+# Windows PowerShell treats brackets as wildcards unless file operations use literal paths.
+$originalTemp = $env:TEMP
+$originalTmp = $env:TMP
+try {
+    $env:TEMP = Join-Path $env:RUNNER_TEMP 'T2T [package check]'
+    $env:TMP = $env:TEMP
+    [IO.Directory]::CreateDirectory($env:TEMP) | Out-Null
+    Test-DriverPackages 0
+} finally {
+    $env:TEMP = $originalTemp
+    $env:TMP = $originalTmp
+}
 Write-Host 'Verified both driver downloads and signatures. Modified script rejected.'
 $after = Start-Process -FilePath $exe -ArgumentList '--check-game-drivers' -PassThru -Wait -WindowStyle Hidden
 if ($after.ExitCode -ne 12) { throw "Verification changed driver state: $($after.ExitCode)" }
