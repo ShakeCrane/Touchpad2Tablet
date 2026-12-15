@@ -331,8 +331,8 @@ public class DiagnosticAnalyzerTests
             VirtualTabletRunning = tablet && active,
             // The gate is installed whenever a session runs, regardless of the filter checkbox.
             GateAvailable = tablet && active,
-            GateSuppressed = tablet && active ? 10 : -1,
-            GateAwayFromPen = tablet && active ? 10 : -1,
+            GateSuppressed = tablet && active ? (filterEnabled ? 10 : 0) : -1,
+            GateAwayFromPen = tablet && active ? (filterEnabled ? 10 : 0) : -1,
             GatePromotedButtons = tablet && active ? 0 : -1,
             GateAtPen = tablet && active ? 3 : -1
         };

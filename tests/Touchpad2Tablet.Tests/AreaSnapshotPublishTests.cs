@@ -27,7 +27,7 @@ public class AreaSnapshotPublishTests
     }
 
     [Fact]
-    public void AReaderNeverSeesAMixWhilePublishing()
+    public async Task AReaderNeverSeesAMixWhilePublishing()
     {
         var a = new AreaSnapshot(0, 0, 1, 1, false, false, 0);
         var b = new AreaSnapshot(0.5, 0.5, 0.5, 0.5, true, true, 45);
@@ -51,7 +51,7 @@ public class AreaSnapshotPublishTests
             holder.Publish(i % 2 == 0 ? b : a);
 
         Volatile.Write(ref stop, true);
-        reader.Wait();
+        await reader;
 
         Assert.Equal(0, mixed);
     }
