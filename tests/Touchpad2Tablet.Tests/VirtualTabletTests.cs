@@ -412,6 +412,8 @@ public class UsbIpServerTests
             Assert.Equal(UsbIpProtocol.StatusOk, (int)header.Status);
             Assert.Equal(1u, UsbIpProtocol.ReadUInt32(reply.AsSpan(UsbIpOpHeader.Size)));
             Assert.Equal(UsbIpDeviceInfo.Tablet, UsbIpDeviceInfo.Parse(reply.AsSpan(UsbIpOpHeader.Size + 4)));
+            // The client may read the bytes before the server resumes after its awaited send.
+            while (server.DevicesEnumerated == 0) await Task.Delay(1, timeout.Token);
             Assert.Equal(1L, server.DevicesEnumerated);
         }
         finally
@@ -451,7 +453,7 @@ public class UsbIpServerTests
     }
 
     [Fact]
-    public void StartingOnAnOccupiedPortFailsCleanlyInsteadOfNullReference()
+    public async Task StartingOnAnOccupiedPortFailsCleanlyInsteadOfNullReference()
     {
         // Regression: the retry log called the nullable Trace delegate without ?.Invoke, so a port conflict
         // surfaced as NullReferenceException and hid the real reason.
@@ -468,7 +470,7 @@ public class UsbIpServerTests
         }
         finally
         {
-            server.DisposeAsync().AsTask().GetAwaiter().GetResult();
+            await server.DisposeAsync();
         }
     }
 

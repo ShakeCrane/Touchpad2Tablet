@@ -43,7 +43,7 @@ public class GuideNamesMatchTheWindowTests
         {
             Actions.Label(id, driverInstalled: true),
             Actions.Label(id, driverInstalled: false)
-        }).Distinct().ToList();
+        }).Select(label => label ?? throw new InvalidOperationException("Missing action label")).Distinct().ToList();
     }
 
     [Fact]
