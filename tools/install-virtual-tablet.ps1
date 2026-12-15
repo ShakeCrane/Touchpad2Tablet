@@ -43,7 +43,7 @@ function Write-Step([string]$message)
 {
     $line = "{0:yyyy-MM-dd HH:mm:ss} {1}" -f (Get-Date), $message
     Write-Host $line
-    if (!$VerifyOnly) { Add-Content -Path $logPath -Value $line -Encoding utf8 }
+    if (!$VerifyOnly) { Add-Content -LiteralPath $logPath -Value $line -Encoding utf8 }
 }
 
 function Get-VerifiedInstaller
@@ -54,15 +54,20 @@ function Get-VerifiedInstaller
     {
         $installer = Join-Path $env:TEMP ("USBip-{0}.exe" -f [guid]::NewGuid())
         Write-Step 'downloading the reviewed USB/IP client'
-        try { Invoke-WebRequest -Uri $KnownGoodUrl -OutFile $installer -UseBasicParsing -TimeoutSec 180 -ErrorAction Stop }
+        # Windows PowerShell 5.1 expands wildcards in -OutFile even when the path is quoted.
+        Push-Location -LiteralPath $env:TEMP
+        try {
+            Invoke-WebRequest -Uri $KnownGoodUrl -OutFile ([IO.Path]::GetFileName($installer)) -UseBasicParsing -TimeoutSec 180 -ErrorAction Stop
+        }
         catch { Write-Step "driver download failed"; exit 12029 }
+        finally { Pop-Location }
     }
     if ((Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash -ne $KnownGoodSha256)
     {
         Write-Step 'REFUSING to install: SHA256 mismatch'
         exit 12057
     }
-    $signature = Get-AuthenticodeSignature $installer
+    $signature = Get-AuthenticodeSignature -LiteralPath $installer
     Write-Step "installer signature: $($signature.Status) / $($signature.SignerCertificate.Subject)"
     if ($signature.Status -ne 'Valid')
     {
@@ -169,7 +174,7 @@ Write-Step "installer exit code: $($process.ExitCode)"
 if ($process.ExitCode -ne 0) { exit $process.ExitCode }
 Start-Sleep -Seconds 3
 $state = Test-Installed
-$state | Format-List | Out-String | Add-Content -Path $logPath -Encoding utf8
+$state | Format-List | Out-String | Add-Content -LiteralPath $logPath -Encoding utf8
 Write-Step "result: usbip.exe=$($state.UsbipExe) driverPresent=$($state.DriverPresent) driverRunning=$($state.DriverRunning)"
 Write-Step 'done. If the driver is not running yet, a reboot is required before the virtual tablet can enumerate.'
 if (-not $state.UsbipExe -or -not $state.DriverPresent) { exit 1 }
