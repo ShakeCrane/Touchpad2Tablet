@@ -17,6 +17,30 @@ if (!(Test-Path $probe)) { throw 'Missing driver probe.' }
 if ($LASTEXITCODE) { throw 'Probe failed.' }
 $check = Start-Process -FilePath (Join-Path $dest 'Touchpad2Tablet.exe') -ArgumentList '--check-game-drivers' -PassThru -Wait -WindowStyle Hidden
 if ($check.ExitCode -ne 12 -or (Test-Path $profilePath)) { throw "Expected both drivers missing and no profile: $($check.ExitCode)" }
+# Exercise the actual release binary and embedded script check before any profile is created.
+# No elevated command or kernel installer is used. Both downloads bypass existing caches.
+$exe = Join-Path $dest 'Touchpad2Tablet.exe'
+function Test-DriverPackages([int]$Expected) {
+    $verification = Start-Process -FilePath $exe -ArgumentList '--verify-driver-packages' -PassThru -WindowStyle Hidden
+    if (!$verification.WaitForExit(360000)) {
+        $verification.Kill($true)
+        throw 'Driver package verification timed out.'
+    }
+    if ($verification.ExitCode -ne $Expected -or (Test-Path $profilePath)) {
+        throw "Driver package check expected $Expected without a profile, got $($verification.ExitCode)"
+    }
+}
+$original = [IO.File]::ReadAllBytes($probe)
+try {
+    [IO.File]::AppendAllText($probe, "# altered copy")
+    Test-DriverPackages 12057
+} finally {
+    [IO.File]::WriteAllBytes($probe, $original)
+}
+Test-DriverPackages 0
+Write-Host 'Verified both driver downloads and signatures. Modified script rejected.'
+$after = Start-Process -FilePath $exe -ArgumentList '--check-game-drivers' -PassThru -Wait -WindowStyle Hidden
+if ($after.ExitCode -ne 12) { throw "Verification changed driver state: $($after.ExitCode)" }
 $app = Start-Process -FilePath (Join-Path $dest 'Touchpad2Tablet.exe') -ArgumentList '--minimized' -PassThru -WindowStyle Hidden
 try {
     for ($i=0; $i -lt 60 -and !(Test-Path $profilePath) -and !$app.HasExited; $i++) { Start-Sleep -Milliseconds 500 }

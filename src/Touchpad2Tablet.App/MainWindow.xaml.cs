@@ -5014,11 +5014,13 @@ public partial class MainWindow : Window
                 // The driver's files are there but it did not answer: this is a repair, and the script needs to know
                 // that, or it decides everything is fine and exits without doing anything.
                 var repair = VirtualTabletBackend.DriverUnresponsive ? " -Repair" : string.Empty;
-                var startInfo = new ProcessStartInfo("powershell.exe",
-                    $"-NoProfile -ExecutionPolicy Bypass -File \"{script}\"{repair}")
+                using var reviewedScript = GameDriverSetup.OpenReviewedScript(script);
+                var startInfo = new ProcessStartInfo(GameDriverSetup.PowerShellPath,
+                    $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"{script}\"{repair}")
                 {
                     UseShellExecute = true,
-                    Verb = "runas"
+                    Verb = "runas",
+                    WindowStyle = ProcessWindowStyle.Hidden
                 };
 
                 // The full path carries the user name when the app runs from a user folder.

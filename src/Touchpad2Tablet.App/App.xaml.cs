@@ -37,7 +37,7 @@ public partial class App : System.Windows.Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-        if (e.Args is ["--check-game-drivers"] or ["--install-game-drivers", _])
+        if (e.Args is ["--verify-driver-packages"] or ["--check-game-drivers"] or ["--install-game-drivers", _])
         {
             // No UI, profile, tray, capture or single-instance activation during setup.
             Shutdown(Task.Run(() => GameDriverSetup.RunAsync(e.Args)).GetAwaiter().GetResult());

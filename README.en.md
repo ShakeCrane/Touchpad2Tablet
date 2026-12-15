@@ -211,6 +211,7 @@ Which claims are **measured**, which are only **code level**, and which were **w
 | Flag | What it does | When to use it |
 |---|---|---|
 | `--prepare-pen` | Check and install the virtual pen if missing, skipping conflicting drivers | Legacy setup support |
+| `--verify-driver-packages` | Download both packages into a fresh temporary directory and verify hashes and signatures | Release check only. No installation or elevation. Returns 0 on success |
 | `--check-game-drivers` | Probe both drivers without opening a window | Setup only |
 | `--install-game-drivers` | Prepare missing drivers with elevation | Setup passes the result via `--setup-result` |
 | `--safe` | Ignores the mapping and click settings for this session, uses only the whitelist and the virtual pen, and never writes the profile back | The pointer misbehaves after a settings change |
