@@ -149,39 +149,8 @@ internal static class VMultiDriverManager
         if (status.IsInstalled)
             return new VMultiDriverInstallResult(false, true, status.Detail);
 
-        Directory.CreateDirectory(DriverRoot);
-        var archivePath = Path.Combine(DriverRoot, "VMulti.Driver-v1.0.zip");
-        var extractPath = Path.Combine(DriverRoot, "package");
-
-        if (!await HasExpectedHashAsync(archivePath, cancellationToken).ConfigureAwait(false))
-        {
-            if (File.Exists(archivePath))
-                File.Delete(archivePath);
-
-            await DownloadArchiveAsync(archivePath, cancellationToken).ConfigureAwait(false);
-        }
-
-        if (!await HasExpectedHashAsync(archivePath, cancellationToken).ConfigureAwait(false))
-            throw new InvalidDataException("VMulti 安装包 SHA-256 校验失败，已拒绝安装。");
-
-        if (Directory.Exists(extractPath))
-            Directory.Delete(extractPath, recursive: true);
-        ZipFile.ExtractToDirectory(archivePath, extractPath);
-
-        var infPath = Path.Combine(extractPath, "vmulti.inf");
-        var catalogPath = Path.Combine(extractPath, "pentablethid.cat");
-        var devconPath = Path.Combine(extractPath, "devcon.exe");
-
-        if (!File.Exists(infPath) || !File.Exists(catalogPath) || !File.Exists(devconPath))
-            throw new InvalidDataException("官方 VMulti 安装包缺少必要文件。");
-
-        var inf = await File.ReadAllTextAsync(infPath, cancellationToken).ConfigureAwait(false);
-        if (!inf.Contains("CatalogFile=pentablethid.cat", StringComparison.OrdinalIgnoreCase)
-            || !inf.Contains(HardwareId, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("VMulti INF 内容与预期不符，已拒绝安装。");
-
-        await VerifyMicrosoftSignatureAsync(catalogPath, cancellationToken).ConfigureAwait(false);
-        await VerifyMicrosoftSignatureAsync(devconPath, cancellationToken).ConfigureAwait(false);
+        var (devconPath, infPath) = await PreparePackageAsync(DriverRoot, cancellationToken).ConfigureAwait(false);
+        var extractPath = Path.GetDirectoryName(devconPath)!;
 
         var startInfo = new ProcessStartInfo
         {
@@ -217,6 +186,46 @@ internal static class VMultiDriverManager
         return ready
             ? new VMultiDriverInstallResult(true, false, "VMulti 驱动安装成功，虚拟 HID 控制通道已就绪。")
             : new VMultiDriverInstallResult(false, true, "安装程序已完成，但 Windows 尚未提供可打开的 VMulti 控制通道。可能需要重启 Windows 后再刷新驱动状态。 " + detail);
+    }
+
+    // Verification on a clean runner stops here, before any device installation or elevation.
+    internal static async Task<(string Devcon, string Inf)> PreparePackageAsync(string root, CancellationToken cancellationToken)
+    {
+        Directory.CreateDirectory(root);
+        var archivePath = Path.Combine(root, "VMulti.Driver-v1.0.zip");
+        var extractPath = Path.Combine(root, "package");
+
+        if (!await HasExpectedHashAsync(archivePath, cancellationToken).ConfigureAwait(false))
+        {
+            if (File.Exists(archivePath))
+                File.Delete(archivePath);
+
+            await DownloadArchiveAsync(archivePath, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (!await HasExpectedHashAsync(archivePath, cancellationToken).ConfigureAwait(false))
+            throw new InvalidDataException("VMulti 安装包 SHA-256 校验失败，已拒绝安装。");
+
+        if (Directory.Exists(extractPath))
+            Directory.Delete(extractPath, recursive: true);
+        ZipFile.ExtractToDirectory(archivePath, extractPath);
+
+        var infPath = Path.Combine(extractPath, "vmulti.inf");
+        var catalogPath = Path.Combine(extractPath, "pentablethid.cat");
+        var devconPath = Path.Combine(extractPath, "devcon.exe");
+
+        if (!File.Exists(infPath) || !File.Exists(catalogPath) || !File.Exists(devconPath))
+            throw new InvalidDataException("官方 VMulti 安装包缺少必要文件。");
+
+        var inf = await File.ReadAllTextAsync(infPath, cancellationToken).ConfigureAwait(false);
+        if (!inf.Contains("CatalogFile=pentablethid.cat", StringComparison.OrdinalIgnoreCase)
+            || !inf.Contains(HardwareId, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("VMulti INF 内容与预期不符，已拒绝安装。");
+
+        await VerifyMicrosoftSignatureAsync(catalogPath, cancellationToken).ConfigureAwait(false);
+        await VerifyMicrosoftSignatureAsync(devconPath, cancellationToken).ConfigureAwait(false);
+
+        return (devconPath, infPath);
     }
 
     private static async Task DownloadArchiveAsync(string archivePath, CancellationToken cancellationToken)
@@ -256,11 +265,12 @@ internal static class VMultiDriverManager
 
         var startInfo = new ProcessStartInfo
         {
-            FileName = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"),
+            FileName = GameDriverSetup.PowerShellPath,
             UseShellExecute = false,
             CreateNoWindow = true,
             RedirectStandardError = false
         };
+        startInfo.Environment["PSModulePath"] = Path.Combine(Path.GetDirectoryName(GameDriverSetup.PowerShellPath)!, "Modules");
         startInfo.ArgumentList.Add("-NoProfile");
         startInfo.ArgumentList.Add("-NonInteractive");
         startInfo.ArgumentList.Add("-Command");

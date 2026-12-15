@@ -7,10 +7,70 @@ namespace Touchpad2Tablet.App;
 
 internal static class GameDriverSetup
 {
+    internal static string PowerShellPath => Path.Combine(Environment.SystemDirectory,
+        @"WindowsPowerShell\v1.0\powershell.exe");
+
+    // Keep this handle open until the elevated child exits.
+    internal static FileStream OpenReviewedScript(string path)
+    {
+        var file = File.OpenRead(path);
+        try
+        {
+            using var expected = typeof(GameDriverSetup).Assembly.GetManifestResourceStream("TabletSetupScript");
+            if (expected == null || !System.Security.Cryptography.SHA256.HashData(file)
+                    .SequenceEqual(System.Security.Cryptography.SHA256.HashData(expected)))
+                throw new InvalidDataException("安装脚本校验失败，请重新下载完整安装包。");
+            return file;
+        }
+        catch
+        {
+            file.Dispose();
+            throw;
+        }
+    }
+
+    private static async Task<int> VerifyPackagesAsync()
+    {
+        var script = Path.Combine(AppContext.BaseDirectory, "tools", "install-virtual-tablet.ps1");
+        using var package = OpenReviewedScript(script);
+        var scratch = Directory.CreateTempSubdirectory("T2T-verify-");
+        try
+        {
+            var info = new ProcessStartInfo(PowerShellPath)
+            {
+                UseShellExecute = false, CreateNoWindow = true,
+                ArgumentList = { "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+                    "-File", script, "-VerifyOnly" }
+            };
+            info.Environment["TEMP"] = scratch.FullName;
+            info.Environment["TMP"] = scratch.FullName;
+            using var process = Process.Start(info);
+            if (process is null) return 1;
+            await process.WaitForExitAsync();
+            if (process.ExitCode != 0) return process.ExitCode;
+            try
+            {
+                await VMultiDriverManager.PreparePackageAsync(scratch.FullName, CancellationToken.None);
+                return 0;
+            }
+            catch (Exception ex) { return PenError(ex); }
+        }
+        finally { scratch.Delete(recursive: true); }
+    }
+
+    private static int PenError(Exception error) => DriverSetup.FromException(true, error).Problem switch
+    {
+        SetupProblem.Download => 20001,
+        SetupProblem.Verification => 20002,
+        SetupProblem.Timeout => 20003,
+        _ => 20004
+    };
+
     public static async Task<int> RunAsync(string[] args)
     {
         try
         {
+            if (args is ["--verify-driver-packages"]) return await VerifyPackagesAsync();
             if (args is ["--check-game-drivers"])
             {
                 var status = VMultiDriverManager.GetStatus();
@@ -31,12 +91,8 @@ internal static class GameDriverSetup
             {
                 var script = Path.Combine(AppContext.BaseDirectory, "tools", "install-virtual-tablet.ps1");
                 // Hold the reviewed file read-only until PowerShell has finished.
-                using var package = File.OpenRead(script);
-                using var expected = typeof(GameDriverSetup).Assembly.GetManifestResourceStream("TabletSetupScript");
-                if (expected == null || !System.Security.Cryptography.SHA256.HashData(package)
-                        .SequenceEqual(System.Security.Cryptography.SHA256.HashData(expected))) return 12057;
-                var info = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory,
-                    @"WindowsPowerShell\v1.0\powershell.exe"))
+                using var package = OpenReviewedScript(script);
+                var info = new ProcessStartInfo(PowerShellPath)
                 {
                     UseShellExecute = false, CreateNoWindow = true,
                     ArgumentList = { "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File",
@@ -58,15 +114,10 @@ internal static class GameDriverSetup
             catch (Exception ex)
             {
                 if (tablet != 0) return tablet;
-                return DriverSetup.FromException(true, ex).Problem switch
-                {
-                    SetupProblem.Download => 20001,
-                    SetupProblem.Verification => 20002,
-                    SetupProblem.Timeout => 20003,
-                    _ => 20004
-                };
+                return PenError(ex);
             }
         }
+        catch (InvalidDataException) { return 12057; }
         catch (Exception) { return 1; }
     }
 }

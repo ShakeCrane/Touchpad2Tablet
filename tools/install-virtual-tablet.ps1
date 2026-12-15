@@ -22,24 +22,61 @@
 param(
     [switch]$Uninstall,
     [switch]$Check,
+    [switch]$VerifyOnly,
     [switch]$Repair
 )
 
 $ErrorActionPreference = 'Stop'
+# A launcher running PowerShell 7 may pass incompatible module versions to Windows PowerShell.
+# Use only this host's built-in modules for file hashes and Authenticode checks.
+$env:PSModulePath = "$PSHOME\Modules"
 
 # Update URL and digest together after testing.
 $KnownGoodUrl = 'https://github.com/vadimgrn/usbip-win2/releases/download/v.0.9.8.1/USBip-0.9.8.1-x64.exe'
 $KnownGoodSha256 = '38cad6d4432b52d5bb9409d9ad03b72fdffc4ada4cd3a48fbeca1a2752a8518a'
 
 $logDirectory = Join-Path $env:LOCALAPPDATA 'Touchpad2Tablet\logs'
-New-Item -ItemType Directory -Force -Path $logDirectory | Out-Null
+if (!$VerifyOnly) { New-Item -ItemType Directory -Force -Path $logDirectory | Out-Null }
 $logPath = Join-Path $logDirectory 'usbip-driver.log'
 
 function Write-Step([string]$message)
 {
     $line = "{0:yyyy-MM-dd HH:mm:ss} {1}" -f (Get-Date), $message
     Write-Host $line
-    Add-Content -Path $logPath -Value $line -Encoding utf8
+    if (!$VerifyOnly) { Add-Content -Path $logPath -Value $line -Encoding utf8 }
+}
+
+function Get-VerifiedInstaller
+{
+    $installer = Join-Path $env:TEMP 'USBip-0.9.8.1-x64.exe'
+    if (!(Test-Path -LiteralPath $installer -PathType Leaf) -or
+        (Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash -ne $KnownGoodSha256)
+    {
+        $installer = Join-Path $env:TEMP ("USBip-{0}.exe" -f [guid]::NewGuid())
+        Write-Step 'downloading the reviewed USB/IP client'
+        try { Invoke-WebRequest -Uri $KnownGoodUrl -OutFile $installer -UseBasicParsing -TimeoutSec 180 -ErrorAction Stop }
+        catch { Write-Step "driver download failed"; exit 12029 }
+    }
+    if ((Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash -ne $KnownGoodSha256)
+    {
+        Write-Step 'REFUSING to install: SHA256 mismatch'
+        exit 12057
+    }
+    $signature = Get-AuthenticodeSignature $installer
+    Write-Step "installer signature: $($signature.Status) / $($signature.SignerCertificate.Subject)"
+    if ($signature.Status -ne 'Valid')
+    {
+        Write-Step 'REFUSING to install: the installer signature is not valid.'
+        exit 12057
+    }
+    return $installer
+}
+
+# No hardware probes, installation or UAC when verifying release dependencies.
+if ($VerifyOnly)
+{
+    $null = Get-VerifiedInstaller
+    exit 0
 }
 
 function Test-Installed
@@ -124,28 +161,7 @@ if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administra
     exit $child.ExitCode
 }
 
-$installer = Join-Path $env:TEMP 'USBip-0.9.8.1-x64.exe'
-if (!(Test-Path -LiteralPath $installer -PathType Leaf) -or
-    (Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash -ne $KnownGoodSha256)
-{
-    $installer = Join-Path $env:TEMP ("USBip-{0}.exe" -f [guid]::NewGuid())
-    Write-Step 'downloading the reviewed USB/IP client'
-    try { Invoke-WebRequest -Uri $KnownGoodUrl -OutFile $installer -UseBasicParsing -TimeoutSec 180 -ErrorAction Stop }
-    catch { Write-Step "driver download failed"; exit 12029 }
-}
-if ((Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash -ne $KnownGoodSha256)
-{
-    Write-Step 'REFUSING to install: SHA256 mismatch'
-    exit 12057
-}
-$signature = Get-AuthenticodeSignature $installer
-Write-Step "installer signature: $($signature.Status) / $($signature.SignerCertificate.Subject)"
-if ($signature.Status -ne 'Valid')
-{
-    Write-Step 'REFUSING to install: the installer signature is not valid.'
-    exit 12057
-}
-
+$installer = Get-VerifiedInstaller
 Write-Step 'running the silent installer (it restarts USB 3.0 hubs; a reboot may be required)'
 $process = Start-Process -FilePath $installer -ArgumentList '/VERYSILENT', '/NORESTART', '/SUPPRESSMSGBOXES' -Wait -PassThru
 Write-Step "installer exit code: $($process.ExitCode)"
