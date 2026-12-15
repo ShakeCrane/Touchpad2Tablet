@@ -5,7 +5,7 @@ namespace Touchpad2Tablet.Core.Mapping;
 /// configured active area. The area is expressed as fractions of the physical device, so the
 /// same settings work on any Precision Touchpad regardless of its logical resolution.
 /// </summary>
-public sealed record AreaMapping(
+public record AreaMapping(
     double Left = 0,
     double Top = 0,
     double Width = 1,

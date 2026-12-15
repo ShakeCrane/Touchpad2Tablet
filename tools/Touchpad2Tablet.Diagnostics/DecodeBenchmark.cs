@@ -40,10 +40,10 @@ internal static class DecodeBenchmark
         for (int i = 0; i < frames; i++)
         {
             var start = Stopwatch.GetTimestamp();
-            var frame = TouchpadNative.Decode(device, reports[i & 255]);
+            var decoded = TouchpadNative.Decode(device, reports[i & 255]);
             ticks[i] = Stopwatch.GetTimestamp() - start;
             int expected = i % 8 == 7 ? 0 : 1;
-            if (frame == null || frame.Points.Count != expected || frame.ContactCount != expected)
+            if (decoded is not { } frame || frame.Points.Count != expected || frame.ContactCount != expected)
                 throw new InvalidOperationException($"Invalid frame {i}");
             ulong data = expected == 0 ? 0 : ((ulong)frame.Points[0].Id << 32)
                 | ((ulong)frame.Points[0].X << 16) | frame.Points[0].Y;

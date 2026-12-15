@@ -21,8 +21,9 @@ public sealed record AreaSnapshot(
     bool InvertX,
     bool InvertY,
     double RotationDegrees)
+    : AreaMapping(Left, Top, Width, Height, InvertX, InvertY, RotationDegrees)
 {
-    public AreaMapping ToMapping() => new(Left, Top, Width, Height, InvertX, InvertY, RotationDegrees);
+    public AreaMapping ToMapping() => this;
 }
 
 /// <summary>

@@ -234,12 +234,15 @@ public partial class MainWindow : Window
     private volatile bool _previewTrailingScheduled;
     private DispatcherTimer? _previewTrailingTimer;
 
-    /// <summary>
-    /// Newest frame handed to the preview. Points and contact count travel together so a render can never
-    /// show a finger from one frame with the count from another.
-    /// </summary>
+    // The frame is a value type. Copy it as one snapshot before touching WPF.
+    private readonly object _previewLock = new();
+    private TouchFrame? _pendingPreview;
 
-    private volatile TouchFrame? _pendingPreview;
+    private TouchFrame? ReadPreview()
+    {
+        lock (_previewLock) return _pendingPreview;
+    }
+
     private bool _updateCheckRunning;
     /// <summary>
     /// True while the user is running the touch test from the device page. It listens to the touchpad and
@@ -2545,6 +2548,17 @@ public partial class MainWindow : Window
         UpdateActivationStatus();
     }
 
+    // Only allocate dispatcher closures on an actual source change or output error.
+    private void PostActivePad(TouchpadDevice winner, int generation) =>
+        Dispatcher.BeginInvoke(new Action(() => RememberActivePad(winner, generation)));
+
+    private void PostFrameFailure(Exception error, int generation) =>
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            if (generation == Volatile.Read(ref _frameGeneration))
+                HandleVMultiOutputFailure(error);
+        }));
+
     private void Receiver_Frame(TouchFrame frame) => Receiver_Frame(frame, Volatile.Read(ref _frameGeneration));
 
     /// <summary>
@@ -2559,7 +2573,7 @@ public partial class MainWindow : Window
         if (_receiver?.ActiveDevice is { } winner && _selectedDevicePath != winner.Path)
         {
             _selectedDevicePath = winner.Path;
-            Dispatcher.BeginInvoke(new Action(() => RememberActivePad(winner, generation)));
+            PostActivePad(winner, generation);
         }
 
         var startedTicks = Stopwatch.GetTimestamp();
@@ -2883,11 +2897,7 @@ public partial class MainWindow : Window
                 if (_captureStopping)
                     AppLog.Write("frame dropped during capture stop: " + ex.GetType().Name);
                 else
-                    Dispatcher.BeginInvoke(new Action(() =>
-                    {
-                        if (generation == Volatile.Read(ref _frameGeneration))
-                            HandleVMultiOutputFailure(ex);
-                    }));
+                    PostFrameFailure(ex, generation);
             }
         }
 
@@ -2895,7 +2905,11 @@ public partial class MainWindow : Window
         // Posting one work item per frame (up to several hundred per second) kept the UI thread busy even
         // while the window was hidden; now at most one render is queued and nothing is posted when nobody
         // can see the result.
-        _pendingPreview = frame;
+        lock (_previewLock)
+        {
+            if (generation != Volatile.Read(ref _frameGeneration)) return;
+            _pendingPreview = frame;
+        }
 
         // Rate limit to roughly one render per display frame, and never render for a window nobody can see
         // (minimised windows still report IsVisible, and AlwaysOn keeps frames coming while the app is up).
@@ -2917,8 +2931,7 @@ public partial class MainWindow : Window
         Dispatcher.BeginInvoke(new Action(() =>
         {
             _previewPostPending = false;
-            var latest = _pendingPreview;
-            if (_receiver is null || latest is null || !IsVisible || IsMinimized)
+            if (_receiver is null || ReadPreview() is not { } latest || !IsVisible || IsMinimized)
                 return;
 
             _lastPreviewRender = Environment.TickCount64;
@@ -4137,6 +4150,7 @@ public partial class MainWindow : Window
         // start used to be the only place this changed, so between stop and the next successful
         // start an old reader still looked like the live one.
         Interlocked.Increment(ref _frameGeneration);
+        lock (_previewLock) _pendingPreview = null;
         var receiver = _receiver;
         var wasCapturing = receiver is not null;
         _receiver = null;
@@ -5324,15 +5338,14 @@ public partial class MainWindow : Window
     /// <summary>Renders the pending frame once, e.g. after the window becomes visible again.</summary>
     private void RepostPreview()
     {
-        if (_previewPostPending || _pendingPreview is null)
+        if (_previewPostPending || ReadPreview() is null)
             return;
 
         _previewPostPending = true;
         Dispatcher.BeginInvoke(new Action(() =>
         {
             _previewPostPending = false;
-            var latest = _pendingPreview;
-            if (_receiver is null || latest is null || !IsVisible || IsMinimized)
+            if (_receiver is null || ReadPreview() is not { } latest || !IsVisible || IsMinimized)
                 return;
 
             UpdateAreaPreviewDot(latest.Points, latest.ContactCount);

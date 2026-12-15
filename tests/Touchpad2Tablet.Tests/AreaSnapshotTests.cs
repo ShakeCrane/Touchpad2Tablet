@@ -35,6 +35,21 @@ public class AreaSnapshotTests
         // records copy: mutating one must not rewrite the other that a frame may still be reading
         Assert.Equal(0.0, first.Left, 6);
         Assert.Equal(0.5, second.Left, 6);
+        Assert.Equal(0.5, second.ToMapping().Left);
+        Assert.Equal(1, first.ToMapping().Width);
+    }
+
+    [Fact]
+    public async Task MappingAStreamReusesThePublishedSettings()
+    {
+        var holder = new AreaSnapshotHolder(new AreaSnapshot(0.1, 0.25, 0.5, 0.6, true, false, 15));
+        double sum = 0;
+        await AllocationCheck.AssertSteadyStateAsync(() =>
+        {
+            for (var i = 0; i < 10_000; i++)
+                sum += AreaMapper.Map(i / 10000d, 0.5, holder.Read().ToMapping()).X;
+        });
+        Assert.InRange(sum, 1, 59999);
     }
 
     [Fact]

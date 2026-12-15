@@ -25,8 +25,7 @@ public class TouchpadFrameAssemblyTests
             Slot(7, 900, active: true)
         });
 
-        Assert.NotNull(frame);
-        Assert.Single(frame!.Points);
+        Assert.Single(frame.Points);
         Assert.Equal(7u, frame.Points[0].Id);
         Assert.Equal(1u, frame.ContactCount);
     }
@@ -41,8 +40,7 @@ public class TouchpadFrameAssemblyTests
             Slot(2, 20, active: true)
         });
 
-        Assert.NotNull(frame);
-        Assert.Equal(2, frame!.Points.Count);
+        Assert.Equal(2, frame.Points.Count);
         Assert.Equal(2u, frame.ContactCount);
     }
 
@@ -52,8 +50,7 @@ public class TouchpadFrameAssemblyTests
         var frames = new ContactFrames();
         var frame = frames.Push(0, null, new List<(TouchPoint, bool)>());
 
-        Assert.NotNull(frame);
-        Assert.Empty(frame!.Points);
+        Assert.Empty(frame.Points);
         Assert.Equal(0u, frame.ContactCount);
     }
 
@@ -69,8 +66,7 @@ public class TouchpadFrameAssemblyTests
             Slot(5, 20, active: true)
         });
 
-        Assert.NotNull(frame);
-        Assert.Single(frame!.Points);
+        Assert.Single(frame.Points);
         Assert.Equal(10, frame.Points[0].X);
         Assert.Equal(1u, frames.DuplicateContactsIgnored);
     }
@@ -84,8 +80,7 @@ public class TouchpadFrameAssemblyTests
         var frames = new ContactFrames();
 
         var first = frames.Push(2, 1000, new List<(TouchPoint, bool)> { Slot(1, 10, active: true) });
-        Assert.NotNull(first);
-        Assert.Single(first!.Points);
+        Assert.Single(first.Points);
         Assert.Equal(1u, first.ContactCount);
 
         var second = frames.Push(2, 1001, new List<(TouchPoint, bool)>
@@ -93,8 +88,7 @@ public class TouchpadFrameAssemblyTests
             Slot(1, 10, active: false),
             Slot(2, 30, active: true)
         });
-        Assert.NotNull(second);
-        Assert.Single(second!.Points);
+        Assert.Single(second.Points);
         Assert.Equal(2u, second.Points[0].Id);
     }
 
@@ -106,8 +100,7 @@ public class TouchpadFrameAssemblyTests
         var frames = new ContactFrames();
         var frame = frames.Push(0, null, new List<(TouchPoint, bool)> { Slot(3, 500, active: true) });
 
-        Assert.NotNull(frame);
-        Assert.Single(frame!.Points);
+        Assert.Single(frame.Points);
         Assert.Equal(1u, frame.ContactCount);
     }
 
@@ -122,8 +115,7 @@ public class TouchpadFrameAssemblyTests
             Slot(2, 20, active: true)
         });
 
-        Assert.NotNull(frame);
-        Assert.Equal(2, frame!.Points.Count);
+        Assert.Equal(2, frame.Points.Count);
         Assert.Equal(2u, frame.ContactCount);
     }
 
@@ -135,8 +127,7 @@ public class TouchpadFrameAssemblyTests
         var frames = new ContactFrames();
         var frame = frames.Push(200, null, new List<(TouchPoint, bool)> { Slot(1, 10, active: true) });
 
-        Assert.NotNull(frame);
-        Assert.Single(frame!.Points);
+        Assert.Single(frame.Points);
         Assert.Equal(1u, frame.ContactCount);
         Assert.Equal(1, frames.ImpossibleCounts);
     }

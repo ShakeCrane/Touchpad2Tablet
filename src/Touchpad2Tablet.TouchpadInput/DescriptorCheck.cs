@@ -46,8 +46,7 @@ public static class DescriptorCheck
                 var px = (uint)Math.Round(x.Min + ((double)x.Max - x.Min) * fraction);
                 var py = (uint)Math.Round(y.Min + ((double)y.Max - y.Min) * (1 - fraction));
                 if (!Set(1, x.Link, 0x30, px) || !Set(1, y.Link, 0x31, py)) return "unsupported";
-                var frame = TouchpadNative.Decode(d, report);
-                if (frame == null || frame.Points.Count != 1) return "no-contact";
+                if (TouchpadNative.Decode(d, report) is not { } frame || frame.Points.Count != 1) return "no-contact";
                 var point = frame.Points[0];
                 if (point.RawX != px || point.RawY != py ||
                     Math.Abs(point.X - fraction * 65535) > 1 + 32768d / (x.Max - x.Min) ||

@@ -24,8 +24,7 @@ public class VendorQuirkTests
             Slot(0, 512, active: true)
         });
 
-        Assert.NotNull(frame);
-        Assert.Single(frame!.Points);
+        Assert.Single(frame.Points);
         Assert.Equal(1u, frame.ContactCount);
     }
 
@@ -41,8 +40,7 @@ public class VendorQuirkTests
             Slot(4, 800, active: true)
         });
 
-        Assert.NotNull(frame);
-        Assert.Equal(2, frame!.Points.Count);
+        Assert.Equal(2, frame.Points.Count);
         Assert.Equal(2u, frame.ContactCount);
     }
 
@@ -59,9 +57,8 @@ public class VendorQuirkTests
             Slot(2, 900, active: true)
         });
 
-        Assert.NotNull(first);
-        Assert.NotNull(second);
-        Assert.Equal(2, second!.Points.Count);
+        Assert.Equal(100, first.Points[0].X);
+        Assert.Equal(2, second.Points.Count);
         Assert.DoesNotContain(second.Points, point => point.X == 100 && point.Id == 1);
     }
 
@@ -75,8 +72,7 @@ public class VendorQuirkTests
             Slot(9, 42, active: true)
         });
 
-        Assert.NotNull(frame);
-        Assert.Single(frame!.Points);
+        Assert.Single(frame.Points);
         Assert.Equal(9u, frame.Points[0].Id);
     }
 }
