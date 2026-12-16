@@ -45,6 +45,24 @@ public class FrameGenerationTests
         Assert.True(checks >= 3, $"only {checks} handlers check the generation");
     }
 
+    [Theory]
+    [InlineData("output!.SendPen(", "UpdateGate(gateMapped)")]
+    [InlineData("output?.Release();", "_mouseGate?.ReleasePen();")]
+    public void DelayedOutputMustRevalidateBeforePublishing(string operation, string effect)
+    {
+        var source = Window();
+        var start = source.IndexOf("private void Receiver_FrameCore(", StringComparison.Ordinal);
+        var write = source.IndexOf(operation, start, StringComparison.Ordinal);
+        var publish = source.IndexOf(effect, write, StringComparison.Ordinal);
+        var completion = source[write..publish];
+        Assert.Contains("lock (_frameStateLock)", completion);
+        Assert.Contains("generation != _frameGeneration", completion);
+        var stop = source.IndexOf("private void StopCapture()", StringComparison.Ordinal);
+        var reset = source.IndexOf("_pendingPreview = null", stop, StringComparison.Ordinal);
+        Assert.Contains("lock (_frameStateLock)", source[stop..reset]);
+        Assert.Contains("Interlocked.Increment(ref _frameGeneration)", source[stop..reset]);
+    }
+
     [Fact]
     public void TheFieldIsDeclaredOnce()
     {
