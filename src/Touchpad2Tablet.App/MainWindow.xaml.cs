@@ -234,13 +234,13 @@ public partial class MainWindow : Window
     private volatile bool _previewTrailingScheduled;
     private DispatcherTimer? _previewTrailingTimer;
 
-    // The frame is a value type. Copy it as one snapshot before touching WPF.
-    private readonly object _previewLock = new();
+    // Serialize frame publication with session invalidation. Never hold this lock during driver I/O.
+    private readonly object _frameStateLock = new();
     private TouchFrame? _pendingPreview;
 
     private TouchFrame? ReadPreview()
     {
-        lock (_previewLock) return _pendingPreview;
+        lock (_frameStateLock) return _pendingPreview;
     }
 
     private bool _updateCheckRunning;
@@ -2482,7 +2482,8 @@ public partial class MainWindow : Window
             // Every session gets a number, and a frame handler only acts if it still owns the current one. Stop used
             // to rely on Join(2000) alone; when that times out the old reader is explicitly left running, and
             // without this the abandoned thread could drive the pen of the session that replaced it.
-            var generation = Interlocked.Increment(ref _frameGeneration);
+            int generation;
+            lock (_frameStateLock) generation = Interlocked.Increment(ref _frameGeneration);
             _receiver.Frame += frame => Receiver_Frame(frame, generation);
             _receiver.Error += error => Receiver_Error(error, generation);
             _receiver.Removed += () => Receiver_Removed(generation);
@@ -2584,8 +2585,12 @@ public partial class MainWindow : Window
         finally
         {
             var elapsedUs = (Stopwatch.GetTimestamp() - startedTicks) * 1_000_000L / Stopwatch.Frequency;
-            _frameLatencyMicroseconds[Interlocked.Increment(ref _frameLatencyIndex) & FrameLatencyMask] =
-                (int)Math.Min(elapsedUs, int.MaxValue);
+            lock (_frameStateLock)
+            {
+                if (generation == _frameGeneration)
+                    _frameLatencyMicroseconds[Interlocked.Increment(ref _frameLatencyIndex) & FrameLatencyMask] =
+                        (int)Math.Min(elapsedUs, int.MaxValue);
+            }
         }
     }
 
@@ -2822,43 +2827,46 @@ public partial class MainWindow : Window
                         var outY = (ushort)Math.Round(Math.Clamp(mappedForOutput.Y, 0d, 1d) * 32767d);
                         output!.SendPen(outX, outY, tipDown, tipDown ? (ushort)_settings.PenPressure : (ushort)0);
                     }
-                    // Record success only after the backend accepted the sample. Never log its coordinates here.
-                    if (_firstWriteLogged == 0 && Interlocked.CompareExchange(ref _firstWriteLogged, 1, 0) == 0)
+                    lock (_frameStateLock)
                     {
-                        var sinceStart = _captureStartedAtUtc is { } start
-                            ? (long)Math.Max(0, (DateTimeOffset.UtcNow - start).TotalMilliseconds)
-                            : -1;
-                        AppLog.Write($"output: first pen write +{sinceStart}ms backend={EffectiveBackend}");
-                    }
-                    NoteSlowPenWrite(Stopwatch.GetTimestamp() - writeStarted);
+                        if (_captureStopping || generation != _frameGeneration) return;
+                        // Record success only after the backend accepted the sample. Never log its coordinates here.
+                        if (_firstWriteLogged == 0 && Interlocked.CompareExchange(ref _firstWriteLogged, 1, 0) == 0)
+                        {
+                            var sinceStart = _captureStartedAtUtc is { } start
+                                ? (long)Math.Max(0, (DateTimeOffset.UtcNow - start).TotalMilliseconds)
+                                : -1;
+                            AppLog.Write($"output: first pen write +{sinceStart}ms backend={EffectiveBackend}");
+                        }
+                        NoteSlowPenWrite(Stopwatch.GetTimestamp() - writeStarted);
 
-                    var sample = new PublishedSample(
-                        points[0].X, points[0].Y,
-                        points[0].RawX, points[0].RawY,
-                        mapped.X, mapped.Y,
-                        mappedForOutput.X, mappedForOutput.Y,
-                        usingTablet ? "tablet" : "vmulti",
-                        tipDown, sampleGeneration, _selectedDevicePath,
-                        DateTimeOffset.UtcNow);
+                        var sample = new PublishedSample(
+                            points[0].X, points[0].Y,
+                            points[0].RawX, points[0].RawY,
+                            mapped.X, mapped.Y,
+                            mappedForOutput.X, mappedForOutput.Y,
+                            usingTablet ? "tablet" : "vmulti",
+                            tipDown, sampleGeneration, _selectedDevicePath,
+                            DateTimeOffset.UtcNow);
 
-                    if (!_captureStopping && generation == Volatile.Read(ref _frameGeneration))
                         _lastPublished.Publish(sampleGeneration, sample);
-                    TouchpadControl.NotifyAbsoluteOutput();
-                    UpdateGate(gateMapped);
-                    var wroteAt = Environment.TickCount64;
-                    var previousWrite = _lastPenWriteTick;
-                    if (previousWrite != 0)
-                    {
-                        var gap = (int)Math.Min(int.MaxValue, wroteAt - previousWrite);
-                        if (gap > _longestPenGapMs)
-                            _longestPenGapMs = gap;
-                    }
+                        TouchpadControl.NotifyAbsoluteOutput();
+                        UpdateGate(gateMapped);
+                        var wroteAt = Environment.TickCount64;
+                        var previousWrite = _lastPenWriteTick;
+                        if (previousWrite != 0)
+                        {
+                            var gap = (int)Math.Min(int.MaxValue, wroteAt - previousWrite);
+                            if (gap > _longestPenGapMs)
+                                _longestPenGapMs = gap;
+                        }
 
-                    _lastPenWriteTick = wroteAt;
-                    _penHeldStale = false;
-                    _staleContactNoted = false;
-                    Interlocked.Increment(ref _singleFrames);
-                    Interlocked.Increment(ref _penWrites);
+                        _lastPenWriteTick = wroteAt;
+                        _penHeldStale = false;
+                        _staleContactNoted = false;
+                        Interlocked.Increment(ref _singleFrames);
+                        Interlocked.Increment(ref _penWrites);
+                    }
                 }
                 else
                 {
@@ -2885,9 +2893,13 @@ public partial class MainWindow : Window
                     }
 
                     output?.Release();
-                    _mouseGate?.ReleasePen();
-                    if (contactCount > 1)
-                        Interlocked.Increment(ref _multiFrames);
+                    lock (_frameStateLock)
+                    {
+                        if (_captureStopping || generation != _frameGeneration) return;
+                        _mouseGate?.ReleasePen();
+                        if (contactCount > 1)
+                            Interlocked.Increment(ref _multiFrames);
+                    }
                 }
             }
             catch (Exception ex)
@@ -2905,7 +2917,7 @@ public partial class MainWindow : Window
         // Posting one work item per frame (up to several hundred per second) kept the UI thread busy even
         // while the window was hidden; now at most one render is queued and nothing is posted when nobody
         // can see the result.
-        lock (_previewLock)
+        lock (_frameStateLock)
         {
             if (generation != Volatile.Read(ref _frameGeneration)) return;
             _pendingPreview = frame;
@@ -4149,8 +4161,11 @@ public partial class MainWindow : Window
         // The abandoned reader must stop counting as current the moment the session stops; the
         // start used to be the only place this changed, so between stop and the next successful
         // start an old reader still looked like the live one.
-        Interlocked.Increment(ref _frameGeneration);
-        lock (_previewLock) _pendingPreview = null;
+        lock (_frameStateLock)
+        {
+            Interlocked.Increment(ref _frameGeneration);
+            _pendingPreview = null;
+        }
         var receiver = _receiver;
         var wasCapturing = receiver is not null;
         _receiver = null;
