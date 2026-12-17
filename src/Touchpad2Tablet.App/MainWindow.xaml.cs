@@ -775,6 +775,8 @@ public partial class MainWindow : Window
     /// </summary>
     private void RecoverRemovedDeviceIfAny()
     {
+        if (_refreshWhenIdle && (_deviceRemoved || !_settings.AutomaticTouchpad))
+            _refreshWhenIdle = false;
         if (_refreshWhenIdle && _receiver?.FirstContactReport == null)
         {
             RefreshDevices();
@@ -1412,28 +1414,7 @@ public partial class MainWindow : Window
                 : $"{DeviceLabel(device)} · {size} [{device.Vendor:X4}:{device.Product:X4}]";
         }).ToArray();
 
-        // Profiles written before signatures existed have the path only. Requiring both made those upgrades look like
-        // "the device is gone", so the program silently switched to the largest pad and saved that choice over the
-        // user's - unrecoverable on a machine with two collections that both call themselves a touch pad.
-        var hasSignature = !string.IsNullOrEmpty(oldSignature);
-        var selectedIndex = _devices.FindIndex(device =>
-            string.Equals(device.Path, oldPath, StringComparison.OrdinalIgnoreCase)
-            && (!hasSignature || string.Equals(device.Signature, oldSignature, StringComparison.OrdinalIgnoreCase)));
-
-        if (hasSignature && selectedIndex < 0)
-        {
-            // The path matched nothing but the signature might: a device that moved to another port keeps it.
-            selectedIndex = _devices.FindIndex(device =>
-                string.Equals(device.Signature, oldSignature, StringComparison.OrdinalIgnoreCase));
-        }
-
-        // First run (or a device that is no longer present): pick a sensible default instead of
-        // leaving the list unselected - a fresh user would otherwise see "choose a touchpad" and get
-        // no input at all. The largest physical surface is almost always the laptop. panel; the list
-        // is still there to switch, and the choice is logged.
-        if (selectedIndex < 0 && _devices.Count > 0)
-            selectedIndex = PickDefaultDeviceIndex();
-
+        var selectedIndex = TouchpadSelection.Choose(_devices, oldPath, oldSignature, _settings.AutomaticTouchpad);
         DeviceCombo.SelectedIndex = selectedIndex;
         _loading = false;
 
@@ -1479,39 +1460,17 @@ public partial class MainWindow : Window
             + $"selected={(SelectedDevice is { } picked ? $"{picked.Vendor:X4}:{picked.Product:X4}" : "none")}");
     }
 
-    /// <summary>
-    /// Prefer the integrated device, then a verified decoder and physical area. In automatic mode
-    /// the first real contact confirms the source even if Windows enumerated a receiver first.
-    /// </summary>
-    private int PickDefaultDeviceIndex()
-    {
-        var best = 0;
-        var bestScore = (-1, -1, -1d, -1);
-
-        for (var i = 0; i < _devices.Count; i++)
-        {
-            var device = _devices[i];
-            int priority = device.Connection switch
-            {
-                TouchpadConnection.I2C => 2, TouchpadConnection.Receiver => 0, _ => 1
-            };
-            var area = device.Width is { } w && device.Height is { } h ? w * h : -1d;
-            var score = (priority, device.DescriptorStatus == "ok" ? 1 : 0, area, device.InputLength);
-
-            if (score.CompareTo(bestScore) > 0)
-            {
-                best = i;
-                bestScore = score;
-            }
-        }
-
-        return best;
-    }
-
     private void AutoTouchpad_Changed(object sender, RoutedEventArgs e)
     {
         if (_loading || _settings.AutomaticTouchpad == (AutoTouchpadCheck.IsChecked == true)) return;
         _settings.AutomaticTouchpad = AutoTouchpadCheck.IsChecked == true;
+        if (_settings.AutomaticTouchpad)
+        {
+            // Fixed mode ignores arrivals. Include devices attached since the last scan.
+            RefreshDevices();
+            return;
+        }
+        _refreshWhenIdle = false;
         SaveSettings();
         if (_receiver != null)
         {
