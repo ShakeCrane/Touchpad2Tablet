@@ -279,7 +279,7 @@ public sealed class UsbIpServer : IAsyncDisposable
         await using var stream = connection.GetStream();
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(token);
         using var sendLock = new SemaphoreSlim(1, 1);
-        using var pendingSignal = new SemaphoreSlim(0);
+        using var pendingSignal = new SemaphoreSlim(0, 1);
         var tracker = new UrbTracker();
 
         // Completions run on their own path so a pending URB never blocks the reader that has to
@@ -437,7 +437,9 @@ public sealed class UsbIpServer : IAsyncDisposable
                 return;
             }
 
-            pendingSignal.Release();
+            // Only the read loop signals. One wake-up covers the entire queue.
+            if (pendingSignal.CurrentCount == 0)
+                pendingSignal.Release();
             return;
         }
 
@@ -483,11 +485,8 @@ public sealed class UsbIpServer : IAsyncDisposable
                     continue;
                 }
 
-                var report = await State.WaitForReportAsync(token).ConfigureAwait(false);
-
-                // The URB may have been cancelled while this report was being waited for; the
-                // sample is dropped then, exactly as a tablet that nobody polled would drop it.
-                if (!tracker.TryTakeOldest(out var urb))
+                var (urb, report) = await State.WaitForTransferAsync(tracker, token).ConfigureAwait(false);
+                if (report == null)
                     continue;
 
                 var reply = BuildSubmitReply(urb.ToHeader(UsbIpProtocol.CommandRetSubmit), 0, urb.StartFrame,
