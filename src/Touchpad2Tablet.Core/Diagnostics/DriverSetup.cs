@@ -15,6 +15,28 @@ public sealed record DriverSetup(bool Pen, SetupProblem Problem, int? Exit = nul
         return penReady ? 0 : conflict ? Conflict : 20005;
     }
 
+    // DevCon status is not a Win32 error. In particular 1 means a restart is needed.
+    // https://learn.microsoft.com/windows-hardware/drivers/devtest/devcon-general-commands
+    public static DriverSetup? FromDevconExit(int code) => code switch
+    {
+        0 => null,
+        1 => new(true, SetupProblem.Reboot, code),
+        _ => new(true, SetupProblem.Installer, code)
+    };
+
+    // Keep the documented DevCon statuses distinct across the setup / first launch boundary.
+    public int PenResultCode => (Problem, Exit) switch
+    {
+        (SetupProblem.Download, _) => 20001,
+        (SetupProblem.Verification, _) => 20002,
+        (SetupProblem.Timeout, _) => 20003,
+        (SetupProblem.Reboot, 1) => 20006,
+        (SetupProblem.Reboot, _) => 20005,
+        (SetupProblem.Installer, 2) => 20007,
+        (SetupProblem.Installer, 3) => 20008,
+        _ => 20004
+    };
+
     public static DriverSetup? FromArguments(IEnumerable<string> args)
     {
         const string prefix = "--setup-result=";
@@ -29,6 +51,7 @@ public sealed record DriverSetup(bool Pen, SetupProblem Problem, int? Exit = nul
             20003 => new(true, SetupProblem.Timeout),
             20004 => new(true, SetupProblem.Installer),
             20005 => new(true, SetupProblem.Reboot),
+            20006 or 20007 or 20008 => FromDevconExit(code - 20005),
             _ => FromTabletExit(code)
         };
     }
@@ -49,8 +72,11 @@ public sealed record DriverSetup(bool Pen, SetupProblem Problem, int? Exit = nul
         _ => SetupProblem.Installer
     });
 
+    public bool CanRetryPen => Pen && Problem != SetupProblem.Reboot && !(Problem == SetupProblem.Installer && Exit == 3);
+
     public string Advice => Problem switch
     {
+        SetupProblem.Installer when Pen && Exit == 3 => "虚拟笔安装命令无效。请在首页提交问题，草稿已包含返回码。",
         SetupProblem.Conflict => "已保留其他数位板驱动，无法准备虚拟笔。",
         SetupProblem.Download => "驱动包下载失败。请检查网络后重试。",
         SetupProblem.Timeout => "等待超时。若安装窗口仍在运行，请等它结束后重新打开应用。",
@@ -68,8 +94,12 @@ public sealed record DriverSetup(bool Pen, SetupProblem Problem, int? Exit = nul
             || facts.OutputFailure != Input.OutputFault.None || !string.IsNullOrEmpty(facts.ReceiverStartupError)
             || !string.IsNullOrEmpty(facts.LastInputError))
             return false;
+        // The wizard explicitly directs users to file an invalid DevCon invocation.
+        // Keep that evidence on the idle home screen even for a tablet-only game list.
+        var invalidCommand = Problem == SetupProblem.Installer && Exit == 3
+            && !facts.ServiceActive && !facts.Capturing;
         return Pen
-            ? facts.NeedsPen && facts.PenDriver != "ready" && !facts.OutputConnected
+            ? (facts.NeedsPen || invalidCommand) && facts.PenDriver != "ready" && !facts.OutputConnected
             : facts.NeedsTablet && (!facts.UsbIpClientFound || facts.UsbIpUnresponsive || Problem == SetupProblem.Reboot && !facts.OutputConnected);
     }
 
@@ -81,5 +111,31 @@ public sealed record DriverSetup(bool Pen, SetupProblem Problem, int? Exit = nul
             + (Exit is int code ? $" | exit={code}" : "");
         return "https://github.com/ShakeCrane/Touchpad2Tablet/issues/new?title="
             + Uri.EscapeDataString(title) + "&body=" + Uri.EscapeDataString(body);
+    }
+}
+
+/// <summary>Each driver recovers independently. Prefer the latest relevant setup failure.</summary>
+public sealed class DriverSetupState
+{
+    private bool lastWasPen;
+
+    public DriverSetup? PenFailure
+    {
+        get;
+        set { field = value; if (value != null) lastWasPen = true; }
+    }
+
+    public DriverSetup? TabletFailure
+    {
+        get;
+        set { field = value; if (value != null) lastWasPen = false; }
+    }
+
+    public DriverSetup? ForDraft(DiagnosticFacts facts)
+    {
+        var latest = lastWasPen ? PenFailure : TabletFailure;
+        var previous = lastWasPen ? TabletFailure : PenFailure;
+        if (latest?.AppliesTo(facts) == true) return latest;
+        return previous?.AppliesTo(facts) == true ? previous : null;
     }
 }

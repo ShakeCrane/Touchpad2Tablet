@@ -58,13 +58,7 @@ internal static class GameDriverSetup
         finally { scratch.Delete(recursive: true); }
     }
 
-    private static int PenError(Exception error) => DriverSetup.FromException(true, error).Problem switch
-    {
-        SetupProblem.Download => 20001,
-        SetupProblem.Verification => 20002,
-        SetupProblem.Timeout => 20003,
-        _ => 20004
-    };
+    private static int PenError(Exception error) => DriverSetup.FromException(true, error).PenResultCode;
 
     public static async Task<int> RunAsync(string[] args)
     {
@@ -109,7 +103,7 @@ internal static class GameDriverSetup
             try
             {
                 var result = await VMultiDriverManager.DownloadAndInstallAsync(allowServiceConflict: false);
-                return tablet != 0 ? tablet : result.IsReady ? 0 : 20005;
+                return tablet != 0 ? tablet : result.Failure?.PenResultCode ?? 0;
             }
             catch (Exception ex)
             {

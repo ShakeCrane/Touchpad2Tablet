@@ -156,8 +156,12 @@ begin
     end;
   end;
   if DriverResult = 0 then Exit;
-  if (DriverResult = 3010) or (DriverResult = 20005) then
+  if (DriverResult = 3010) or (DriverResult = 20005) or (DriverResult = 20006) then
     Notice := '请保存工作并重启电脑，然后打开应用检查驱动。'
+  else if DriverResult = 20007 then
+    Notice := '虚拟笔驱动安装未完成。请在首页重试，若仍失败请提交问题。'
+  else if DriverResult = 20008 then
+    Notice := '虚拟笔安装命令无效。请在首页提交问题。'
   else if DriverResult = 13 then
     Notice := '已保留现有第三方驱动。部分游戏可能无法使用虚拟笔。'
   else if DriverResult = 1223 then

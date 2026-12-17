@@ -1,4 +1,5 @@
 using Microsoft.Win32;
+using Touchpad2Tablet.Core.Diagnostics;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
@@ -16,7 +17,10 @@ internal sealed record VMultiDriverStatus(
     string Title,
     string Detail);
 
-internal sealed record VMultiDriverInstallResult(bool IsReady, bool RequiresReboot, string Message);
+internal sealed record VMultiDriverInstallResult(DriverSetup? Failure, string Message)
+{
+    public bool IsReady => Failure == null;
+}
 
 /// <summary>
 /// Downloads and installs the signed VMulti driver package on explicit user request.
@@ -136,7 +140,7 @@ internal static class VMultiDriverManager
     {
         var status = GetStatus();
         if (status.IsReady)
-            return new VMultiDriverInstallResult(true, false, "标准 VMulti 已经就绪，无需重复安装。");
+            return new VMultiDriverInstallResult(null, "标准 VMulti 已经就绪，无需重复安装。");
 
         if (status.HasServiceConflict)
         {
@@ -147,7 +151,7 @@ internal static class VMultiDriverManager
         }
 
         if (status.IsInstalled)
-            return new VMultiDriverInstallResult(false, true, status.Detail);
+            return new VMultiDriverInstallResult(new(true, SetupProblem.Reboot), status.Detail);
 
         var (devconPath, infPath) = await PreparePackageAsync(DriverRoot, cancellationToken).ConfigureAwait(false);
         var extractPath = Path.GetDirectoryName(devconPath)!;
@@ -176,16 +180,16 @@ internal static class VMultiDriverManager
         using (process)
         {
             await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
-            if (process.ExitCode != 0)
-                throw new InvalidOperationException($"VMulti 驱动安装程序退出，代码：{process.ExitCode}。");
+            if (DriverSetup.FromDevconExit(process.ExitCode) is { } outcome)
+                return new VMultiDriverInstallResult(outcome, outcome.Advice);
         }
 
         await Task.Delay(1200, cancellationToken).ConfigureAwait(false);
         var ready = VMultiOutputDevice.TryOpen(out var output, out var detail);
         output?.Dispose();
         return ready
-            ? new VMultiDriverInstallResult(true, false, "VMulti 驱动安装成功，虚拟 HID 控制通道已就绪。")
-            : new VMultiDriverInstallResult(false, true, "安装程序已完成，但 Windows 尚未提供可打开的 VMulti 控制通道。可能需要重启 Windows 后再刷新驱动状态。 " + detail);
+            ? new VMultiDriverInstallResult(null, "VMulti 驱动安装成功，虚拟 HID 控制通道已就绪。")
+            : new VMultiDriverInstallResult(new(true, SetupProblem.Reboot), "安装程序已完成，但 Windows 尚未提供可打开的 VMulti 控制通道。可能需要重启 Windows 后再刷新驱动状态。 " + detail);
     }
 
     // Verification on a clean runner stops here, before any device installation or elevation.
