@@ -32,6 +32,32 @@ public class DriverSetupTests
     public void OnlyPrepareMissingDrivers(bool tablet, bool pen, bool installed, bool conflict, int expected)
         => Assert.Equal(expected, DriverSetup.Plan(tablet, pen, installed, conflict));
 
+    [Theory]
+    [InlineData(1, SetupProblem.Reboot, 20006)]
+    [InlineData(2, SetupProblem.Installer, 20007)]
+    [InlineData(3, SetupProblem.Installer, 20008)]
+    public void DevconStatusSurvivesFirstLaunchAndIssueDraft(int exit, SetupProblem problem, int code)
+    {
+        var result = DriverSetup.FromDevconExit(exit);
+        Assert.Equal(new DriverSetup(true, problem, exit), result);
+        Assert.Equal(code, result!.PenResultCode);
+        var restored = DriverSetup.FromArguments([$"--setup-result={code}"]);
+        Assert.Equal(result, restored);
+        Assert.Equal(exit == 2, restored!.CanRetryPen);
+        var draft = Uri.UnescapeDataString(restored!.IssueUrl(new Version(1, 2), 26100));
+        Assert.EndsWith($"VMulti | {problem} | exit={exit}", draft);
+        Assert.DoesNotContain("USB-IP", draft);
+    }
+
+    [Fact]
+    public void OnlyDevconOneRequestsRestart()
+    {
+        Assert.Null(DriverSetup.FromDevconExit(0));
+        Assert.Equal(SetupProblem.Installer, DriverSetup.FromDevconExit(-1)!.Problem);
+        Assert.Equal(SetupProblem.Installer, DriverSetup.FromTabletExit(1).Problem);
+        Assert.Equal(20005, new DriverSetup(true, SetupProblem.Reboot).PenResultCode);
+    }
+
     [Fact]
     public void NoRetryOnDeclinedElevation()
     {

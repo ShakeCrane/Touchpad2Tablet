@@ -61,6 +61,35 @@ public class GameDriverAdviceTests
     }
 
     [Fact]
+    public void SetupDraftTracksIndependentFailuresAndRecovery()
+    {
+        var state = new DriverSetupState();
+        var both = Waiting("osu!.exe");
+        state.PenFailure = DriverSetup.FromDevconExit(2);
+        state.TabletFailure = DriverSetup.FromTabletExit(12029);
+        Assert.Same(state.TabletFailure, state.ForDraft(both));
+        Assert.Same(state.PenFailure, state.ForDraft(Waiting("inari.exe")));
+        state.PenFailure = DriverSetup.FromDevconExit(1);
+        Assert.Same(state.PenFailure, state.ForDraft(both));
+        state.PenFailure = null;
+        Assert.Same(state.TabletFailure, state.ForDraft(both));
+        state.TabletFailure = null;
+        Assert.Null(state.ForDraft(both));
+    }
+
+    [Fact]
+    public void InvalidInstallerCommandIsReportableWithoutAPenGame()
+    {
+        var idle = Waiting("osu-lazer") with { UsbIpClientFound = true };
+        var state = new DriverSetupState { PenFailure = DriverSetup.FromArguments(["--setup-result=20008"]) };
+        Assert.False(idle.NeedsPen);
+        Assert.Equal(3, state.ForDraft(idle)?.Exit);
+        Assert.Null(state.ForDraft(idle with { ServiceActive = true }));
+        Assert.Null(state.ForDraft(idle with { LastInputError = "private" }));
+        Assert.Null(state.ForDraft(idle with { PenDriver = "ready" }));
+    }
+
+    [Fact]
     public void InstallerErrorCannotReplaceANewerInputFailure()
     {
         var setup = new DriverSetup(true, SetupProblem.Download);
