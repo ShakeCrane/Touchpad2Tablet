@@ -12,6 +12,7 @@ public partial class MainWindow
     private HwndSource? _shortcutSource;
     private bool? _pauseShortcut;
     private int _pauseShortcutError;
+    private long _shortcutRetryAfter;
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool RegisterHotKey(nint window, int id, uint modifiers, uint key);
@@ -33,14 +34,16 @@ public partial class MainWindow
         // Keep the recovery key across Alt+Tab and device reconnects, even with no raw input reader.
         if (!_allowExit && !_sessionSuspended && (!TouchpadControl.Enabled || CanPublish))
         {
-            if (_pauseShortcut.HasValue) return;
+            if (_pauseShortcut == true || _pauseShortcut == false && !MonotonicClock.IsDue(_shortcutRetryAfter)) return;
             _pauseShortcut = RegisterHotKey(_shortcutSource.Handle, PauseShortcutId, 0x4003, 0x7B);
             _pauseShortcutError = _pauseShortcut == true ? 0 : Marshal.GetLastWin32Error();
+            _shortcutRetryAfter = _pauseShortcut == false ? MonotonicClock.Deadline(2000) : 0;
             return;
         }
         if (_pauseShortcut == true) UnregisterHotKey(_shortcutSource.Handle, PauseShortcutId);
         _pauseShortcut = null;
         _pauseShortcutError = 0;
+        _shortcutRetryAfter = 0;
     }
 
     private nint OnWindowMessage(nint window, int message, nint id, nint data, ref bool handled)

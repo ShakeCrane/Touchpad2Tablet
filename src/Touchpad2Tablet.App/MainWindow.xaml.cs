@@ -253,7 +253,7 @@ public partial class MainWindow : Window
     private bool _testListening;
     private string? _checklistSignature;
     /// <summary>Snapshot of everything <see cref="UpdateActivationStatus"/> renders.</summary>
-    private (bool Active, bool MappingEnabled, int Output, string Mode, uint ForegroundPid, bool DeviceRemoved, string BackendOverride) _renderedStatus;
+    private (bool Active, bool MappingEnabled, int Output, string Mode, uint ForegroundPid, bool DeviceRemoved, string BackendOverride, bool? Shortcut, int ShortcutError) _renderedStatus;
     /// <summary>The device name on screen last, so changing device still repaints.</summary>
     private string _renderedDeviceName = string.Empty;
     private long _lastTraceLogMs;
@@ -900,6 +900,7 @@ public partial class MainWindow : Window
         // just the device connection for a brief round trip.
         if (shouldBeActive)
         {
+            if (_pendingDeactivationMs != 0) _recentCapture = null;
             Volatile.Write(ref _pendingDeactivationMs, 0);
         }
         else if (_serviceActive && _pendingDeactivationMs != 0)
@@ -915,6 +916,10 @@ public partial class MainWindow : Window
             Volatile.Write(ref _pendingDeactivationMs, MonotonicClock.Deadline(DeactivationGrace.TotalMilliseconds));
             ReleasePenNow();
             _mouseGate?.ReleasePen();
+            // Snapshot before UpdateActivationStatus unregisters the shortcut and
+            // FollowGameDisplay clears the game monitor. Ignore input during the grace period.
+            if (!_testListening && !_sessionSuspended)
+                _recentCapture = (Environment.TickCount64, SelectedDevice, BuildLiveFacts(), VirtualTabletBackend.DriverUnresponsive);
             AppLog.Write($"activation: waiting {DeactivationGrace.TotalMilliseconds:F0}ms before stopping, "
                 + "so a quick switch back does not re-attach the tablet");
             UpdateActivationStatus();
@@ -945,8 +950,6 @@ public partial class MainWindow : Window
 
             if (shouldBeActive)
                 _recentCapture = null;
-            else if (!_testListening && _serviceActive)
-                _recentCapture = (Environment.TickCount64, SelectedDevice, BuildLiveFacts(), VirtualTabletBackend.DriverUnresponsive);
             if (shouldBeActive && _effectiveBackendOverride != null)
             {
                 _effectiveBackendOverride = null;
@@ -1060,6 +1063,7 @@ public partial class MainWindow : Window
         // allocating a few strings and WPF property updates each time (about 2.7k objects per 12 minutes in
         // a heap that never needed to collect), so skip the work when nothing it shows has changed.
         var outputKind = _tablet is { IsRunning: true } ? 2 : _vmultiOutput is not null ? 1 : 0;
+        UpdatePauseShortcut();
         var current = (
             _serviceActive,
             TouchpadControl.Enabled,
@@ -1069,12 +1073,11 @@ public partial class MainWindow : Window
             _deviceRemoved,
             // A temporary fallback changes what the header should say, so it has to be part of the change check;
             // without it the header kept claiming the configured backend after a fallback.
-            _effectiveBackendOverride ?? string.Empty);
+            _effectiveBackendOverride ?? string.Empty, _pauseShortcut, _pauseShortcutError);
 
         // Putting the device into the snapshot removed the old "&& SelectedDevice is not null" guard:
         // on a machine with no pad recognised that guard disabled the short circuit for good and the window
         // rendered the whole page four times a second for as long as it was open.
-        UpdatePauseShortcut();
         _mouseGate?.SetEnabled(CanPublish && _receiver is not null && outputKind != 0
             && (_settings.SuppressNativeMouseMove || outputKind == 2));
         if (current == _renderedStatus && _renderedDeviceName == (SelectedDevice?.Name ?? string.Empty))
@@ -3430,6 +3433,11 @@ public partial class MainWindow : Window
             return;
 
         _outputFault = OutputFault.PenWrite;
+        // A failure posted by the final game frame may reach the dispatcher after focus
+        // has changed. Keep its game counters and display mapping, but correct the outcome.
+        if (_pendingDeactivationMs != 0 && _recentCapture is { } last && last.Device == SelectedDevice)
+            _recentCapture = (last.Time, last.Device,
+                last.Facts with { OutputConnected = false, OutputFailure = OutputFault.PenWrite }, last.Repair);
         if (PreferredBackend == "tablet" && _tabletRetryAtMs == 0)
             _tabletRetryAtMs = MonotonicClock.Deadline(5_000);
         _vmultiReconnectRequired = true;
@@ -4698,7 +4706,8 @@ public partial class MainWindow : Window
             var repair = VirtualTabletBackend.DriverUnresponsive;
             var previous = false;
             if (_recentCapture is { } last && Environment.TickCount64 - last.Time < 120_000
-                && last.Device == SelectedDevice && IssueDraft.CanUsePrevious(facts, last.Facts, _settings.AutomaticGameOutput))
+                && last.Device == SelectedDevice && IssueDraft.CanUsePrevious(facts, last.Facts, _settings.AutomaticGameOutput,
+                    leavingGame: _pendingDeactivationMs != 0))
             {
                 facts = last.Facts;
                 repair = last.Repair;
@@ -4891,6 +4900,7 @@ public partial class MainWindow : Window
         {
             var summary = recent.Facts;
             var hint = !summary.OutputConnected ? "上次没有连上输出设备。可在下方提交问题。"
+                : summary.PenWrites > 0 && !summary.HotkeyAvailable ? "上次已输出定位，但快捷键不可用。可从托盘暂停或恢复，回到游戏后会自动重试。"
                 : summary.PenWrites > 0 ? "上次已收到触点并输出定位。Ctrl+Alt+F12 暂停或恢复。"
                 : summary.RawReports == 0 ? "上次没有收到触点。若你已触摸，请点下方「我摸了，但没反应」。"
                 : "上次收到触摸板数据，但没有输出定位。请用单指再试一次。";

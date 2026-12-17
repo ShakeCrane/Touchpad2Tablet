@@ -34,6 +34,14 @@ public class HotkeyAvailabilityTests
     }
 
     [Fact]
+    public void OtherRegistrationErrorsAreNotClaimedToBeConflicts()
+    {
+        var finding = Assert.Single(DiagnosticAnalyzer.Analyze(Facts(false, 5)), f => f.Code == "hotkey-unavailable");
+        Assert.DoesNotContain("占用", finding.Message);
+        Assert.Contains("自动重试", finding.Message);
+    }
+
+    [Fact]
     public void NoVerdictWhenTheShortcutIsOurs()
     {
         Assert.DoesNotContain(

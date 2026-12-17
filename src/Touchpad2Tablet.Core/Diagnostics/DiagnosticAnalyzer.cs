@@ -409,9 +409,10 @@ public static class DiagnosticAnalyzer
         // A taken shortcut must be stated, otherwise the user presses F12 and nothing happens with no explanation.
         if (!facts.HotkeyAvailable)
         {
+            var reason = facts.HotkeyError == 1409 ? "被其他程序占用" : "注册失败";
             findings.Add(new(Medium, "hotkey-unavailable",
-                $"紧急暂停热键 Ctrl+Alt+F12 被别的程序占用了（系统错误码 {facts.HotkeyError}）：笔输入照常工作，"
-                + "但热键按不动。可以在托盘菜单里暂停，或关掉占用它的程序后重启Touchpad2Tablet。",
+                $"Ctrl+Alt+F12 {reason}（系统错误码 {facts.HotkeyError}）。"
+                + "可在托盘菜单里暂停或恢复定位。程序会自动重试。",
                 Actions.OpenReport));
         }
 
