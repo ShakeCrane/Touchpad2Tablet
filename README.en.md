@@ -15,7 +15,7 @@ external tablet are completely unaffected.
 
 A wireless receiver can advertise a touchpad even without a physical pad. New profiles prefer the internal I²C device and lock to the first actual contact per capture. Existing profiles retain their device selection.
 
-Fresh profiles target osu! stable, osu! lazer, INARI and Estella. Add other games once from Home. Automatic output uses the virtual tablet for lazer and the virtual pen elsewhere. Only matching windows show the indicator. Green shows the actual output, gray means paused, and yellow means waiting. **Ctrl+Alt+F12** temporarily disables mapping globally. Press it again or click Resume on Home to restore the prior mode. Drag to reposition or click to open Home. Use the tray if the shortcut is busy. Exclusive fullscreen may hide the indicator.
+Fresh profiles target osu! stable, osu! lazer, INARI and Estella. Add other games once from Home. Automatic output uses the virtual tablet for lazer and the virtual pen elsewhere. Only matching windows show the indicator. Green shows the actual output, gray means paused, and yellow means waiting. **Ctrl+Alt+F12** temporarily disables mapping globally. Press it again or click Resume on Home to restore the prior mode. Drag to reposition or click to open Home. Use the tray to pause or resume if the shortcut is busy. While a game matches or mapping is paused, the app retries registration every two seconds. Exclusive fullscreen may hide the indicator.
 
 ## Status
 

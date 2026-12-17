@@ -5,9 +5,11 @@ namespace Touchpad2Tablet.Core.Diagnostics;
 
 public static class IssueDraft
 {
-    public static bool CanUsePrevious(DiagnosticFacts current, DiagnosticFacts last, bool automatic)
+    public static bool CanUsePrevious(DiagnosticFacts current, DiagnosticFacts last, bool automatic,
+        bool leavingGame = false)
     {
-        if (current.ServiceActive || current.Capturing || current.TestListening || current.EmergencyPaused
+        if ((!leavingGame && (current.ServiceActive || current.Capturing)) || current.TestListening || current.EmergencyPaused
+            || current.OutputFailure != Input.OutputFault.None && current.OutputFailure != last.OutputFailure
             || current.DeviceRemoved || current.EnumerationRan && current.DevicesAccepted == 0
             || current.RegistrationAttempted && !current.RegistrationSucceeded
             || !string.IsNullOrEmpty(current.LastInputError) && current.LastInputError != last.LastInputError
@@ -102,6 +104,8 @@ public static class IssueDraft
         }
         if (facts.RegistrationAttempted && !facts.RegistrationSucceeded)
             body += $"RawInput error={facts.RegistrationWin32Error}\n";
+        if (!facts.HotkeyAvailable)
+            body += $"hotkeyError={facts.HotkeyError}\n";
         if (facts.Capturing)
         {
             body += $"seconds={(int)facts.CaptureSeconds} bytes={facts.ReportBytes} raw={facts.RawReports} frames={facts.FramesDecoded} empty={facts.FramesWithNoContacts} writes={facts.PenWrites}\n";
@@ -110,7 +114,15 @@ public static class IssueDraft
             if (effective == "tablet" && facts.TabletQueueDrops > 0)
                 body += $"queueDrops={facts.TabletQueueDrops}\n";
             if (facts.PenWrites > 0)
-                body += $"tip={facts.TipEnabled} monitors={facts.MonitorCount} follow={facts.FollowsGameDisplay} gate={facts.GateAvailable} suppressed={facts.GateSuppressed}\n";
+            {
+                body += $"tip={facts.TipEnabled} monitors={facts.MonitorCount}";
+                if (effective == "vmulti" && facts.DisplayRoute == "game")
+                    body += $" follow={facts.FollowsGameDisplay}";
+                body += $" gate={facts.GateAvailable}";
+                if (facts.GateAvailable && facts.GateSuppressed >= 0)
+                    body += $" suppressed={facts.GateSuppressed}";
+                body += "\n";
+            }
             if (effective == "vmulti" && facts.PenWrites > 0
                 && (facts.MonitorCount > 1 || facts.DisplayRoute == "fallback")
                 && facts.DisplayRoute is "game" or "all" or "index" or "primary" or "fallback")

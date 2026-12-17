@@ -83,7 +83,7 @@ internal partial class GameIndicator : Window
         var connected = hotkey.HasValue && (pen || tablet);
         StateLabel.Text = paused ? "暂停" : !connected ? "等待" : tablet ? "数位板" : "虚拟笔";
         Dot.Fill = paused ? Brushes.LightGray : connected ? Brushes.MediumSpringGreen : Brushes.Gold;
-        KeyLabel.Text = hotkey switch { true => "Ctrl+Alt+F12", false => "快捷键占用", _ => "点击查看" };
+        KeyLabel.Text = hotkey switch { true => "Ctrl+Alt+F12", false => "快捷键重试中", _ => "点击查看" };
         var bounds = Forms.Screen.FromHandle(game).Bounds;
         if (IsMouseCaptured || (IsVisible && _bounds == bounds)) return;
         _bounds = bounds;

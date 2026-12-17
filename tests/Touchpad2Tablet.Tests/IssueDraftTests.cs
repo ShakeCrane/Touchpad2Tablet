@@ -69,4 +69,42 @@ public class IssueDraftTests
         Assert.Equal(shared, text.Contains("display="));
         Assert.DoesNotContain("SECRET", text);
     }
+
+    [Theory]
+    [InlineData("vmulti", "game", true)]
+    [InlineData("vmulti", "index", false)]
+    [InlineData("tablet", "game", false)]
+    public void LastCaptureOnlySharesApplicableDisplayAndShortcutEvidence(string backend, string route, bool follow)
+    {
+        var last = new DiagnosticFacts
+        {
+            Capturing = true, ServiceActive = true, PenWrites = 10, OutputConnected = true,
+            EffectiveBackend = backend, OutputBackend = backend, DisplayRoute = route, FollowsGameDisplay = true,
+            HotkeyAvailable = false, HotkeyError = 1409, GateSuppressed = -1,
+            ForegroundApplication = "C:/Users/Private/unrelated.exe"
+        };
+        string Draft(DiagnosticFacts facts) => Uri.UnescapeDataString(IssueDraft.Build(
+            new Version(1, 27), 26100, 1, 2, facts, true, false, IssueDraft.Diagnosis(facts)));
+        var text = Draft(last);
+        Assert.Contains("hotkeyError=1409", text);
+        Assert.DoesNotContain("Private", text);
+        Assert.DoesNotContain("suppressed=", text);
+        Assert.Equal(follow, text.Contains("follow=True"));
+        Assert.DoesNotContain("hotkeyError=", Draft(last with { HotkeyAvailable = true }));
+        Assert.Contains("suppressed=3", Draft(last with { GateAvailable = true, GateSuppressed = 3 }));
+    }
+
+    [Fact]
+    public void GraceCanUseTheLastGameButCannotHideCurrentErrors()
+    {
+        var last = new DiagnosticFacts { Capturing = true, ServiceActive = true, OutputBackend = "vmulti",
+            HotkeyAvailable = false, HotkeyError = 1409, PenDriver = "ready" };
+        var current = last with { HotkeyAvailable = true, HotkeyError = 0 };
+        Assert.False(IssueDraft.CanUsePrevious(current, last, true));
+        Assert.True(IssueDraft.CanUsePrevious(current, last, true, leavingGame: true));
+        Assert.False(IssueDraft.CanUsePrevious(current with { OutputFailure = OutputFault.PenWrite }, last, true, leavingGame: true));
+        Assert.False(IssueDraft.CanUsePrevious(current with { DeviceRemoved = true }, last, true, leavingGame: true));
+        Assert.False(IssueDraft.CanUsePrevious(current with { TestListening = true }, last, true, leavingGame: true));
+        Assert.False(IssueDraft.CanUsePrevious(current with { LastInputError = "new" }, last, true, leavingGame: true));
+    }
 }
