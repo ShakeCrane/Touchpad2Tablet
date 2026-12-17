@@ -94,7 +94,39 @@ public class UsbIpDataPathTests
     }
 
     [Fact]
-    public async Task AnUnlinkedUrbIsCancelledAndTheTableEmpties()
+    public async Task PipelinedReadsDrainInOrderAcrossIdleIntervals()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        var token = timeout.Token;
+        var (server, client, stream) = await ConnectAsync(token);
+        await using var lifetime = server;
+        using var connection = client;
+        await ImportAsync(stream, token);
+
+        const int batch = VirtualTabletState.MaxPendingReports;
+        var submit = new byte[UsbIpSubmitHeader.Size];
+        var reply = new byte[UsbIpRetSubmitHeader.Size + TabletPenReport.Length];
+        for (ushort first = 1; first <= 256; first += batch)
+        {
+            for (ushort i = first; i < first + batch; i++)
+            {
+                WriteSubmit(submit, i, TabletPenReport.Length);
+                await stream.WriteAsync(submit, token);
+            }
+            for (ushort i = first; i < first + batch; i++)
+                server.State.Publish(i, i, true, i);
+            for (ushort i = first; i < first + batch; i++)
+            {
+                await stream.ReadExactlyAsync(reply, token);
+                Assert.Equal((uint)i, UsbIpProtocol.ReadUInt32(reply.AsSpan(4)));
+                Assert.Equal(TabletPenReport.Build(i, i, true, i), reply[UsbIpRetSubmitHeader.Size..]);
+            }
+        }
+        Assert.Equal(0, server.State.DroppedCount);
+    }
+
+    [Fact]
+    public async Task UnlinkPreservesTheNextLiftForTheReplacementRequest()
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
         var (server, client, stream) = await ConnectAsync(timeout.Token);
@@ -121,6 +153,22 @@ public class UsbIpDataPathTests
 
                 Assert.Equal(UsbIpProtocol.CommandRetUnlink, UsbIpProtocol.ReadUInt32(reply));
                 Assert.Equal(UsbIpProtocol.StatusOk, UsbIpProtocol.ReadInt32(reply.AsSpan(20)));
+
+                server.State.Publish(100, 200, false, 0, inRange: false);
+                await Task.Delay(100, timeout.Token);
+                server.State.Publish(300, 400, true, 500);
+                for (uint sequence = 13; sequence <= 14; sequence++)
+                {
+                    WriteSubmit(submit, sequence, 8);
+                    await stream.WriteAsync(submit, timeout.Token);
+                    var completion = new byte[UsbIpRetSubmitHeader.Size + 8];
+                    await stream.ReadExactlyAsync(completion, timeout.Token);
+                    Assert.Equal(sequence, UsbIpProtocol.ReadUInt32(completion.AsSpan(4)));
+                    var expected = sequence == 13
+                        ? TabletPenReport.Build(100, 200, false, 0, inRange: false)
+                        : TabletPenReport.Build(300, 400, true, 500);
+                    Assert.Equal(expected, completion[UsbIpRetSubmitHeader.Size..]);
+                }
             }
             finally
             {

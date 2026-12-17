@@ -116,15 +116,28 @@ public sealed class VirtualTabletState
     /// Waits for the next report that has not been handed to an interrupt IN URB yet. Reports
     /// published while nothing was waiting stay queued, so a burst is delivered in order.
     /// </summary>
-    public async Task<byte[]> WaitForReportAsync(CancellationToken cancellationToken)
+    public async Task<byte[]> WaitForReportAsync(CancellationToken cancellationToken) =>
+        (await WaitForTransferAsync(null, cancellationToken).ConfigureAwait(false)).Report!;
+
+    internal async ValueTask<(PendingUrb Urb, byte[]? Report)> WaitForTransferAsync(
+        UrbTracker? tracker, CancellationToken cancellationToken)
     {
         while (true)
         {
             Task signal;
             lock (_gate)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (_pending.Count > 0)
-                    return _pending.Dequeue().ToArray();
+                {
+                    // UNLINK may have removed the last request while we waited. Only dequeue
+                    // after claiming a live request, so a final lift survives cancellation.
+                    PendingUrb urb = default;
+                    if (tracker != null && !tracker.TryTakeOldest(out urb))
+                        return default;
+
+                    return (urb, _pending.Dequeue().ToArray());
+                }
 
                 signal = (_published ??= CreateSignal()).Task;
             }
