@@ -42,9 +42,9 @@ internal sealed class VMultiOutputDevice : IDisposable
     /// double-scale a 14-bit channel (0..32767 / 16383 clamps to 1), leaving the pen stuck in the lower
     /// right corner for everything past half the touchpad.
     /// </summary>
-    public void SendPen(ushort x, ushort y, bool tipDown, ushort pressure = 0)
+    public bool SendPen(ushort x, ushort y, bool tipDown, ushort pressure = 0)
     {
-        _output.SendPen(x / 32767d, y / 32767d, tipDown, pressure);
+        return _output.SendPenIfChanged(x / 32767d, y / 32767d, tipDown, pressure);
     }
 
     public void Release()
