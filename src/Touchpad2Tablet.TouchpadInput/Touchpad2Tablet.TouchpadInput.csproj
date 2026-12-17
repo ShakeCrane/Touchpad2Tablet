@@ -16,4 +16,7 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
   </PropertyGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="Touchpad2Tablet.Tests" />
+  </ItemGroup>
 </Project>

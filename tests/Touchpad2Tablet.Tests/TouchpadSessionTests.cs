@@ -64,4 +64,40 @@ public class TouchpadSessionTests
         Assert.Same(laptop, next.Active);
         Assert.Null(next.Resolve(2));
     }
+
+    [Theory]
+    [InlineData(true, "ok", 1)]
+    [InlineData(false, "ok", 0)]
+    [InlineData(true, "unsupported", 0)]
+    public void ReceiverVisibleBeforeLaptopDoesNotOverrideManualChoiceOrRealContacts(
+        bool automatic, string status, int expected)
+    {
+        external.Connection = TouchpadConnection.Receiver;
+        external.Path = "receiver";
+        external.Signature = "radio";
+        laptop.Connection = TouchpadConnection.I2C;
+        laptop.Path = "integrated";
+        laptop.DescriptorStatus = status;
+        Assert.Equal(-1, TouchpadSelection.Choose([], null, null, automatic));
+        Assert.Equal(0, TouchpadSelection.Choose([external], null, null, automatic));
+        List<TouchpadDevice> both = [external, laptop];
+        int index = TouchpadSelection.Choose(both, external.Path, external.Signature, automatic);
+        Assert.Equal(expected, index);
+        Assert.Equal(1 - expected, TouchpadSelection.Choose([laptop, external], "old-port", "radio", automatic));
+
+        var session = new TouchpadSession(both[index], automatic ? both : null);
+        Assert.True(session.Accept(external, Contact, true));
+        Assert.Same(external, session.Active);
+        Assert.False(session.Accept(laptop, Contact, true));
+    }
+
+    [Fact]
+    public void SavedDirectUsbPadSurvivesIntegratedArrival()
+    {
+        external.Connection = TouchpadConnection.Usb;
+        external.Path = "usb";
+        laptop.Connection = TouchpadConnection.I2C;
+        laptop.DescriptorStatus = "ok";
+        Assert.Equal(1, TouchpadSelection.Choose([laptop, external], "usb", null, true));
+    }
 }

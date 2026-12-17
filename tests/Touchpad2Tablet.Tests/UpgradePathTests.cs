@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using AsusTouchpad;
 using Xunit;
 
 namespace Touchpad2Tablet.Tests;
@@ -21,30 +22,23 @@ public class UpgradePathTests
         return directory!.FullName;
     }
 
-    private static string Window() => File.ReadAllText(Path.Combine(Root(), "src", "Touchpad2Tablet.App",
-        "MainWindow.xaml.cs"));
-
     private static string Settings() => File.ReadAllText(Path.Combine(Root(), "src", "Touchpad2Tablet.App",
         "SettingsTypes.cs"));
 
     [Fact]
     public void AProfileWithoutASignatureStillSelectsItsDevice()
     {
-        var source = Window();
-
-        Assert.Contains("var hasSignature = !string.IsNullOrEmpty(oldSignature);", source, StringComparison.Ordinal);
-        Assert.Contains("(!hasSignature || string.Equals(device.Signature, oldSignature", source,
-            StringComparison.Ordinal);
+        var saved = new TouchpadDevice { Path = "pad", Signature = "a" };
+        var other = new TouchpadDevice { Path = "other", Signature = "b", InputLength = 100 };
+        Assert.Equal(1, TouchpadSelection.Choose([other, saved], "PAD", null, true));
     }
 
     [Fact]
     public void ADeviceThatMovedPortIsStillFound()
     {
-        var source = Window();
-
-        // the signature survives a re-plug even when the path changes
-        Assert.Contains("selectedIndex = _devices.FindIndex(device =>\n                string.Equals(device.Signature",
-            source.Replace("\r\n", "\n"), StringComparison.Ordinal);
+        var moved = new TouchpadDevice { Path = "new", Signature = "a" };
+        var replacement = new TouchpadDevice { Path = "old", Signature = "b", InputLength = 100 };
+        Assert.Equal(1, TouchpadSelection.Choose([replacement, moved], "old", "A", false));
     }
 
     [Fact]
