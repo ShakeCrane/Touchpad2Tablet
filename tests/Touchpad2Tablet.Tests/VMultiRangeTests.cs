@@ -23,6 +23,24 @@ public class VMultiRangeTests
     private static VMultiPenOutput Open(Channel writer) =>
         new(new VMultiPenChannel("", "", "", 0, 0, 65, 10, 5, 32767, 8191), writer);
 
+    [Fact]
+    public void OnlyChangedAndSuccessfulReportsCountAsWrites()
+    {
+        var channel = new Channel();
+        using var pen = Open(channel);
+        Assert.True(pen.SendPenIfChanged(0.3, 0.4, false, 0));
+        Assert.False(pen.SendPenIfChanged(0.3, 0.4, false, 500));
+        Assert.True(pen.SendPenIfChanged(0.3, 0.4, true, 500));
+        Assert.True(pen.SendPenIfChanged(0.3, 0.4, true, 600));
+        Assert.Equal(3, channel.Reports.Count);
+        channel.Fail = true;
+        Assert.Throws<IOException>(() => pen.SendPenIfChanged(0.4, 0.4, true, 600));
+        channel.Fail = false;
+        Assert.True(pen.SendPenIfChanged(0.4, 0.4, true, 600));
+        pen.Release();
+        Assert.True(pen.SendPenIfChanged(0.4, 0.4, true, 600));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

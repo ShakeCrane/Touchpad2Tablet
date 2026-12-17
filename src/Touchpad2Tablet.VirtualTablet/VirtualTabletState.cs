@@ -1,3 +1,5 @@
+using System.Buffers.Binary;
+
 namespace Touchpad2Tablet.VirtualTablet;
 
 /// <summary>
@@ -16,18 +18,35 @@ public sealed class VirtualTabletState
     public const int MaxPendingReports = 16;
 
     private readonly object _gate = new();
-    private readonly Queue<byte[]> _pending = new();
+    // The eight-byte tablet payload can travel by value. Preserve arbitrary caller reports too.
+    private readonly record struct Report(ulong Data, byte[]? Other)
+    {
+        public static Report Copy(ReadOnlySpan<byte> bytes) => bytes.Length == sizeof(ulong)
+            ? new(BinaryPrimitives.ReadUInt64LittleEndian(bytes), null)
+            : new(0, bytes.ToArray());
+
+        public byte[] ToArray()
+        {
+            if (Other != null) return (byte[])Other.Clone();
+            var bytes = new byte[sizeof(ulong)];
+            BinaryPrimitives.WriteUInt64LittleEndian(bytes, Data);
+            return bytes;
+        }
+    }
+
+    private readonly Queue<Report> _pending = new(MaxPendingReports);
 
     /// <summary>
     /// Reports that were overtaken by newer ones because the client stopped draining. A non-zero value here means the
-    /// game was not reading, which is a different problem from "we never produced anything".
+    /// client did not drain the queue fast enough. A burst alone can also cause this.
     /// </summary>
-    public long DroppedCount { get; private set; }
+    public long DroppedCount { get { lock (_gate) return _droppedCount; } }
+    private long _droppedCount;
 
     // A pen that is not on the tablet: no tip, no pressure and out of proximity.
-    private byte[] _latest = TabletPenReport.Build(0, 0, tipDown: false, pressure: 0, inRange: false);
+    private Report _latest = Report.Copy(TabletPenReport.Build(0, 0, tipDown: false, pressure: 0, inRange: false));
     private long _version;
-    private TaskCompletionSource _published = CreateSignal();
+    private TaskCompletionSource? _published;
 
     /// <summary>Number of reports published so far, and 0 before the first one.</summary>
     public long Version
@@ -48,13 +67,17 @@ public sealed class VirtualTabletState
         get
         {
             lock (_gate)
-                return (byte[])_latest.Clone();
+                return _latest.ToArray();
         }
     }
 
     /// <summary>Builds and publishes one pen report.</summary>
-    public void Publish(ushort x, ushort y, bool tipDown, ushort pressure, bool inRange = true) =>
-        PublishReport(TabletPenReport.Build(x, y, tipDown, pressure, inRange));
+    public void Publish(ushort x, ushort y, bool tipDown, ushort pressure, bool inRange = true)
+    {
+        Span<byte> bytes = stackalloc byte[TabletPenReport.Length];
+        TabletPenReport.Fill(bytes, x, y, tipDown, pressure, inRange);
+        Enqueue(Report.Copy(bytes));
+    }
 
     /// <summary>Publishes an already built HID report, e.g. one handed over by another producer.</summary>
     public void PublishReport(ReadOnlyMemory<byte> report)
@@ -62,27 +85,31 @@ public sealed class VirtualTabletState
         if (report.IsEmpty)
             throw new ArgumentException("A HID report needs at least one byte.", nameof(report));
 
-        var copy = report.ToArray();
-        TaskCompletionSource signal;
+        Enqueue(Report.Copy(report.Span));
+    }
+
+    private void Enqueue(Report copy)
+    {
+        TaskCompletionSource? signal;
         lock (_gate)
         {
             _version++;
             _latest = copy;
-            _pending.Enqueue(copy);
-            while (_pending.Count > MaxPendingReports)
+            if (_pending.Count == MaxPendingReports)
             {
                 _pending.Dequeue();
                 // Counted, because this is the one place a sample can vanish without any other trace: the queue is
                 // unpublished, so a client that stops draining loses the oldest positions silently.
-                DroppedCount++;
+                _droppedCount++;
             }
 
+            _pending.Enqueue(copy);
             signal = _published;
-            _published = CreateSignal();
+            _published = null;
         }
 
         // Completed outside the lock so a waiting server thread can resume immediately.
-        signal.TrySetResult();
+        signal?.TrySetResult();
     }
 
     /// <summary>
@@ -97,9 +124,9 @@ public sealed class VirtualTabletState
             lock (_gate)
             {
                 if (_pending.Count > 0)
-                    return _pending.Dequeue();
+                    return _pending.Dequeue().ToArray();
 
-                signal = _published.Task;
+                signal = (_published ??= CreateSignal()).Task;
             }
 
             // Cancellation belongs to the connection: a closed socket ends the wait.

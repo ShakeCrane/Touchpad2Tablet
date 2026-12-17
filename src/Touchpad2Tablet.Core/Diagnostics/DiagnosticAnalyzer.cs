@@ -60,6 +60,8 @@ public sealed record DiagnosticFacts
     public long SlotValueMissing { get; init; }
     public long DeclaredCountMismatches { get; init; }
     public long PenWrites { get; init; }
+    public long UnchangedPenFrames { get; init; }
+    public long TabletQueueDrops { get; init; }
     public bool HasConfidenceField { get; init; }
 
     public bool SampleStale { get; init; }

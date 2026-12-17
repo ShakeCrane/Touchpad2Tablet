@@ -69,6 +69,7 @@ public partial class MainWindow : Window
     private long _declaredMismatchBase;
     private (long Handle, long Slots, long Count, long Missing) _decodeBase;
     private long _penWrites;
+    private long _unchangedPenFrames;
     private long _lastTracedReportTick;
     private readonly DispatcherTimer _statsTimer = new() { Interval = TimeSpan.FromSeconds(2) };
     private const int FrameLatencyMask = 255;
@@ -2332,6 +2333,7 @@ public partial class MainWindow : Window
         Interlocked.Exchange(ref _multiFrames, 0);
         Interlocked.Exchange(ref _emptyFrames, 0);
         Interlocked.Exchange(ref _penWrites, 0);
+        Interlocked.Exchange(ref _unchangedPenFrames, 0);
         _rawReportBase = _receiver?.RawReportCount ?? 0;
         _decodeBase = (_devices.Sum(d => d.HandleMismatchDrops), _devices.Sum(d => d.NoMatchingSlots),
             _devices.Sum(d => d.NoContactCountValue), _devices.Sum(d => d.SlotValueMissing));
@@ -2800,6 +2802,7 @@ public partial class MainWindow : Window
                     // that stop just cleared, and an old sample must not be tagged with the new session either.
                     var sampleGeneration = _lastPublished.Generation;
                     var writeStarted = Stopwatch.GetTimestamp();
+                    bool sent = true;
 
                     if (_tablet is { IsRunning: true } tablet)
                     {
@@ -2815,30 +2818,30 @@ public partial class MainWindow : Window
                             AppLog.Write($"tablet report: x={_tabletX} y={_tabletY} tip={(tipDown ? 1 : 0)} inRange=1");
                         }
 
-                        tablet.Publish(
+                        if (!tablet.Publish(
                             _tabletX,
                             _tabletY,
                             tipDown,
-                            tipDown ? PressureScale.ToTarget(_settings.PenPressure, TabletPenReport.MaxPressure) : (ushort)0);
+                            tipDown ? PressureScale.ToTarget(_settings.PenPressure, TabletPenReport.MaxPressure) : (ushort)0)) return;
                     }
                     else
                     {
                         var outX = (ushort)Math.Round(Math.Clamp(mappedForOutput.X, 0d, 1d) * 32767d);
                         var outY = (ushort)Math.Round(Math.Clamp(mappedForOutput.Y, 0d, 1d) * 32767d);
-                        output!.SendPen(outX, outY, tipDown, tipDown ? (ushort)_settings.PenPressure : (ushort)0);
+                        sent = output!.SendPen(outX, outY, tipDown, tipDown ? (ushort)_settings.PenPressure : (ushort)0);
                     }
                     lock (_frameStateLock)
                     {
                         if (_captureStopping || generation != _frameGeneration) return;
                         // Record success only after the backend accepted the sample. Never log its coordinates here.
-                        if (_firstWriteLogged == 0 && Interlocked.CompareExchange(ref _firstWriteLogged, 1, 0) == 0)
+                        if (sent && _firstWriteLogged == 0 && Interlocked.CompareExchange(ref _firstWriteLogged, 1, 0) == 0)
                         {
                             var sinceStart = _captureStartedAtUtc is { } start
                                 ? (long)Math.Max(0, (DateTimeOffset.UtcNow - start).TotalMilliseconds)
                                 : -1;
                             AppLog.Write($"output: first pen write +{sinceStart}ms backend={EffectiveBackend}");
                         }
-                        NoteSlowPenWrite(Stopwatch.GetTimestamp() - writeStarted);
+                        if (sent) NoteSlowPenWrite(Stopwatch.GetTimestamp() - writeStarted);
 
                         var sample = new PublishedSample(
                             points[0].X, points[0].Y,
@@ -2852,6 +2855,7 @@ public partial class MainWindow : Window
                         _lastPublished.Publish(sampleGeneration, sample);
                         TouchpadControl.NotifyAbsoluteOutput();
                         UpdateGate(gateMapped);
+                        // Repeated positions still prove the finger is present for the stale-contact timer.
                         var wroteAt = Environment.TickCount64;
                         var previousWrite = _lastPenWriteTick;
                         if (previousWrite != 0)
@@ -2865,7 +2869,8 @@ public partial class MainWindow : Window
                         _penHeldStale = false;
                         _staleContactNoted = false;
                         Interlocked.Increment(ref _singleFrames);
-                        Interlocked.Increment(ref _penWrites);
+                        if (sent) Interlocked.Increment(ref _penWrites);
+                        else Interlocked.Increment(ref _unchangedPenFrames);
                     }
                 }
                 else
@@ -3365,11 +3370,11 @@ public partial class MainWindow : Window
         _lastStatsFrames = frames;
         _lastStatsPenWrites = penWrites;
         AppLog.Write($"latency: frame p50={FrameLatencyPercentile(0.50)}us p95={FrameLatencyPercentile(0.95)}us");
-        // A sample the virtual tablet had to drop is the one loss no other counter shows: the game stopped reading.
+        // A queue overrun differs from intentionally skipping an unchanged pen report.
         var droppedByBackend = _tablet?.DroppedCount ?? 0;
 
         AppLog.Write($"stats: raw={rawReports} frames={frames} decoded={decoded} "
-            + $"outputDropped={droppedByBackend} "
+            + $"outputDropped={droppedByBackend} unchanged={Interlocked.Read(ref _unchangedPenFrames)} "
             + $"single={Interlocked.Read(ref _singleFrames)} multi={Interlocked.Read(ref _multiFrames)} "
             + $"empty={Interlocked.Read(ref _emptyFrames)} penWrites={penWrites} "
             + $"longestGap={_longestPenGapMs}ms slowWrites={Interlocked.Read(ref _slowPenWrites)} "
@@ -3610,6 +3615,8 @@ public partial class MainWindow : Window
             DeclaredCountMismatches = Math.Max(0,
                 devices.Sum(device => device.Frames.DeclaredCountMismatches) - _declaredMismatchBase),
             PenWrites = Interlocked.Read(ref _penWrites),
+            UnchangedPenFrames = Interlocked.Read(ref _unchangedPenFrames),
+            TabletQueueDrops = _tablet?.DroppedCount ?? 0,
             HasConfidenceField = devices.Any(device =>
                 device.Fields.Any(field => field.Page == 0x0D && field.Usage == 0x47 && field.Button)),
 

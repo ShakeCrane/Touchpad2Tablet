@@ -51,6 +51,12 @@ public static class TabletPenReport
         ushort x, ushort y, bool tipDown, ushort pressure, bool inRange = true)
     {
         var report = new byte[Length];
+        Fill(report, x, y, tipDown, pressure, inRange);
+        return report;
+    }
+
+    internal static void Fill(Span<byte> report, ushort x, ushort y, bool tipDown, ushort pressure, bool inRange)
+    {
         report[0] = ToolReport;
 
         var flags = inRange ? FlagInRange : (byte)0;
@@ -58,11 +64,9 @@ public static class TabletPenReport
             flags |= FlagTip;
         report[5] = flags;
 
-        BinaryPrimitives.WriteUInt16LittleEndian(report.AsSpan(1), Math.Min(x, MaxX));
-        BinaryPrimitives.WriteUInt16LittleEndian(report.AsSpan(3), Math.Min(y, MaxY));
+        BinaryPrimitives.WriteUInt16LittleEndian(report.Slice(1), Math.Min(x, MaxX));
+        BinaryPrimitives.WriteUInt16LittleEndian(report.Slice(3), Math.Min(y, MaxY));
         BinaryPrimitives.WriteUInt16LittleEndian(
-            report.AsSpan(6), tipDown ? Math.Min(pressure, MaxPressure) : (ushort)0);
-
-        return report;
+            report.Slice(6), tipDown ? Math.Min(pressure, MaxPressure) : (ushort)0);
     }
 }

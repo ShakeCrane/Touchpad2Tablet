@@ -281,9 +281,12 @@ internal sealed class VirtualTabletBackend : IDisposable
     }
 
     /// <summary>Publishes one frame. Coordinates are device units of the virtual tablet.</summary>
-    public void Publish(ushort x, ushort y, bool tipDown, ushort pressure)
+    public bool Publish(ushort x, ushort y, bool tipDown, ushort pressure)
     {
-        _server?.State.Publish(x, y, tipDown, pressure);
+        var server = _server;
+        if (server == null) return false;
+        server.State.Publish(x, y, tipDown, pressure);
+        return true;
     }
 
     /// <summary>

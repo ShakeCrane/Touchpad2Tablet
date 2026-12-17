@@ -152,6 +152,11 @@ public sealed class VMultiPenOutput : IDisposable
 
     /// <summary>Sends one absolute pen sample. Coordinates are normalised 0..1.</summary>
     public void SendPen(double normalizedX, double normalizedY, bool tipDown, ushort pressure,
+        sbyte tiltX = 0, sbyte tiltY = 0) =>
+        SendPenIfChanged(normalizedX, normalizedY, tipDown, pressure, tiltX, tiltY);
+
+    /// <returns>False only when the same report is already active. Write failures still throw.</returns>
+    public bool SendPenIfChanged(double normalizedX, double normalizedY, bool tipDown, ushort pressure,
         sbyte tiltX = 0, sbyte tiltY = 0)
     {
         var channel = Channel;
@@ -166,7 +171,7 @@ public sealed class VMultiPenOutput : IDisposable
             if (!tipDown) pressure = 0;
             if (_inRange && _penDown == tipDown && _lastX == x && _lastY == y &&
                 _lastPressure == pressure && _lastTiltX == tiltX && _lastTiltY == tiltY)
-                return;
+                return false;
 
             VMultiProtocol.FillPenReport(_report, x, y, true, tipDown, pressure, tiltX, tiltY, channel.DigitizerReportId);
 
@@ -181,6 +186,7 @@ public sealed class VMultiPenOutput : IDisposable
             _inRange = true;
             _penDown = tipDown;
             Interlocked.Exchange(ref _lastWriteTicks, Environment.TickCount64);
+            return true;
         }
     }
 

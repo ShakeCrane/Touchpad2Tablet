@@ -105,6 +105,10 @@ public static class IssueDraft
         if (facts.Capturing)
         {
             body += $"seconds={(int)facts.CaptureSeconds} bytes={facts.ReportBytes} raw={facts.RawReports} frames={facts.FramesDecoded} empty={facts.FramesWithNoContacts} writes={facts.PenWrites}\n";
+            if (effective == "vmulti" && facts.UnchangedPenFrames > 0)
+                body += $"unchanged={facts.UnchangedPenFrames}\n";
+            if (effective == "tablet" && facts.TabletQueueDrops > 0)
+                body += $"queueDrops={facts.TabletQueueDrops}\n";
             if (facts.PenWrites > 0)
                 body += $"tip={facts.TipEnabled} monitors={facts.MonitorCount} follow={facts.FollowsGameDisplay} gate={facts.GateAvailable} suppressed={facts.GateSuppressed}\n";
             if (effective == "vmulti" && facts.PenWrites > 0
