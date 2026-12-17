@@ -1464,6 +1464,15 @@ public partial class MainWindow : Window
     {
         if (_loading || _settings.AutomaticTouchpad == (AutoTouchpadCheck.IsChecked == true)) return;
         _settings.AutomaticTouchpad = AutoTouchpadCheck.IsChecked == true;
+        if (_deviceRemoved)
+        {
+            // RefreshDevices clears the removal flag and can adopt a receiver-only
+            // interface. Let the recovery probe check eligibility before refreshing.
+            _refreshWhenIdle = false;
+            _deviceRecoveryAfterUtc = DateTime.MinValue;
+            SaveSettings();
+            return;
+        }
         if (_settings.AutomaticTouchpad)
         {
             // Fixed mode ignores arrivals. Include devices attached since the last scan.
