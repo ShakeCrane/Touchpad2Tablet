@@ -121,4 +121,34 @@ public class ActivationPolicyTests
         Assert.False(ActivationPolicy.IsKnown("nonsense"));
         Assert.False(ActivationPolicy.IsKnown(null));
     }
+
+    [Fact]
+    public void PollingForegroundAgainstDefaultListDoesNotAllocate()
+    {
+        var rules = new List<string>(RecommendedSettings.Whitelist);
+        int Poll()
+        {
+            int hits = 0;
+            for (int i = 0; i < 10000; i++)
+                if (ActivationPolicy.ShouldActivate(ActivationPolicy.Whitelist, i % 2 == 0 ? "inari" : "editor",
+                    null, false, rules, Empty)) hits++;
+            return hits;
+        }
+        Assert.Equal(5000, Poll());
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var result = Poll();
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.Equal(5000, result);
+        Assert.Equal(0L, allocated);
+    }
+
+    [Fact]
+    public void NonIndexedRulesRetainWhitespaceAndExactPathSemantics()
+    {
+        var rules = new HashSet<string> { "  ESTELLA.Exe  ", " D:/Games/game.exe ", " .exe " };
+        Assert.True(ActivationPolicy.Matches("estella", null, rules));
+        Assert.True(ActivationPolicy.Matches("game", @"D:\games\Game.exe", rules));
+        Assert.False(ActivationPolicy.Matches("game", "D:/Elsewhere/game.exe", rules));
+        Assert.False(ActivationPolicy.Matches("", null, rules));
+    }
 }
