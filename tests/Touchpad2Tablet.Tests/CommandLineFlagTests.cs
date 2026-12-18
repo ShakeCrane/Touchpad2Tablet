@@ -45,6 +45,7 @@ public class CommandLineFlagTests
         var docs = string.Join("\n", new[]
         {
             File.ReadAllText(Path.Combine(Root(), "README.md")),
+            File.ReadAllText(Path.Combine(Root(), "docs", "GUIDE.md")),
             File.ReadAllText(Path.Combine(Root(), "docs", "QUICK-VERIFY.md")),
             File.ReadAllText(Path.Combine(Root(), "docs", "PROJECT-STATUS.md"))
         });
@@ -61,7 +62,8 @@ public class CommandLineFlagTests
         var parsed = ParsedFlags();
 
         var docs = File.ReadAllText(Path.Combine(Root(), "docs", "QUICK-VERIFY.md"))
-                   + File.ReadAllText(Path.Combine(Root(), "README.md"));
+                   + File.ReadAllText(Path.Combine(Root(), "README.md"))
+                   + File.ReadAllText(Path.Combine(Root(), "docs", "GUIDE.md"));
 
         // only the app's own switches; probe switches (tools\...) belong to other executables
         var appFlagsInDocs = Regex.Matches(docs, "(?<![\\w-])--(minimized|trace-reports|safe|probe)(?![\\w-])")

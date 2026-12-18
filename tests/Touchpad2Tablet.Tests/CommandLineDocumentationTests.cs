@@ -35,14 +35,27 @@ public class CommandLineDocumentationTests
             .ToArray();
     }
 
+    [Theory]
+    [InlineData("README.md", "GUIDE.md")]
+    [InlineData("README.en.md", "GUIDE.en.md")]
+    public void PlayersCanFindTheGuideAndReportProblemsWithoutLaunchingTheApp(string home, string guide)
+    {
+        var text = File.ReadAllText(Path.Combine(Root(), home));
+        const string template = "device-compatibility.md";
+        Assert.Contains("/docs/" + guide, text);
+        Assert.Contains("提交问题", text);
+        Assert.Contains("/issues/new?template=" + template, text);
+        Assert.True(File.Exists(Path.Combine(Root(), ".github", "ISSUE_TEMPLATE", template)));
+    }
+
     [Fact]
-    public void EveryFlagIsDocumentedInBothReadmes()
+    public void EveryFlagIsDocumentedInBothGuides()
     {
         var flags = FlagsTheProgramAccepts();
         Assert.NotEmpty(flags);
 
-        var chinese = File.ReadAllText(Path.Combine(Root(), "README.md"));
-        var english = File.ReadAllText(Path.Combine(Root(), "README.en.md"));
+        var chinese = File.ReadAllText(Path.Combine(Root(), "docs", "GUIDE.md"));
+        var english = File.ReadAllText(Path.Combine(Root(), "docs", "GUIDE.en.md"));
 
         foreach (var flag in flags)
         {
