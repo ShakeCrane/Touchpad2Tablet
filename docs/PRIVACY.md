@@ -53,4 +53,6 @@ gone. Nothing is uploaded automatically in any case.
 
 ## Submission
 
-The “Open GitHub submission page” action opens a prefilled issue form. The user must manually review the issue, attach the locally generated JSON file and submit it on GitHub. Opening the form does not upload the report.
+「开始」→「提交问题」会把精简诊断信息放入 GitHub 草稿链接。浏览器打开时会将链接中的信息发送给 GitHub。检查草稿并手动提交后，内容才会公开。无需上传本地 JSON、日志或配置。
+
+The 提交问题 button opens a GitHub draft. Opening the URL sends the included diagnostic summary to GitHub. Review it before submitting publicly. The local JSON stays on your device. You do not need to attach it, your settings or your logs.
