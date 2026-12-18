@@ -21,7 +21,7 @@ public static class RecommendedSettings
         names.Count == 4 && names[0] == "osu!.exe" && names[1] == "osu!lazer.exe"
         && names[2] == "osu-lazer.exe" && names[3] == "estella.exe";
 
-    public static string GameKey(string? process, string? path)
+    public static string GameKey(string? process, string? path, OsuEditions? editions = null)
     {
         var name = (process ?? "").Trim().ToLowerInvariant();
         if (name.EndsWith(".exe", System.StringComparison.Ordinal))
@@ -29,7 +29,7 @@ public static class RecommendedSettings
         return name switch
         {
             "osu!lazer" or "osu-lazer" => "osu-lazer",
-            "osu!" when IsLazerPath(path) => "osu-lazer",
+            "osu!" when editions?.Find(path) ?? IsLazerPath(path) => "osu-lazer",
             "osu!" when !string.IsNullOrWhiteSpace(path) => "osu-stable",
             _ => name
         };
@@ -92,20 +92,20 @@ public static class RecommendedSettings
     }
 
     public static bool NeedsVirtualPen(string? process, string? path,
-        IReadOnlyDictionary<string, string>? overrides = null)
+        IReadOnlyDictionary<string, string>? overrides = null, OsuEditions? editions = null)
     {
-        var game = GameKey(process, path);
+        var game = GameKey(process, path, editions);
         return UsesPen(game, ResolveOverride(game, path, overrides));
     }
 
     public static bool UsesPen(string game, string? route) =>
         route is null ? game != "osu-lazer" : route == "vmulti";
 
-    public static bool EntryNeedsPen(string entry, IReadOnlyDictionary<string, string>? overrides)
+    public static bool EntryNeedsPen(string entry, IReadOnlyDictionary<string, string>? overrides, OsuEditions? editions = null)
     {
         string trimmed = entry.Trim();
         int separator = Math.Max(trimmed.LastIndexOf('/'), trimmed.LastIndexOf('\\'));
-        return NeedsVirtualPen(trimmed[(separator + 1)..], trimmed, overrides);
+        return NeedsVirtualPen(trimmed[(separator + 1)..], trimmed, overrides, editions);
     }
 
     // Removing a path from the allowlist does not erase the saved output for that installation.
@@ -120,13 +120,13 @@ public static class RecommendedSettings
                 yield return key;
     }
 
-    public static DriverNeeds DriversForGames(IReadOnlyCollection<string> entries, IReadOnlyDictionary<string, string>? overrides)
+    public static DriverNeeds DriversForGames(IReadOnlyCollection<string> entries, IReadOnlyDictionary<string, string>? overrides, OsuEditions? editions = null)
     {
         bool pen = false, tablet = false;
         foreach (var entry in entries)
         {
             if (string.IsNullOrWhiteSpace(entry)) continue;
-            if (EntryNeedsPen(entry, overrides)) pen = true;
+            if (EntryNeedsPen(entry, overrides, editions)) pen = true;
             else tablet = true;
 
             // A bare osu!.exe rule activates both editions. An exact path only activates that file.
