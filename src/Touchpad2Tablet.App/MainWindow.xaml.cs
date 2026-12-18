@@ -1344,10 +1344,10 @@ public partial class MainWindow : Window
         var executable = _lastExternalForegroundApplication.ExecutablePath;
         var entry = string.IsNullOrWhiteSpace(executable)
             ? _lastExternalForegroundApplication.ProcessName + ".exe"
-            : ActivationPolicy.NormalizePath(executable);
+            : executable;
 
         AppLog.Write($"rule list: adding {(ReferenceEquals(target, _settings.WhitelistApplications) ? "whitelist" : "blacklist")} entry");
-        AddApplication(target, entry);
+        AddApplications(target, [entry]);
     }
 
     private void BrowseWhitelist_Click(object sender, RoutedEventArgs e) =>
@@ -1369,26 +1369,25 @@ public partial class MainWindow : Window
         if (dialog.ShowDialog(this) != true)
             return;
 
-        foreach (var path in dialog.FileNames)
-            AddApplication(target, path);
+        AddApplications(target, dialog.FileNames);
     }
 
-    private void AddApplication(List<string> target, string path)
+    private void AddApplications(List<string> target, IReadOnlyList<string> entries)
     {
-        var entry = ActivationPolicy.NormalizePath(path);
-        if (target.Any(existing => string.Equals(existing, entry, StringComparison.OrdinalIgnoreCase)))
+        var (added, duplicates, overflow) = ActivationPolicy.AddEntries(target, entries);
+        if (added > 0)
         {
-            FooterStatus.Text = "该程序已经在列表中。";
-            return;
+            SaveSettings();
+            UpdateApplicationLists();
+            EvaluateActivationState();
+            if (ReferenceEquals(target, _settings.WhitelistApplications))
+                GameSelector.SelectedValue = RecommendedSettings.ProfileKey(target[^1]);
         }
 
-        target.Add(entry);
-        SaveSettings();
-        UpdateApplicationLists();
-        EvaluateActivationState();
-        if (ReferenceEquals(target, _settings.WhitelistApplications))
-            GameSelector.SelectedValue = RecommendedSettings.ProfileKey(entry);
-        FooterStatus.Text = $"已添加程序：{Path.GetFileName(entry)}";
+        FooterStatus.Text = entries.Count == 1 && overflow == 0
+            ? added == 0 ? "该程序已经在列表中。" : $"已添加程序：{Path.GetFileName(target[^1])}"
+            : $"已添加 {added} 个程序。" + (duplicates > 0 ? $"跳过 {duplicates} 个重复项。" : "")
+                + (overflow > 0 ? $"列表已满，另有 {overflow} 个未添加。" : "");
     }
 
     private void RemoveWhitelist_Click(object sender, RoutedEventArgs e) =>

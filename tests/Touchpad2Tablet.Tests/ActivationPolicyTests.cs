@@ -151,4 +151,34 @@ public class ActivationPolicyTests
         Assert.False(ActivationPolicy.Matches("game", "D:/Elsewhere/game.exe", rules));
         Assert.False(ActivationPolicy.Matches("", null, rules));
     }
+
+    [Fact]
+    public void ProtectedGameWithoutAPathStaysMatchable()
+    {
+        var rules = new List<string>();
+        Assert.Equal((1, 0, 0), ActivationPolicy.AddEntries(rules, ["ProtectedGame.exe"]));
+        Assert.Equal("ProtectedGame.exe", Assert.Single(rules));
+        Assert.True(ActivationPolicy.Matches("ProtectedGame", null, rules));
+    }
+
+    [Fact]
+    public void BatchCountsDuplicatesAcrossBothPathFormatsAndNames()
+    {
+        var rules = new List<string> { "Game", "D:/A/game.exe" };
+        var counts = ActivationPolicy.AddEntries(rules,
+            ["GAME.exe", @"D:\a\GAME.exe", "D:/B/game.exe", "D:/B/./game.exe", "other.exe"]);
+        Assert.Equal((2, 3, 0), counts);
+        Assert.Equal(4, rules.Count);
+        Assert.Equal("other.exe", rules[^1]);
+    }
+
+    [Fact]
+    public void BulkAdditionRespectsTheSameLimitAsProfileReload()
+    {
+        var rules = new List<string>();
+        var limit = ActivationPolicy.MaxRuleEntries;
+        var counts = ActivationPolicy.AddEntries(rules, Enumerable.Range(0, limit + 2).Select(i => $"game{i}.exe"));
+        Assert.Equal((limit, 0, 2), counts);
+        Assert.Equal(limit, rules.Count);
+    }
 }
