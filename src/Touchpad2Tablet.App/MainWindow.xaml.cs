@@ -907,7 +907,9 @@ public partial class MainWindow : Window
             try { edition = await Task.Run(() => OsuEditions.Inspect(path)); }
             finally { _editionReaders.Release(); }
             if (_allowExit) return;
-            if (pid != 0) _editionProcesses[path] = pid;
+            // A temporarily unreadable executable must be retried when the same game regains focus.
+            if (!edition.HasValue) _editionProcesses.Remove(path);
+            else if (pid != 0) _editionProcesses[path] = pid;
             bool active = string.Equals(_foregroundApplication?.ExecutablePath, path, StringComparison.OrdinalIgnoreCase);
             var changed = _editions.Find(path) != edition;
             if (changed)
