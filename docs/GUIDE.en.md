@@ -6,7 +6,7 @@
 
 | | |
 |---|---|
-| Version | **v1.28.1** LTS (installer plus the virtual tablet backend; see the release page) |
+| Version | **v1.28.2** LTS (installer plus the virtual tablet backend; see the release page) |
 | Platform | Windows 10 / 11 x64 (verified on Windows 11 26200) |
 | Distribution | Single self-contained exe; no .NET install; no admin rights for normal use |
 | Licence | **MIT**, free and open source; third-party notices in [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md) |
@@ -88,7 +88,7 @@ which backend, which device). There are five pages:
 | Page | What it holds |
 |---|---|
 | Start | activation modes, input check and a prefilled GitHub issue draft |
-| Games | lists and per-game output overrides. Fresh profiles use the virtual pen except for osu! lazer, which uses the virtual tablet |
+| Games | lists and per-game output overrides. Automatic mode selects the virtual tablet for osu! lazer and for Estella with its built-in tablet enabled. Other games default to the virtual pen |
 | Feel | mapping area with live preview, alignment presets, click behaviour, pen pressure |
 | Advanced | backend choice, activation rules, native-mouse filter, hotkey, autostart |
 | Diagnostics | touch canvas, check results, and the JSON report |
