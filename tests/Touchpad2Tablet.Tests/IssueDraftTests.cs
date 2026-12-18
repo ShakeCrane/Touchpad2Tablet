@@ -7,6 +7,24 @@ namespace Touchpad2Tablet.Tests;
 
 public class IssueDraftTests
 {
+    [Fact]
+    public void SharedDriverOnlyReportsActivitySinceTheLastGameSwitch()
+    {
+        var first = new DiagnosticFacts { Game = "osu-stable", CaptureSeconds = 22, RawReports = 21,
+            FramesDecoded = 20, PenWrites = 18, GateSuppressed = 3, GateAtPen = -1, TabletQueueDrops = 2 };
+        var next = first with { Game = "estella", CaptureSeconds = 25, RawReports = 23 };
+        var report = next.SinceGameSwitch(first);
+        Assert.Equal("estella", report.Game);
+        Assert.Equal(3, report.CaptureSeconds);
+        Assert.Equal(2, report.RawReports);
+        Assert.Equal(0, report.FramesDecoded);
+        Assert.Equal(0, report.PenWrites);
+        Assert.Equal(0, report.GateSuppressed);
+        Assert.Equal(-1, report.GateAtPen);
+        Assert.Equal(0, report.TabletQueueDrops);
+        Assert.Equal(1, (next with { PenWrites = 19 }).SinceGameSwitch(first).PenWrites);
+    }
+
     [Theory]
     [InlineData("missing", "pen-missing")]
     [InlineData("conflict", "pen-conflict")]

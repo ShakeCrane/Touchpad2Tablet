@@ -206,6 +206,8 @@ public partial class MainWindow : Window
 
     /// <summary>The backend actually in use: the configured one unless a temporary override is in effect.</summary>
     private string _activeGame = "";
+    private uint? _activeGamePid;
+    private DiagnosticFacts? _gameBaseline;
     private bool _activeOverride;
     private volatile bool _gameUsesPen;
     private bool? _penReady;
@@ -985,8 +987,14 @@ public partial class MainWindow : Window
             _activeOverride = foreground.Override != null;
         var gameUsesPen = shouldBeActive && _settings.AutomaticGameOutput && foreground.UsesPen;
         var routeChanged = gameUsesPen != _gameUsesPen;
-        if (shouldBeActive && _serviceActive && _activeGame != game && !routeChanged)
-            _activeGame = "other"; // counters span more than one game on this uninterrupted connection
+        if (shouldBeActive && _serviceActive && !routeChanged &&
+            (_activeGame != game || _activeGamePid != _foregroundApplication?.ProcessId))
+        {
+            // Keep the driver connected. Only diagnostics start over for the new game.
+            _gameBaseline = CaptureTotals();
+            _activeGame = game;
+        }
+        if (shouldBeActive) _activeGamePid = _foregroundApplication?.ProcessId;
         if (routeChanged && shouldBeActive && _serviceActive)
             StopCapture();
 
@@ -2359,6 +2367,7 @@ public partial class MainWindow : Window
         if (SelectedDevice is not { } device)
             return;
 
+        _gameBaseline = null;
         Interlocked.Exchange(ref _frameCount, 0);
         Interlocked.Exchange(ref _singleFrames, 0);
         Interlocked.Exchange(ref _multiFrames, 0);
@@ -3575,6 +3584,12 @@ public partial class MainWindow : Window
 
     /// <summary>Flattens the live state for the analyzer; the rules themselves live in Core and are tested.</summary>
     private DiagnosticFacts BuildLiveFacts(bool sampleStale = false)
+    {
+        var totals = CaptureTotals(sampleStale);
+        return _gameBaseline == null ? totals : totals.SinceGameSwitch(_gameBaseline);
+    }
+
+    private DiagnosticFacts CaptureTotals(bool sampleStale = false)
     {
         var devices = _devices;
         RejectedTouchpad[] rejected;

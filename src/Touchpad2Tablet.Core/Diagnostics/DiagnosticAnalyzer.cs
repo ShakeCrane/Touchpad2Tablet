@@ -10,6 +10,27 @@ namespace Touchpad2Tablet.Core.Diagnostics;
 /// </summary>
 public sealed record DiagnosticFacts
 {
+    // Both snapshots are absolute totals from the same open receiver.
+    public DiagnosticFacts SinceGameSwitch(DiagnosticFacts start) => this with
+    {
+        CaptureSeconds = Math.Max(0, CaptureSeconds - start.CaptureSeconds),
+        RawReports = Math.Max(0, RawReports - start.RawReports),
+        FramesDecoded = Math.Max(0, FramesDecoded - start.FramesDecoded),
+        FramesWithNoContacts = Math.Max(0, FramesWithNoContacts - start.FramesWithNoContacts),
+        HandleMismatchDrops = Math.Max(0, HandleMismatchDrops - start.HandleMismatchDrops),
+        NoMatchingSlots = Math.Max(0, NoMatchingSlots - start.NoMatchingSlots),
+        NoContactCountValue = Math.Max(0, NoContactCountValue - start.NoContactCountValue),
+        SlotValueMissing = Math.Max(0, SlotValueMissing - start.SlotValueMissing),
+        DeclaredCountMismatches = Math.Max(0, DeclaredCountMismatches - start.DeclaredCountMismatches),
+        PenWrites = Math.Max(0, PenWrites - start.PenWrites),
+        UnchangedPenFrames = Math.Max(0, UnchangedPenFrames - start.UnchangedPenFrames),
+        TabletQueueDrops = Math.Max(0, TabletQueueDrops - start.TabletQueueDrops),
+        GateSuppressed = GateSuppressed < 0 ? -1 : Math.Max(0, GateSuppressed - Math.Max(0, start.GateSuppressed)),
+        GateAwayFromPen = GateAwayFromPen < 0 ? -1 : Math.Max(0, GateAwayFromPen - Math.Max(0, start.GateAwayFromPen)),
+        GatePromotedButtons = GatePromotedButtons < 0 ? -1 : Math.Max(0, GatePromotedButtons - Math.Max(0, start.GatePromotedButtons)),
+        GateAtPen = GateAtPen < 0 ? -1 : Math.Max(0, GateAtPen - Math.Max(0, start.GateAtPen))
+    };
+
     public string Game { get; init; } = "";
     public string Route { get; init; } = "";
     public Input.OutputFault OutputFailure { get; init; }
