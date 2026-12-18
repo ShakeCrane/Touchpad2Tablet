@@ -47,7 +47,7 @@ public class GameRoutingTests
     }
 
     [Fact]
-    public void RepeatedExactPathPollingAndDriverAdviceDoNotAllocate()
+    public async Task RepeatedExactPathPollingAndDriverAdviceDoNotAllocate()
     {
         var paths = Enumerable.Range(1, 40).Select(i => $"D:/Games/{i}/Game.exe").ToList();
         var rules = new GameRouting(paths, [],
@@ -60,11 +60,8 @@ public class GameRoutingTests
                     hits++;
             return hits;
         }
-        Assert.Equal(10000, Poll());
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        var hits = Poll();
-        var bytes = GC.GetAllocatedBytesForCurrentThread() - before;
-        Assert.Equal(10000, hits);
-        Assert.Equal(0L, bytes);
+        int result = 0;
+        await AllocationCheck.AssertSteadyStateAsync(() => result = Poll());
+        Assert.Equal(10000, result);
     }
 }
