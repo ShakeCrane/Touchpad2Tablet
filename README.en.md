@@ -24,6 +24,8 @@ Play rhythm games with your laptop touchpad. Touch a spot on the pad to aim at t
 2. Open your game. Aim with your finger and tap with the keyboard. osu! stable, INARI and Estella default to the virtual pen. osu! lazer defaults to the virtual tablet. Add other games under 游戏名单.
 3. Press **Ctrl + Alt + F12** to pause or resume. A grey dot means paused. Click the indicator to open the app. Exclusive fullscreen can hide it.
 
+**Estella** — If the game shows touch feedback but the mouse takes over aiming, enable the built-in tablet in Estella. In v1.28.1, choose 游戏名单 → Estella → 虚拟数位板 in T2T. You can leave raw mouse input enabled. The LTS branch detects the game setting automatically when you switch back.
+
 ## 1.28 LTS scope
 
 Core input and mapping behaviour is stable. Maintenance is limited to compatibility adjustments for specific games, devices or system environments. Defaults for unaffected players should stay the same.
