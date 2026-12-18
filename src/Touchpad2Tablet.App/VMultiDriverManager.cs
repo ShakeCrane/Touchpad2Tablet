@@ -185,11 +185,10 @@ internal static class VMultiDriverManager
         }
 
         await Task.Delay(1200, cancellationToken).ConfigureAwait(false);
-        var ready = VMultiOutputDevice.TryOpen(out var output, out var detail);
-        output?.Dispose();
-        return ready
-            ? new VMultiDriverInstallResult(null, "VMulti 驱动安装成功，虚拟 HID 控制通道已就绪。")
-            : new VMultiDriverInstallResult(new(true, SetupProblem.Reboot), "安装程序已完成，但 Windows 尚未提供可打开的 VMulti 控制通道。可能需要重启 Windows 后再刷新驱动状态。 " + detail);
+        var after = GetStatus();
+        var failure = DriverSetup.VerifyPen(after.IsReady, after.IsInstalled, after.HasServiceConflict);
+        return new VMultiDriverInstallResult(failure,
+            failure?.Advice ?? "VMulti 驱动安装成功，虚拟 HID 控制通道已就绪。");
     }
 
     // Verification on a clean runner stops here, before any device installation or elevation.

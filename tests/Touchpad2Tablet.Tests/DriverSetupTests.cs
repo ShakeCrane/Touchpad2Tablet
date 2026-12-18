@@ -9,6 +9,21 @@ namespace Touchpad2Tablet.Tests;
 public class DriverSetupTests
 {
     [Theory]
+    [InlineData(false, false, 20004, SetupProblem.Installer)]
+    [InlineData(true, false, 20005, SetupProblem.Reboot)]
+    [InlineData(false, true, 13, SetupProblem.Conflict)]
+    public void RecheckAfterSuccessfulDevconPreservesTheActualPenState(
+        bool installed, bool conflict, int code, SetupProblem problem)
+    {
+        Assert.Null(DriverSetup.VerifyPen(true, true, false));
+        var failure = DriverSetup.VerifyPen(false, installed, conflict);
+        Assert.Equal(code, failure!.PenResultCode);
+        var restored = DriverSetup.FromArguments([$"--setup-result={code}"]);
+        Assert.Equal(problem, restored!.Problem);
+        if (!conflict) Assert.Equal(!installed, restored.CanRetryPen);
+    }
+
+    [Theory]
     [InlineData(12029, SetupProblem.Download)]
     [InlineData(12057, SetupProblem.Verification)]
     [InlineData(3010, SetupProblem.Reboot)]
