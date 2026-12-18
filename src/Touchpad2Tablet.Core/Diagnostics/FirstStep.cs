@@ -33,7 +33,7 @@ public static class FirstStep
     /// backend that works for them. When the difference cannot be seen, the answer is "not stable": a missing hint is
     /// much cheaper than a wrong instruction.
     /// </summary>
-    public static bool IsStable(string? processName, string? executablePath = null)
+    public static bool IsStable(string? processName, string? executablePath = null, Input.OsuEditions? editions = null)
     {
         if (string.IsNullOrWhiteSpace(processName))
             return false;
@@ -47,8 +47,7 @@ public static class FirstStep
         if (string.IsNullOrWhiteSpace(executablePath))
             return false;
 
-        // Lazer installs into a folder whose name says so ("lazer" / "osulazer"); stable lives in "osu!\osu!.exe".
-        return !Input.RecommendedSettings.IsLazerPath(executablePath);
+        return !(editions?.Find(executablePath) ?? Input.RecommendedSettings.IsLazerPath(executablePath));
     }
 
     public static FirstStepAdvice Choose(
@@ -66,7 +65,7 @@ public static class FirstStep
         string? foregroundPath = null,
         bool modeAllowsActivation = true,
         string? activationModeLabel = null,
-        bool outputLive = true)
+        bool outputLive = true, Input.OsuEditions? editions = null)
     {
         // A detached pad outranks everything else: the rest of the advice assumes a pad that can report.
         if (deviceRemoved)
@@ -79,7 +78,7 @@ public static class FirstStep
         // osu!stable cannot see the virtual tablet at all (it has no tablet support), and lazer is the only reason
         // that backend exists. Telling a stable player "it is working" is the worst possible answer, because the
         // program says so while the game does nothing.
-        if (backendIsTablet && foregroundApplication is { } game && IsStable(game, foregroundPath))
+        if (backendIsTablet && foregroundApplication is { } game && IsStable(game, foregroundPath, editions))
         {
             return new FirstStepAdvice(
                 "前台是 osu!stable，它不认虚拟数位板：现在笔有输出，但 stable 收不到。请到「高级设置」把输出方式选成"

@@ -42,6 +42,37 @@ public class RecommendedSettingsTests
         Assert.Equal(!stable, RecommendedSettings.NeedsVirtualPen("osu!", path, routes));
     }
 
+    [Theory]
+    [InlineData("D:/Portable/current/osu!.exe", "osu!(lazer)", "osu!.dll", false)]
+    [InlineData("D:/lazer/osu!.exe", "osu!", "osu!.exe", true)]
+    public void ProductMetadataOverridesFolderHintsButNeverPlayerChoices(
+        string path, string product, string original, bool stable)
+    {
+        var editions = new OsuEditions();
+        Assert.NotEqual(stable, RecommendedSettings.EntryNeedsPen(path, null, editions));
+        editions.Remember(path.ToUpperInvariant(), OsuEditions.Identify(product, original));
+        Assert.Equal(stable, RecommendedSettings.EntryNeedsPen(path, null, editions));
+        Assert.Equal(stable, RecommendedSettings.NeedsVirtualPen("osu!", path, null, editions));
+        Assert.Equal(stable, Touchpad2Tablet.Core.Diagnostics.FirstStep.IsStable("osu!", path, editions));
+        Assert.Equal(new DriverNeeds(stable, !stable), RecommendedSettings.DriversForGames([path], null, editions));
+        var routes = new Dictionary<string, string> { [RecommendedSettings.ProfileKey(path)] = stable ? "tablet" : "vmulti" };
+        Assert.Equal(!stable, RecommendedSettings.EntryNeedsPen(path, routes, editions));
+        Assert.Equal("other", RecommendedSettings.GameKey("other", path, editions));
+        editions.Remember(path, null);
+        Assert.NotEqual(stable, RecommendedSettings.EntryNeedsPen(path, null, editions));
+    }
+
+    [Fact]
+    public void MetadataChecksOnlyTargetLocalOsuExecutables()
+    {
+        Assert.Null(OsuEditions.Identify("osu!", "unknown.dll"));
+        Assert.Null(OsuEditions.Identify("not osu!(lazer)", "osu!.dll"));
+        Assert.False(OsuEditions.CanInspect("//server/share/osu!.exe"));
+        Assert.False(OsuEditions.CanInspect("osu!.exe"));
+        Assert.False(OsuEditions.CanInspect("D:/Game/Estella.exe"));
+        Assert.True(OsuEditions.CanInspect("D:/Portable/OSU!.EXE"));
+    }
+
     [Fact]
     public void DriverAdviceUsesTheActualRoutingRulesForPathsAndGames()
     {

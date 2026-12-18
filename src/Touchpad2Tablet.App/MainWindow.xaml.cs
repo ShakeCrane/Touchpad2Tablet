@@ -755,6 +755,12 @@ public partial class MainWindow : Window
     private void ActivationTimer_Tick(object? sender, EventArgs e)
     {
         var foreground = ForegroundApplicationDetector.GetCurrent(out var isOwnProcess);
+        if (foreground is { ExecutablePath: { } path }
+            && (foreground.ProcessId != _foregroundApplication?.ProcessId || path != _foregroundApplication.ExecutablePath))
+        {
+            _ = InspectEditionAsync(path, foreground.ProcessId);
+            _editionDeadline = _editionProbes.Contains(path) ? MonotonicClock.Deadline(250) : 0;
+        }
         _foregroundIsSelf = isOwnProcess;
         _foregroundApplication = isOwnProcess ? null : foreground;
         if (foreground is not null)
@@ -882,8 +888,48 @@ public partial class MainWindow : Window
         if (current is not null) _lastGameDisplay = current;
     }
 
+    private readonly SemaphoreSlim _editionReaders = new(2);
+    private long _editionDeadline;
+    private readonly OsuEditions _editions = new();
+    private readonly HashSet<string> _editionProbes = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, uint> _editionProcesses = new(StringComparer.OrdinalIgnoreCase);
+
+    private async Task InspectEditionAsync(string path, uint pid = 0)
+    {
+        if (!OsuEditions.CanInspect(path) || (_editionProcesses.TryGetValue(path, out var seen)
+            && (pid == 0 || seen == pid)) || !_editionProbes.Add(path)) return;
+        try
+        {
+            // Yield even for cached files so the foreground and settings change finishes first.
+            await Task.Yield();
+            await _editionReaders.WaitAsync();
+            bool? edition;
+            try { edition = await Task.Run(() => OsuEditions.Inspect(path)); }
+            finally { _editionReaders.Release(); }
+            if (_allowExit) return;
+            if (pid != 0) _editionProcesses[path] = pid;
+            bool active = string.Equals(_foregroundApplication?.ExecutablePath, path, StringComparison.OrdinalIgnoreCase);
+            if (active) _editionDeadline = 0;
+            if (_editions.Find(path) == edition)
+            {
+                if (active) EvaluateActivationState();
+                return;
+            }
+            _editions.Remember(path, edition);
+            if (GameSelector.IsLoaded) SyncGameOutput();
+            EvaluateActivationState();
+            UpdateLiveHint();
+            UpdateChecklist(force: true);
+        }
+        catch (Exception ex)
+        {
+            AppLog.Write("edition detection: " + LogSafeException.Describe(ex));
+        }
+        finally { _editionProbes.Remove(path); }
+    }
+
     private bool GameNeedsPen() => RecommendedSettings.NeedsVirtualPen(
-        _foregroundApplication?.ProcessName, _foregroundApplication?.ExecutablePath, _settings.GameOutputs);
+        _foregroundApplication?.ProcessName, _foregroundApplication?.ExecutablePath, _settings.GameOutputs, _editions);
 
     private void EvaluateActivationState()
     {
@@ -894,6 +940,13 @@ public partial class MainWindow : Window
             _foregroundIsSelf,
             _settings.WhitelistApplications,
             _settings.BlacklistApplications);
+
+        // Avoid starting the wrong driver on the first tick of a portable install.
+        // A slow metadata read must never prevent activation beyond one watchdog interval.
+        if (shouldBeActive && !_serviceActive && _settings.AutomaticGameOutput
+            && _editionDeadline != 0 && !MonotonicClock.IsDue(_editionDeadline)
+            && _foregroundApplication?.ExecutablePath is { } path && _editionProbes.Contains(path))
+            return;
 
         // A quick alt-tab used to detach the virtual tablet at once, and re-attaching it costs up to eight seconds
         // while lazer's Tablet section flickers to "No tablet detected". Release input immediately and keep
@@ -928,7 +981,7 @@ public partial class MainWindow : Window
 
         FollowGameDisplay(shouldBeActive);
         var game = shouldBeActive
-            ? RecommendedSettings.GameKey(_foregroundApplication?.ProcessName, _foregroundApplication?.ExecutablePath) : "";
+            ? RecommendedSettings.GameKey(_foregroundApplication?.ProcessName, _foregroundApplication?.ExecutablePath, _editions) : "";
         var route = shouldBeActive ? RecommendedSettings.ResolveOverride(game,
             _foregroundApplication?.ExecutablePath, _settings.GameOutputs) : null;
         if (shouldBeActive)
@@ -1248,6 +1301,7 @@ public partial class MainWindow : Window
 
     private void UpdateApplicationLists()
     {
+        foreach (var entry in _settings.WhitelistApplications) _ = InspectEditionAsync(entry.Trim());
         WhitelistListBox.ItemsSource = null;
         WhitelistListBox.ItemsSource = _settings.WhitelistApplications;
         if (GameSelector.IsLoaded) Games_Loaded(this, new RoutedEventArgs());
@@ -3110,7 +3164,7 @@ public partial class MainWindow : Window
             // The same rule the first-step card uses. It used to compare the process name against "osu!.exe", but
             // ProcessName has no extension, so the red dot could never appear - a fact that is always false.
             ForegroundIsStable = FirstStep.IsStable(_foregroundApplication?.ProcessName,
-                _foregroundApplication?.ExecutablePath),
+                _foregroundApplication?.ExecutablePath, _editions),
             DriverInstalled = !(VirtualTabletBackend.ClientPath is null || VirtualTabletBackend.DriverUnresponsive),
             TabletRunning = _tablet is { IsRunning: true },
             VMultiConnected = _vmultiOutput is not null,
@@ -4383,7 +4437,7 @@ public partial class MainWindow : Window
 
     private DriverNeeds? WaitingDriverNeeds => _settings.AutomaticGameOutput && !_serviceActive
         && _settings.ActivationMode == ActivationPolicy.Whitelist
-            ? RecommendedSettings.DriversForGames(_settings.WhitelistApplications, _settings.GameOutputs)
+            ? RecommendedSettings.DriversForGames(_settings.WhitelistApplications, _settings.GameOutputs, _editions)
             : null;
 
     private bool AlsoPreparePen => _penReady == false
@@ -4640,7 +4694,7 @@ public partial class MainWindow : Window
         {
             var key = choice.Key;
             var game = ActivationPolicy.LooksLikePath(key)
-                ? RecommendedSettings.GameKey(Path.GetFileName(key), key) : key;
+                ? RecommendedSettings.GameKey(Path.GetFileName(key), key, _editions) : key;
             var parent = game == key ? null : RecommendedSettings.ResolveOverride(game, null, _settings.GameOutputs);
             var pen = RecommendedSettings.UsesPen(game, parent);
             GameAuto.Content = (parent == null ? "推荐 · " : "继承 · ") + (pen ? "虚拟笔" : "虚拟数位板");
@@ -4937,6 +4991,7 @@ public partial class MainWindow : Window
         capturing: _serviceActive && _receiver is not null,
         outputLive: _tablet is { IsRunning: true } || _vmultiOutput is not null,
         foregroundApplication: (_settings.AutomaticGameOutput ? _foregroundApplication : _foregroundApplication ?? _lastExternalForegroundApplication)?.ProcessName,
+        editions: _editions,
         foregroundPath: (_foregroundApplication ?? _lastExternalForegroundApplication)?.ExecutablePath,
         modeAllowsActivation: ActivationPolicy.Normalize(_settings.ActivationMode) is not ("AlwaysOff" or "Blacklist"),
         activationModeLabel: DescribeActivationMode(),
