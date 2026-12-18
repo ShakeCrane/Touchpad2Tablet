@@ -2,9 +2,9 @@
 
 Play rhythm games with your laptop touchpad. Touch a spot on the pad to aim at the corresponding spot on screen. Switch back to the desktop to use your touchpad as usual.
 
-**v1.28.1** LTS · Windows 10 / 11 x64 · Windows Precision Touchpad · [中文](README.md)
+**v1.28.2** LTS · Windows 10 / 11 x64 · Windows Precision Touchpad · [中文](README.md)
 
-[**Download the installer**](https://github.com/ShakeCrane/Touchpad2Tablet/releases/download/v1.28.1/Touchpad2Tablet-v1.28.1-setup.exe) · [Portable ZIP and checksums](https://github.com/ShakeCrane/Touchpad2Tablet/releases/tag/v1.28.1) · [User guide](https://github.com/ShakeCrane/Touchpad2Tablet/blob/release/1.28-lts/docs/GUIDE.en.md)
+[**Download the installer**](https://github.com/ShakeCrane/Touchpad2Tablet/releases/download/v1.28.2/Touchpad2Tablet-v1.28.2-setup.exe) · [Portable ZIP and checksums](https://github.com/ShakeCrane/Touchpad2Tablet/releases/tag/v1.28.2) · [User guide](https://github.com/ShakeCrane/Touchpad2Tablet/blob/release/1.28-lts/docs/GUIDE.en.md)
 
 ## Something went wrong? Open an issue
 
@@ -21,10 +21,10 @@ Play rhythm games with your laptop touchpad. Touch a spot on the pad to aim at t
 ## Getting started
 
 1. Run the installer with automatic driver setup selected. Windows may request permission to install drivers.
-2. Open your game. Aim with your finger and tap with the keyboard. osu! stable, INARI and Estella default to the virtual pen. osu! lazer defaults to the virtual tablet. Add other games under 游戏名单.
+2. Open your game. Aim with your finger and tap with the keyboard. osu! stable and INARI default to the virtual pen. osu! lazer defaults to the virtual tablet. Add other games under 游戏名单.
 3. Press **Ctrl + Alt + F12** to pause or resume. A grey dot means paused. Click the indicator to open the app. Exclusive fullscreen can hide it.
 
-**Estella** — If the game shows touch feedback but the mouse takes over aiming, enable the built-in tablet in Estella. In v1.28.1, choose 游戏名单 → Estella → 虚拟数位板 in T2T. You can leave raw mouse input enabled. The LTS branch detects the game setting automatically when you switch back.
+**Estella** — If the game shows touch feedback but the mouse takes over aiming, enable the built-in tablet in Estella. Switch back to the game and T2T will select the virtual tablet automatically. You can leave raw mouse input enabled. If you forced the virtual pen, restore the recommended mode for Estella under 游戏名单.
 
 ## 1.28 LTS scope
 

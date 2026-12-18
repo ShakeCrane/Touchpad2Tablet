@@ -2,9 +2,9 @@
 
 用笔记本触摸板玩音游。手指落在触摸板的哪个位置，光标就落在屏幕对应的位置。切回桌面，触摸板恢复日常操作。
 
-**v1.28.1** LTS · Windows 10 / 11 x64 · Windows 精密触摸板 · [English](README.en.md)
+**v1.28.2** LTS · Windows 10 / 11 x64 · Windows 精密触摸板 · [English](README.en.md)
 
-[**下载安装程序**](https://github.com/ShakeCrane/Touchpad2Tablet/releases/download/v1.28.1/Touchpad2Tablet-v1.28.1-setup.exe)　[便携版与校验值](https://github.com/ShakeCrane/Touchpad2Tablet/releases/tag/v1.28.1)　[使用手册](https://github.com/ShakeCrane/Touchpad2Tablet/blob/release/1.28-lts/docs/GUIDE.md)
+[**下载安装程序**](https://github.com/ShakeCrane/Touchpad2Tablet/releases/download/v1.28.2/Touchpad2Tablet-v1.28.2-setup.exe)　[便携版与校验值](https://github.com/ShakeCrane/Touchpad2Tablet/releases/tag/v1.28.2)　[使用手册](https://github.com/ShakeCrane/Touchpad2Tablet/blob/release/1.28-lts/docs/GUIDE.md)
 
 ## 遇到问题？欢迎提 Issue
 
@@ -21,12 +21,12 @@
 ## 第一次使用
 
 1. 运行安装程序，保留「自动准备游戏驱动」。需要安装驱动时，Windows 会请求授权。
-2. 打开游戏，用手指定位、键盘击打。默认 osu! stable、INARI 和 Estella 使用虚拟笔，osu! lazer 使用虚拟数位板。其他游戏可在「游戏名单」添加。
+2. 打开游戏，用手指定位、键盘击打。默认 osu! stable 和 INARI 使用虚拟笔，osu! lazer 使用虚拟数位板。其他游戏可在「游戏名单」添加。
 3. 游戏中按 **Ctrl + Alt + F12** 暂停，再按一次恢复。灰点表示暂停，点击悬浮标识可打开主页。独占全屏时标识可能被遮挡。
 
 默认设置适合直接开始。想恢复默认推荐时，点「应用推荐设置」。需要微调时，在「开始」找「工作时机」，在「手感」找「映射区域」，在「高级设置」找「笔输出行为」。
 
-**Estella 有触点但瞄准被鼠标抢走？** 在游戏里开启内置数位板。使用 v1.28.1 时，再到 T2T「游戏名单」→ Estella 选择「虚拟数位板」。原始鼠标输入可以保留。维护分支已支持切回游戏时自动识别该开关。
+**Estella 有触点但瞄准被鼠标抢走？** 在游戏里开启内置数位板。切回游戏时，T2T 会自动选择虚拟数位板。原始鼠标输入可以保留。若之前手动指定了虚拟笔，请在「游戏名单」中将 Estella 改回推荐模式。
 
 ## 1.28 LTS 支持范围
 
