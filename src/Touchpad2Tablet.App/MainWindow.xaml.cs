@@ -4664,17 +4664,13 @@ public partial class MainWindow : Window
             ["estella"] = new("estella", "Estella", "Estella"),
             ["inari"] = new("inari", "INARI", "INARI")
         };
-        var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         var entries = _settings.WhitelistApplications;
-        foreach (var entry in entries.Concat(RecommendedSettings.RememberedPaths(entries, _settings.GameOutputs)))
+        var profiles = entries.Concat(RecommendedSettings.RememberedPaths(entries, _settings.GameOutputs))
+            .DistinctBy(RecommendedSettings.ProfileKey);
+        foreach (var (entry, label) in GameLabels.ForEntries(profiles))
         {
             var key = RecommendedSettings.ProfileKey(entry);
             if (string.IsNullOrEmpty(key) || choices.ContainsKey(key)) continue;
-            var label = Path.GetFileNameWithoutExtension(entry);
-            if (ActivationPolicy.LooksLikePath(entry))
-                label += " · " + Path.GetFileName(Path.GetDirectoryName(entry));
-            counts[label] = counts.GetValueOrDefault(label) + 1;
-            if (counts[label] > 1) label = $"#{counts[label]}  {label}";
             choices.Add(key, new(key, label, entry));
         }
         GameSelector.ItemsSource = choices.Values;
