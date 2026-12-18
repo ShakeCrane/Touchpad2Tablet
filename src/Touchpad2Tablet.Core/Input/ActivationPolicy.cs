@@ -8,6 +8,18 @@ namespace Touchpad2Tablet.Core.Input;
 /// </summary>
 public static class ActivationPolicy
 {
+    public enum Transition { Evaluate, Wait, Release }
+
+    /// <summary>Release once when focus leaves or the next game's edition is pending.
+    /// A quick return keeps the driver attached, but must not send input until routing is known.</summary>
+    public static Transition Next(bool matches, bool active, bool awaitingEdition, bool pendingStop, bool graceExpired)
+    {
+        if (matches && !awaitingEdition) return Transition.Evaluate;
+        if (!active) return matches ? Transition.Wait : Transition.Evaluate;
+        if (!pendingStop) return Transition.Release;
+        return !matches && graceExpired ? Transition.Evaluate : Transition.Wait;
+    }
+
     public const string AlwaysOn = "AlwaysOn";
     public const string Whitelist = "Whitelist";
     public const string Blacklist = "Blacklist";

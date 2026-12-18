@@ -909,15 +909,16 @@ public partial class MainWindow : Window
             if (_allowExit) return;
             if (pid != 0) _editionProcesses[path] = pid;
             bool active = string.Equals(_foregroundApplication?.ExecutablePath, path, StringComparison.OrdinalIgnoreCase);
-            if (active) _editionDeadline = 0;
-            if (_editions.Find(path) == edition)
+            var changed = _editions.Find(path) != edition;
+            if (changed) _editions.Remember(path, edition);
+            if (active)
             {
-                if (active) EvaluateActivationState();
-                return;
+                _editionDeadline = 0;
+                // A foreground event may still be queued behind the file read.
+                ActivationTimer_Tick(this, EventArgs.Empty);
             }
-            _editions.Remember(path, edition);
+            if (!changed) return;
             if (GameSelector.IsLoaded) SyncGameOutput();
-            EvaluateActivationState();
             UpdateLiveHint();
             UpdateChecklist(force: true);
         }
@@ -943,28 +944,20 @@ public partial class MainWindow : Window
 
         // Avoid starting the wrong driver on the first tick of a portable install.
         // A slow metadata read must never prevent activation beyond one watchdog interval.
-        if (shouldBeActive && !_serviceActive && _settings.AutomaticGameOutput
+        bool awaitingEdition = shouldBeActive && _settings.AutomaticGameOutput
             && _editionDeadline != 0 && !MonotonicClock.IsDue(_editionDeadline)
-            && _foregroundApplication?.ExecutablePath is { } path && _editionProbes.Contains(path))
+            && _foregroundApplication?.ExecutablePath is { } path && _editionProbes.Contains(path);
+        var transition = ActivationPolicy.Next(shouldBeActive, _serviceActive, awaitingEdition,
+            _pendingDeactivationMs != 0, MonotonicClock.IsDue(_pendingDeactivationMs));
+        if (transition == ActivationPolicy.Transition.Wait)
+        {
+            UpdateActivationStatus();
             return;
+        }
 
-        // A quick alt-tab used to detach the virtual tablet at once, and re-attaching it costs up to eight seconds
-        // while lazer's Tablet section flickers to "No tablet detected". Release input immediately and keep
-        // just the device connection for a brief round trip.
-        if (shouldBeActive)
-        {
-            if (_pendingDeactivationMs != 0) _recentCapture = null;
-            Volatile.Write(ref _pendingDeactivationMs, 0);
-        }
-        else if (_serviceActive && _pendingDeactivationMs != 0)
-        {
-            if (!MonotonicClock.IsDue(_pendingDeactivationMs))
-            {
-                UpdateActivationStatus();
-                return;
-            }
-        }
-        else if (_serviceActive && _pendingDeactivationMs == 0)
+        // Reattaching the virtual tablet can take seconds. Keep the connection briefly
+        // while releasing the pen immediately, even on a direct game-to-game switch.
+        if (transition == ActivationPolicy.Transition.Release)
         {
             Volatile.Write(ref _pendingDeactivationMs, MonotonicClock.Deadline(DeactivationGrace.TotalMilliseconds));
             ReleasePenNow();
@@ -993,6 +986,13 @@ public partial class MainWindow : Window
             _activeGame = "other"; // counters span more than one game on this uninterrupted connection
         if (routeChanged && shouldBeActive && _serviceActive)
             StopCapture();
+
+        // Reopen the output gate only after the new display and driver are selected.
+        if (shouldBeActive && !routeChanged && _pendingDeactivationMs != 0)
+        {
+            _recentCapture = null;
+            Volatile.Write(ref _pendingDeactivationMs, 0);
+        }
 
         if (shouldBeActive != _serviceActive || routeChanged)
         {
