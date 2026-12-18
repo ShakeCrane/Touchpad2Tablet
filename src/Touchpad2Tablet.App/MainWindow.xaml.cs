@@ -253,7 +253,7 @@ public partial class MainWindow : Window
     private bool _testListening;
     private string? _checklistSignature;
     /// <summary>Snapshot of everything <see cref="UpdateActivationStatus"/> renders.</summary>
-    private (bool Active, bool MappingEnabled, int Output, string Mode, uint ForegroundPid, bool DeviceRemoved, string BackendOverride, bool? Shortcut, int ShortcutError) _renderedStatus;
+    private (bool Active, bool MappingEnabled, int Output, string Mode, uint ForegroundPid, bool DeviceRemoved, string BackendOverride, bool? Shortcut, int ShortcutError, GameRouting Rules) _renderedStatus;
     /// <summary>The device name on screen last, so changing device still repaints.</summary>
     private string _renderedDeviceName = string.Empty;
     private long _lastTraceLogMs;
@@ -910,7 +910,11 @@ public partial class MainWindow : Window
             if (pid != 0) _editionProcesses[path] = pid;
             bool active = string.Equals(_foregroundApplication?.ExecutablePath, path, StringComparison.OrdinalIgnoreCase);
             var changed = _editions.Find(path) != edition;
-            if (changed) _editions.Remember(path, edition);
+            if (changed)
+            {
+                _editions.Remember(path, edition);
+                _routing = null;
+            }
             if (active)
             {
                 _editionDeadline = 0;
@@ -929,18 +933,19 @@ public partial class MainWindow : Window
         finally { _editionProbes.Remove(path); }
     }
 
+    private GameRouting? _routing;
+    private GameRouting Routing => _routing ??= new(_settings.WhitelistApplications, _settings.BlacklistApplications,
+        _settings.GameOutputs, _editions);
+    private GameRouting.Decision ForegroundRoute => Routing.Resolve(_settings.ActivationMode,
+        _foregroundApplication?.ProcessName, _foregroundApplication?.ExecutablePath, _foregroundIsSelf);
+
     private bool GameNeedsPen() => RecommendedSettings.NeedsVirtualPen(
         _foregroundApplication?.ProcessName, _foregroundApplication?.ExecutablePath, _settings.GameOutputs, _editions);
 
     private void EvaluateActivationState()
     {
-        var shouldBeActive = !_sessionSuspended && ActivationPolicy.ShouldActivate(
-            _settings.ActivationMode,
-            _foregroundApplication?.ProcessName,
-            _foregroundApplication?.ExecutablePath,
-            _foregroundIsSelf,
-            _settings.WhitelistApplications,
-            _settings.BlacklistApplications);
+        var foreground = ForegroundRoute;
+        var shouldBeActive = !_sessionSuspended && foreground.Active;
 
         // Avoid starting the wrong driver on the first tick of a portable install.
         // A slow metadata read must never prevent activation beyond one watchdog interval.
@@ -973,14 +978,10 @@ public partial class MainWindow : Window
         }
 
         FollowGameDisplay(shouldBeActive);
-        var game = shouldBeActive
-            ? RecommendedSettings.GameKey(_foregroundApplication?.ProcessName, _foregroundApplication?.ExecutablePath, _editions) : "";
-        var route = shouldBeActive ? RecommendedSettings.ResolveOverride(game,
-            _foregroundApplication?.ExecutablePath, _settings.GameOutputs) : null;
+        var game = shouldBeActive ? foreground.Game : "";
         if (shouldBeActive)
-            _activeOverride = route is not null;
-        var gameUsesPen = shouldBeActive && _settings.AutomaticGameOutput
-            && RecommendedSettings.UsesPen(game, route);
+            _activeOverride = foreground.Override != null;
+        var gameUsesPen = shouldBeActive && _settings.AutomaticGameOutput && foreground.UsesPen;
         var routeChanged = gameUsesPen != _gameUsesPen;
         if (shouldBeActive && _serviceActive && _activeGame != game && !routeChanged)
             _activeGame = "other"; // counters span more than one game on this uninterrupted connection
@@ -1126,7 +1127,7 @@ public partial class MainWindow : Window
             _deviceRemoved,
             // A temporary fallback changes what the header should say, so it has to be part of the change check;
             // without it the header kept claiming the configured backend after a fallback.
-            _effectiveBackendOverride ?? string.Empty, _pauseShortcut, _pauseShortcutError);
+            _effectiveBackendOverride ?? string.Empty, _pauseShortcut, _pauseShortcutError, Routing);
 
         // Putting the device into the snapshot removed the old "&& SelectedDevice is not null" guard:
         // on a machine with no pad recognised that guard disabled the short circuit for good and the window
@@ -1301,6 +1302,7 @@ public partial class MainWindow : Window
 
     private void UpdateApplicationLists()
     {
+        _routing = null;
         foreach (var entry in _settings.WhitelistApplications) _ = InspectEditionAsync(entry.Trim());
         WhitelistListBox.ItemsSource = null;
         WhitelistListBox.ItemsSource = _settings.WhitelistApplications;
@@ -3593,9 +3595,7 @@ public partial class MainWindow : Window
             TipEnabled = _settings.TipDownOnContact,
             ForegroundIsSelf = _foregroundIsSelf,
             ForegroundMatchesRules = _foregroundApplication is not null
-                && ActivationPolicy.ShouldActivate(_settings.ActivationMode, _foregroundApplication.ProcessName,
-                    _foregroundApplication.ExecutablePath, false,
-                    _settings.WhitelistApplications, _settings.BlacklistApplications),
+                && ForegroundRoute.Active,
             RegistrationAttempted = TouchpadReceiver.LastRegistration.Attempted,
             RegistrationSucceeded = TouchpadReceiver.LastRegistration.Succeeded,
             RegistrationWin32Error = TouchpadReceiver.LastRegistration.Win32Error,
@@ -4437,7 +4437,7 @@ public partial class MainWindow : Window
 
     private DriverNeeds? WaitingDriverNeeds => _settings.AutomaticGameOutput && !_serviceActive
         && _settings.ActivationMode == ActivationPolicy.Whitelist
-            ? RecommendedSettings.DriversForGames(_settings.WhitelistApplications, _settings.GameOutputs, _editions)
+            ? Routing.Drivers
             : null;
 
     private bool AlsoPreparePen => _penReady == false
@@ -4714,6 +4714,7 @@ public partial class MainWindow : Window
             _settings.GameOutputs.Remove(key);
         else
             _settings.GameOutputs[key] = value;
+        _routing = null;
         _recentCapture = null;
         BackendCombo.SelectedValue = "auto";
         SaveSettings();
@@ -5001,9 +5002,7 @@ public partial class MainWindow : Window
             entry?.Contains("osu!", StringComparison.OrdinalIgnoreCase) == true),
         tipDownOnContact: _settings.TipDownOnContact,
         foregroundMatchesRules: _foregroundApplication is not null
-            && ActivationPolicy.ShouldActivate(_settings.ActivationMode, _foregroundApplication.ProcessName,
-                _foregroundApplication.ExecutablePath, false,
-                _settings.WhitelistApplications, _settings.BlacklistApplications));
+            && ForegroundRoute.Active);
 
     private void UpdateDriverPrompt()
     {
@@ -5234,6 +5233,7 @@ public partial class MainWindow : Window
             }
         }
 
+        _routing = null;
         // A missing tablet driver does not imply that VMulti is installed.
         const string backend = "tablet";
         if (!_settings.AutomaticGameOutput)
@@ -5336,8 +5336,7 @@ public partial class MainWindow : Window
             _loading = false;
         }
 
-        WhitelistListBox.ItemsSource = null;
-        WhitelistListBox.ItemsSource = _settings.WhitelistApplications;
+        UpdateApplicationLists();
         UpdateActivationStatus();
     }
 
