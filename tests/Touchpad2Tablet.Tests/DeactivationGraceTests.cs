@@ -1,6 +1,8 @@
 using System;
 using System.IO;
 using Xunit;
+using Touchpad2Tablet.Core.Input;
+using Transition = Touchpad2Tablet.Core.Input.ActivationPolicy.Transition;
 
 namespace Touchpad2Tablet.Tests;
 
@@ -21,6 +23,21 @@ public class DeactivationGraceTests
         return File.ReadAllText(Path.Combine(directory!.FullName, "src", "Touchpad2Tablet.App",
             "MainWindow.xaml.cs"));
     }
+
+    [Theory]
+    [InlineData(true, false, true, false, false, Transition.Wait)]
+    [InlineData(true, true, true, false, false, Transition.Release)]
+    [InlineData(true, true, true, true, false, Transition.Wait)]
+    [InlineData(true, true, true, true, true, Transition.Wait)]
+    [InlineData(true, true, false, true, false, Transition.Evaluate)]
+    [InlineData(true, true, false, false, false, Transition.Evaluate)]
+    [InlineData(false, true, false, false, false, Transition.Release)]
+    [InlineData(false, true, false, true, false, Transition.Wait)]
+    [InlineData(false, true, false, true, true, Transition.Evaluate)]
+    [InlineData(false, false, false, false, false, Transition.Evaluate)]
+    public void HandoffDoesNotPublishAnUnconfirmedRoute(bool matches, bool active, bool awaitingEdition,
+        bool pendingStop, bool graceExpired, Transition expected) =>
+        Assert.Equal(expected, ActivationPolicy.Next(matches, active, awaitingEdition, pendingStop, graceExpired));
 
     [Fact]
     public void LosingTheForegroundWaitsBeforeStopping()
@@ -51,9 +68,11 @@ public class DeactivationGraceTests
     public void ComingBackCancelsThePendingStop()
     {
         var source = Window();
-        var start = source.IndexOf("if (shouldBeActive)", StringComparison.Ordinal);
-        var block = source[start..(start + 200)];
-
-        Assert.Contains("Volatile.Write(ref _pendingDeactivationMs, 0);", block, StringComparison.Ordinal);
+        var start = source.IndexOf("private void EvaluateActivationState()", StringComparison.Ordinal);
+        var display = source.IndexOf("FollowGameDisplay(shouldBeActive)", start, StringComparison.Ordinal);
+        var stop = source.IndexOf("StopCapture();", start, StringComparison.Ordinal);
+        var reopen = source.IndexOf("Volatile.Write(ref _pendingDeactivationMs, 0);", start, StringComparison.Ordinal);
+        Assert.True(display > start && stop > display && reopen > stop);
+        Assert.Contains("shouldBeActive && !routeChanged", source[stop..reopen]);
     }
 }
