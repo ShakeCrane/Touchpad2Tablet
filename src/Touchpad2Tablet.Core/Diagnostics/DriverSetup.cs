@@ -15,6 +15,10 @@ public sealed record DriverSetup(bool Pen, SetupProblem Problem, int? Exit = nul
         return penReady ? 0 : conflict ? Conflict : 20005;
     }
 
+    public static DriverSetup? VerifyPen(bool ready, bool installed, bool conflict) =>
+        ready ? null : new(true, conflict ? SetupProblem.Conflict :
+            installed ? SetupProblem.Reboot : SetupProblem.Installer);
+
     // DevCon status is not a Win32 error. In particular 1 means a restart is needed.
     // https://learn.microsoft.com/windows-hardware/drivers/devtest/devcon-general-commands
     public static DriverSetup? FromDevconExit(int code) => code switch
@@ -27,6 +31,7 @@ public sealed record DriverSetup(bool Pen, SetupProblem Problem, int? Exit = nul
     // Keep the documented DevCon statuses distinct across the setup / first launch boundary.
     public int PenResultCode => (Problem, Exit) switch
     {
+        (SetupProblem.Conflict, _) => Conflict,
         (SetupProblem.Download, _) => 20001,
         (SetupProblem.Verification, _) => 20002,
         (SetupProblem.Timeout, _) => 20003,
