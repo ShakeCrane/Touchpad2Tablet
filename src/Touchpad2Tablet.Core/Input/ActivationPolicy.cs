@@ -127,6 +127,40 @@ public static class ActivationPolicy
             && name.Equals(processName, StringComparison.OrdinalIgnoreCase);
     }
 
+    public const int MaxRuleEntries = 500;
+
+    /// <summary>Keep a name-only rule when Windows cannot expose the executable path.
+    /// A specific path remains distinct from a bare name, even for the same game.</summary>
+    public static (int Added, int Duplicates, int Overflow) AddEntries(List<string> target, IEnumerable<string> entries)
+    {
+        static string Normalize(string entry)
+        {
+            entry = entry.Trim();
+            return LooksLikePath(entry) ? NormalizePath(entry) : entry;
+        }
+        static string Key(string entry) => !LooksLikePath(entry) && entry.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
+            ? entry[..^4] : entry;
+
+        var known = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var existing in target)
+            known.Add(Key(Normalize(existing)));
+
+        int added = 0, duplicates = 0, overflow = 0;
+        foreach (var candidate in entries)
+        {
+            if (string.IsNullOrWhiteSpace(candidate)) continue;
+            var entry = Normalize(candidate);
+            if (!known.Add(Key(entry))) duplicates++;
+            else if (target.Count >= MaxRuleEntries) overflow++;
+            else
+            {
+                target.Add(entry);
+                added++;
+            }
+        }
+        return (added, duplicates, overflow);
+    }
+
     /// <summary>True when the entry names a file rather than a bare executable name.</summary>
     public static bool LooksLikePath(string entry) =>
         entry.Contains(Path.DirectorySeparatorChar)

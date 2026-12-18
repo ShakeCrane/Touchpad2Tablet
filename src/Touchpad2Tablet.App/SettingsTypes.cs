@@ -330,7 +330,7 @@ internal static class SettingsStore
 
 
     /// <summary>How many entries a rule list may hold; the match runs on the UI thread four times a second.</summary>
-    private const int MaxRuleEntries = 500;
+    private const int MaxRuleEntries = ActivationPolicy.MaxRuleEntries;
 
     /// <summary>Clamps a number from the profile, treating anything that is not a finite number as the default.</summary>
     private static double Safe(double value, double min, double max, double fallback) =>
