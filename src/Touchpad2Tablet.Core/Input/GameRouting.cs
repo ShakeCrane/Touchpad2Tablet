@@ -5,18 +5,16 @@ public sealed class GameRouting(
     IReadOnlyCollection<string> whitelist,
     IReadOnlyCollection<string> blacklist,
     IReadOnlyDictionary<string, string> outputs,
-    OsuEditions editions)
+    OsuEditions editions,
+    bool estellaTablet = false)
 {
-    public readonly record struct Decision(bool Active, string Game, string? Override)
-    {
-        public bool UsesPen => Active && RecommendedSettings.UsesPen(Game, Override);
-    }
+    public readonly record struct Decision(bool Active, string Game, string? Override, bool UsesPen);
 
     private (string? Mode, string? Process, string? Path, bool Own)? last;
     private Decision decision;
     private DriverNeeds? drivers;
 
-    public DriverNeeds Drivers => drivers ??= RecommendedSettings.DriversForGames(whitelist, outputs, editions);
+    public DriverNeeds Drivers => drivers ??= RecommendedSettings.DriversForGames(whitelist, outputs, editions, estellaTablet);
 
     public Decision Resolve(string? mode, string? process, string? path, bool own)
     {
@@ -26,7 +24,7 @@ public sealed class GameRouting(
         bool active = ActivationPolicy.ShouldActivate(mode, process, path, own, whitelist, blacklist);
         var game = active ? RecommendedSettings.GameKey(process, path, editions) : "";
         var route = active ? RecommendedSettings.ResolveOverride(game, path, outputs) : null;
-        decision = new(active, game, route);
+        decision = new(active, game, route, active && RecommendedSettings.UsesPen(game, route, estellaTablet));
         last = (mode, process, path, own);
         return decision;
     }

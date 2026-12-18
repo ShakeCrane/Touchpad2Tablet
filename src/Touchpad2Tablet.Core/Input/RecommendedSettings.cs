@@ -92,20 +92,20 @@ public static class RecommendedSettings
     }
 
     public static bool NeedsVirtualPen(string? process, string? path,
-        IReadOnlyDictionary<string, string>? overrides = null, OsuEditions? editions = null)
+        IReadOnlyDictionary<string, string>? overrides = null, OsuEditions? editions = null, bool estellaTablet = false)
     {
         var game = GameKey(process, path, editions);
-        return UsesPen(game, ResolveOverride(game, path, overrides));
+        return UsesPen(game, ResolveOverride(game, path, overrides), estellaTablet);
     }
 
-    public static bool UsesPen(string game, string? route) =>
-        route is null ? game != "osu-lazer" : route == "vmulti";
+    public static bool UsesPen(string game, string? route, bool estellaTablet = false) =>
+        route is null ? game != "osu-lazer" && !(game == "estella" && estellaTablet) : route == "vmulti";
 
-    public static bool EntryNeedsPen(string entry, IReadOnlyDictionary<string, string>? overrides, OsuEditions? editions = null)
+    public static bool EntryNeedsPen(string entry, IReadOnlyDictionary<string, string>? overrides, OsuEditions? editions = null, bool estellaTablet = false)
     {
         string trimmed = entry.Trim();
         int separator = Math.Max(trimmed.LastIndexOf('/'), trimmed.LastIndexOf('\\'));
-        return NeedsVirtualPen(trimmed[(separator + 1)..], trimmed, overrides, editions);
+        return NeedsVirtualPen(trimmed[(separator + 1)..], trimmed, overrides, editions, estellaTablet);
     }
 
     // Removing a path from the allowlist does not erase the saved output for that installation.
@@ -120,13 +120,13 @@ public static class RecommendedSettings
                 yield return key;
     }
 
-    public static DriverNeeds DriversForGames(IReadOnlyCollection<string> entries, IReadOnlyDictionary<string, string>? overrides, OsuEditions? editions = null)
+    public static DriverNeeds DriversForGames(IReadOnlyCollection<string> entries, IReadOnlyDictionary<string, string>? overrides, OsuEditions? editions = null, bool estellaTablet = false)
     {
         bool pen = false, tablet = false;
         foreach (var entry in entries)
         {
             if (string.IsNullOrWhiteSpace(entry)) continue;
-            if (EntryNeedsPen(entry, overrides, editions)) pen = true;
+            if (EntryNeedsPen(entry, overrides, editions, estellaTablet)) pen = true;
             else tablet = true;
 
             // A bare osu!.exe rule activates both editions. An exact path only activates that file.

@@ -685,6 +685,7 @@ public partial class MainWindow : Window
         _previewVisible = PreviewWanted;
 
         UpdateFirstRunNote();
+        _ = RefreshEstellaAsync();
         _activationTimer.Start();
         ActivationTimer_Tick(this, EventArgs.Empty);
     }
@@ -757,6 +758,9 @@ public partial class MainWindow : Window
     private void ActivationTimer_Tick(object? sender, EventArgs e)
     {
         var foreground = ForegroundApplicationDetector.GetCurrent(out var isOwnProcess);
+        if (foreground?.ProcessId != _foregroundApplication?.ProcessId
+            && string.Equals(foreground?.ProcessName, "estella", StringComparison.OrdinalIgnoreCase))
+            _ = RefreshEstellaAsync();
         if (foreground is { ExecutablePath: { } path }
             && (foreground.ProcessId != _foregroundApplication?.ProcessId || path != _foregroundApplication.ExecutablePath))
         {
@@ -937,14 +941,45 @@ public partial class MainWindow : Window
         finally { _editionProbes.Remove(path); }
     }
 
+    private bool _estellaTablet;
+    private long _estellaDeadline;
+
+    private async Task RefreshEstellaAsync()
+    {
+        if (_estellaDeadline != 0) return;
+        _estellaDeadline = MonotonicClock.Deadline(250);
+        try
+        {
+            await Task.Yield();
+            var enabled = await Task.Run(() =>
+            {
+                var root = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+                return root.Length == 0 ? null : EstellaSettings.ReadTabletMode(Path.Combine(root, "estella", "settings.cfg"));
+            });
+            if (_allowExit || !enabled.HasValue || _estellaTablet == enabled.Value) return;
+            _estellaTablet = enabled.Value;
+            _routing = null;
+            if (GameSelector.IsLoaded) SyncGameOutput();
+            UpdateLiveHint();
+            UpdateChecklist(force: true);
+        }
+        catch (Exception ex) { AppLog.Write("Estella settings: " + LogSafeException.Describe(ex)); }
+        finally
+        {
+            _estellaDeadline = 0;
+            if (!_allowExit && string.Equals(_foregroundApplication?.ProcessName, "estella", StringComparison.OrdinalIgnoreCase))
+                ActivationTimer_Tick(this, EventArgs.Empty);
+        }
+    }
+
     private GameRouting? _routing;
     private GameRouting Routing => _routing ??= new(_settings.WhitelistApplications, _settings.BlacklistApplications,
-        _settings.GameOutputs, _editions);
+        _settings.GameOutputs, _editions, _estellaTablet);
     private GameRouting.Decision ForegroundRoute => Routing.Resolve(_settings.ActivationMode,
         _foregroundApplication?.ProcessName, _foregroundApplication?.ExecutablePath, _foregroundIsSelf);
 
     private bool GameNeedsPen() => RecommendedSettings.NeedsVirtualPen(
-        _foregroundApplication?.ProcessName, _foregroundApplication?.ExecutablePath, _settings.GameOutputs, _editions);
+        _foregroundApplication?.ProcessName, _foregroundApplication?.ExecutablePath, _settings.GameOutputs, _editions, _estellaTablet);
 
     private void EvaluateActivationState()
     {
@@ -956,7 +991,9 @@ public partial class MainWindow : Window
         bool awaitingEdition = shouldBeActive && _settings.AutomaticGameOutput
             && _editionDeadline != 0 && !MonotonicClock.IsDue(_editionDeadline)
             && _foregroundApplication?.ExecutablePath is { } path && _editionProbes.Contains(path);
-        var transition = ActivationPolicy.Next(shouldBeActive, _serviceActive, awaitingEdition,
+        bool awaitingEstella = _estellaDeadline != 0 && shouldBeActive && _settings.AutomaticGameOutput
+            && foreground.Game == "estella" && foreground.Override == null && !MonotonicClock.IsDue(_estellaDeadline);
+        var transition = ActivationPolicy.Next(shouldBeActive, _serviceActive, awaitingEdition || awaitingEstella,
             _pendingDeactivationMs != 0, MonotonicClock.IsDue(_pendingDeactivationMs));
         if (transition == ActivationPolicy.Transition.Wait)
         {
@@ -1954,13 +1991,13 @@ public partial class MainWindow : Window
         // fallback those differ, and silently showing the configured backend reads as "it is working".
         HeaderBackendText.Text = _settings.AutomaticGameOutput && !_serviceActive ? "自动跟随游戏" : _gameUsesPen ? "虚拟笔（自动）" : _effectiveBackendOverride is not null
             ? "虚拟笔（数位板暂不可用）"
-            : string.Equals(_settings.OutputBackend, "tablet", StringComparison.OrdinalIgnoreCase)
+            : string.Equals(EffectiveBackend, "tablet", StringComparison.OrdinalIgnoreCase)
                 ? "虚拟数位板"
                 : "VMulti 虚拟笔";
 
         if (_settings.AutomaticGameOutput)
         {
-            BackendDetailText.Text = "默认使用虚拟笔，osu! lazer 自动使用虚拟数位板。可在「游戏名单」里单独调整。";
+            BackendDetailText.Text = "osu! lazer 和已开启内置数位板的 Estella 自动使用虚拟数位板，其他游戏默认使用虚拟笔。";
             return;
         }
 
@@ -4708,7 +4745,7 @@ public partial class MainWindow : Window
             var game = ActivationPolicy.LooksLikePath(key)
                 ? RecommendedSettings.GameKey(Path.GetFileName(key), key, _editions) : key;
             var parent = game == key ? null : RecommendedSettings.ResolveOverride(game, null, _settings.GameOutputs);
-            var pen = RecommendedSettings.UsesPen(game, parent);
+            var pen = RecommendedSettings.UsesPen(game, parent, _estellaTablet);
             GameAuto.Content = (parent == null ? "推荐 · " : "继承 · ") + (pen ? "虚拟笔" : "虚拟数位板");
             GameOutput.SelectedValue = _settings.GameOutputs.TryGetValue(key, out var value)
                 && value is "tablet" or "vmulti" ? value : "auto";
@@ -5606,4 +5643,3 @@ public partial class MainWindow : Window
         }
     }
 }
-
