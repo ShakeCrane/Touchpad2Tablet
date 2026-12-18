@@ -123,7 +123,7 @@ public class ActivationPolicyTests
     }
 
     [Fact]
-    public void PollingForegroundAgainstDefaultListDoesNotAllocate()
+    public async Task PollingForegroundAgainstDefaultListDoesNotAllocate()
     {
         var rules = new List<string>(RecommendedSettings.Whitelist);
         int Poll()
@@ -134,12 +134,9 @@ public class ActivationPolicyTests
                     null, false, rules, Empty)) hits++;
             return hits;
         }
-        Assert.Equal(5000, Poll());
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        var result = Poll();
-        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        int result = 0;
+        await AllocationCheck.AssertSteadyStateAsync(() => result = Poll());
         Assert.Equal(5000, result);
-        Assert.Equal(0L, allocated);
     }
 
     [Fact]
