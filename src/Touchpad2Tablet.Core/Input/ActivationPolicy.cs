@@ -77,32 +77,42 @@ public static class ActivationPolicy
     /// </summary>
     public static bool Matches(string? processName, string? executablePath, IReadOnlyCollection<string> entries)
     {
-        foreach (var entry in entries)
+        // The watchdog normally gets a List or array. Avoid boxing its enumerator
+        // and creating a substring per executable on every foreground check.
+        string? normalizedPath = null;
+        if (entries is IReadOnlyList<string> list)
         {
-            if (string.IsNullOrWhiteSpace(entry))
-                continue;
-
-            var trimmed = entry.Trim();
-            if (LooksLikePath(trimmed))
-            {
-                if (!string.IsNullOrWhiteSpace(executablePath)
-                    && string.Equals(NormalizePath(trimmed), NormalizePath(executablePath), StringComparison.OrdinalIgnoreCase))
+            for (var i = 0; i < list.Count; i++)
+                if (MatchesEntry(list[i], processName, executablePath, ref normalizedPath))
                     return true;
+        }
+        else
+        {
+            foreach (var entry in entries)
+                if (MatchesEntry(entry, processName, executablePath, ref normalizedPath))
+                    return true;
+        }
+        return false;
+    }
 
-                continue;
-            }
-
-            var configuredName = trimmed.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
-                ? trimmed[..^4]
-                : trimmed;
-
-            if (!string.IsNullOrWhiteSpace(configuredName)
-                && !string.IsNullOrWhiteSpace(processName)
-                && string.Equals(configuredName, processName, StringComparison.OrdinalIgnoreCase))
-                return true;
+    private static bool MatchesEntry(string? entry, string? processName, string? executablePath,
+        ref string? normalizedPath)
+    {
+        if (string.IsNullOrWhiteSpace(entry)) return false;
+        if (LooksLikePath(entry))
+        {
+            if (string.IsNullOrWhiteSpace(executablePath)) return false;
+            var path = entry.Trim();
+            if (path.Equals(executablePath, StringComparison.OrdinalIgnoreCase)) return true;
+            normalizedPath ??= NormalizePath(executablePath);
+            return NormalizePath(path).Equals(normalizedPath, StringComparison.OrdinalIgnoreCase);
         }
 
-        return false;
+        var name = entry.AsSpan().Trim();
+        if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+            name = name[..^4];
+        return !name.IsWhiteSpace() && !string.IsNullOrWhiteSpace(processName)
+            && name.Equals(processName, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>True when the entry names a file rather than a bare executable name.</summary>
