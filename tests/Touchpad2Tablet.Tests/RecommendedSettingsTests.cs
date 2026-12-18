@@ -158,4 +158,16 @@ public class RecommendedSettingsTests
         Assert.Equal(100, RecommendedSettings.AreaLeft + RecommendedSettings.AreaWidth);
         Assert.Equal(100, RecommendedSettings.AreaTop + RecommendedSettings.AreaHeight);
     }
+
+    [Fact]
+    public void GameLabelsUseOnlyEnoughFoldersToIdentifyEachCopy()
+    {
+        string[] entries = [@"D:\Games\A\current\osu!.exe", @"D:\Games\B\Current\osu!.exe",
+            @"C:\Games\A\current\osu!.exe", @"D:\Other\osu!.exe", "game.exe", @"C:\play.exe"];
+        var labels = GameLabels.ForEntries(entries).ToArray();
+        Assert.Equal(entries, labels.Select(x => x.Entry));
+        Assert.Equal(new[] { @"osu! · D:\Games\A\current", @"osu! · B\Current",
+            @"osu! · C:\Games\A\current", "osu! · Other", "game", "play · C:" },
+            labels.Select(x => x.Label));
+    }
 }
