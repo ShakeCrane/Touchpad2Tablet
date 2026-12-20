@@ -6,7 +6,7 @@
 
 | | |
 |---|---|
-| Version | **v1.28.2** LTS (installer plus the virtual tablet backend; see the release page) |
+| Version | **v1.28.3** LTS (installer plus the virtual tablet backend; see the release page) |
 | Platform | Windows 10 / 11 x64 (verified on Windows 11 26200) |
 | Distribution | Single self-contained exe; no .NET install; no admin rights for normal use |
 | Licence | **MIT**, free and open source; third-party notices in [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md) |
@@ -150,7 +150,7 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 
 ## Quick start
 
-In builds with the guided tour, the first launch highlights one control at a time. Press Esc to skip or click Quick tour at the bottom to replay. Report issue is always in the bottom right. On v1.28.2, scroll down on Home instead.
+The first launch highlights one control at a time. Press Esc to skip or click Quick tour at the bottom to replay. Report issue is always in the bottom right.
 
 1. Switch to the game. In its menu, touch the left side of the pad, lift and touch the right. The pointer should jump between the two positions. Use the keyboard to hit notes.
 2. For another game, select Home → Add game and choose the actual game executable. Keep the default whitelist to use the touchpad normally on the desktop.

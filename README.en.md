@@ -2,11 +2,11 @@
 
 Play rhythm games with your laptop touchpad. Touch a spot on the pad to aim at the corresponding spot on screen. Switch back to the desktop to use your touchpad as usual.
 
-**v1.28.2** LTS · Windows 10 / 11 x64 · Windows Precision Touchpad · [简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
+**v1.28.3** LTS · Windows 10 / 11 x64 · Windows Precision Touchpad · [简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-Development builds follow Windows by default. Choose a language in the header and confirm to restart the app. The v1.28.2 download still uses Chinese.
+The app follows Windows by default. Choose a language in the header and confirm to restart the app.
 
-[**Download the installer**](https://github.com/ShakeCrane/Touchpad2Tablet/releases/download/v1.28.2/Touchpad2Tablet-v1.28.2-setup.exe) · [Portable ZIP and checksums](https://github.com/ShakeCrane/Touchpad2Tablet/releases/tag/v1.28.2) · [User guide](https://github.com/ShakeCrane/Touchpad2Tablet/blob/release/1.28-lts/docs/GUIDE.en.md) · [Report a problem](https://github.com/ShakeCrane/Touchpad2Tablet/issues/new?template=device-compatibility.md)
+[**Download the installer**](https://github.com/ShakeCrane/Touchpad2Tablet/releases/download/v1.28.3/Touchpad2Tablet-v1.28.3-setup.exe) · [Portable ZIP and checksums](https://github.com/ShakeCrane/Touchpad2Tablet/releases/tag/v1.28.3) · [User guide](https://github.com/ShakeCrane/Touchpad2Tablet/blob/release/1.28-lts/docs/GUIDE.en.md) · [Report a problem](https://github.com/ShakeCrane/Touchpad2Tablet/issues/new?template=device-compatibility.md)
 
 ## Make your first move
 
@@ -27,7 +27,7 @@ Development builds follow Windows by default. Choose a language in the header an
 
 **Please report even intermittent problems.** You can skip troubleshooting and [open an issue](https://github.com/ShakeCrane/Touchpad2Tablet/issues/new?template=device-compatibility.md) if installation fails, the app won't open or you need support for a new device or game.
 
-For a game problem, click **Report issue** within two minutes of switching out, before starting the touch test. In v1.28.2, scroll down on 开始 (Home) and select 提交问题. In builds with Quick tour, look in the bottom right corner. Review the GitHub draft, add the game version and what happened, then submit. If someone [already reported it](https://github.com/ShakeCrane/Touchpad2Tablet/issues), add your experience there.
+For a game problem, click **Report issue** within two minutes of switching out, before starting the touch test. The button is in the bottom right corner. Review the GitHub draft, add the game version and what happened, then submit. If someone [already reported it](https://github.com/ShakeCrane/Touchpad2Tablet/issues), add your experience there.
 
 > “Estella shows a touch marker but the crosshair follows the mouse, even when I leave the mouse still.”
 

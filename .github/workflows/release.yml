@@ -100,14 +100,15 @@ jobs:
           # The release page is where a newcomer chooses between two files, and the notes are a changelog that never
           # said which one to take. Prepend the answer; the changelog follows underneath.
           $header = @'
-          **Which file do I download?**
+          **下载哪个文件？ · Which file do I download? · ダウンロード · 다운로드**
+          Windows 10 / 11 x64
 
-          - `Touchpad2Tablet-*-setup.exe` — the installer. Recommended: it installs into your user folder, adds a
-            Start-menu entry and an uninstaller, and prepares both game drivers when the recommended task is selected.
-          - `Touchpad2Tablet-*-win-x64.zip` — portable. Unpack and run. Unpacking does not install the pen driver, so
-            the first screen will ask for it.
+          - 简体中文 · 推荐下载 `*-setup.exe`，升级前从托盘退出旧版。便携版请完整解压 ZIP。
+          - English · Choose `*-setup.exe`. Quit the old version from the tray before upgrading. For portable use, extract the entire ZIP.
+          - 日本語 · `*-setup.exe` を推奨します。更新前にトレイから終了してください。ZIP 版はすべて展開します。
+          - 한국어 · `*-setup.exe`를 권장합니다. 업데이트 전 트레이에서 종료하세요. ZIP은 모두 압축 해제하세요.
 
-          Neither file is code-signed, so Windows says "unknown publisher"; the SHA-256 of each asset is listed below.
+          未签名 / Unsigned / 署名なし / 서명 없음 · SHA-256 ↓
 
           ---
 
@@ -119,7 +120,7 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          name: "Touchpad2Tablet ${{ github.ref_name }}"
+          name: "Touchpad 2 Tablet ${{ github.ref_name }} LTS"
           body_path: release-package/RELEASE-NOTES.md
           generate_release_notes: false
           draft: false

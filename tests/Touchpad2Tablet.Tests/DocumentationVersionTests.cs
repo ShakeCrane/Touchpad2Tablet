@@ -39,4 +39,29 @@ public class DocumentationVersionTests
             Assert.Contains(expected, readme);
         }
     }
+
+    [Fact]
+    public void LtsReleaseIncludesAllFourLanguages()
+    {
+        var root = RepositoryRoot();
+        var notes = File.ReadAllText(Path.Combine(root, "docs", $"RELEASE-NOTES-v{ProjectVersion()}.md"));
+        foreach (var heading in new[] { "简体中文", "English", "日本語", "한국어" })
+            Assert.Contains("### " + heading, notes);
+
+        var setup = File.ReadAllLines(Path.Combine(root, "installer", "touchpad2tablet.iss"));
+        var messages = setup.SkipWhile(line => line != "[CustomMessages]").Skip(1)
+            .TakeWhile(line => !line.StartsWith('[')).Where(line => line.Contains('='))
+            .Select(line => line.Split('=', 2)).ToDictionary(parts => parts[0], parts => parts[1]);
+        Assert.NotEmpty(messages);
+        foreach (var key in messages.Keys.Select(key => key.Split('.', 2)[1]).Distinct())
+        {
+            string[] Slots(string value) => Regex.Matches(value, @"%\d+").Select(m => m.Value).Order().ToArray();
+            foreach (var language in new[] { "chinese", "english", "japanese", "korean" })
+            {
+                var translation = messages[language + "." + key];
+                Assert.False(string.IsNullOrWhiteSpace(translation));
+                Assert.Equal(Slots(messages["english." + key]), Slots(translation));
+            }
+        }
+    }
 }
