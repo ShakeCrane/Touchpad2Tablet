@@ -8,6 +8,7 @@
     <NoWarn>$(NoWarn);CA1416</NoWarn>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="Localization/*.json" WithCulture="false" LogicalName="Localization.%(Filename).json" />
     <InternalsVisibleTo Include="Touchpad2Tablet.Tests" />
   </ItemGroup>
 </Project>

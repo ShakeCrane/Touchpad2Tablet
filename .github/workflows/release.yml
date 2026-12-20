@@ -39,6 +39,8 @@ jobs:
           Copy-Item publish/win-x64/Touchpad2Tablet.exe $stage/
           Copy-Item README.md $stage/
           Copy-Item README.en.md $stage/
+          Copy-Item README.ja.md $stage/
+          Copy-Item README.ko.md $stage/
           Copy-Item LICENSE $stage/
           Copy-Item THIRD-PARTY-NOTICES.md $stage/
           Copy-Item tools/install-virtual-tablet.ps1 $stage/tools/
@@ -65,9 +67,12 @@ jobs:
           # Inno Setup turns the same stage directory into a double-click installer, so a player never has
           # to open PowerShell. The per-user install needs no administrator; only the optional driver task
           # elevates, and it does that through the shipped script.
-          choco install innosetup --no-progress -y | Out-Null
-          $iscc = (Get-ChildItem 'C:\Program Files*\Inno Setup*\ISCC.exe' | Select-Object -First 1).FullName
-          if (-not $iscc) { throw 'ISCC.exe not found after installing Inno Setup' }
+          # Pin the compiler with the full set of wizard translations.
+          $pkg = Join-Path $env:RUNNER_TEMP 'inno.nupkg'
+          Invoke-WebRequest https://api.nuget.org/v3-flatcontainer/tools.innosetup/7.1.1/tools.innosetup.7.1.1.nupkg -OutFile $pkg
+          if ((Get-FileHash $pkg).Hash -ne '116CC1548C861F2F9BB9AEF9B3017ED834E49804B6435853A8B6BA2E8F76BA67') { throw 'Unexpected compiler package' }
+          Expand-Archive $pkg "$env:RUNNER_TEMP/inno"
+          $iscc = "$env:RUNNER_TEMP/inno/tools/ISCC.exe"
 
           $version = "${{ github.ref_name }}"
           $stage = Join-Path $PWD "release-package/Touchpad2Tablet-$version"

@@ -48,19 +48,77 @@ LicenseFile=..\LICENSE
 MinVersion=10.0.17763
 
 [Languages]
-; Inno Setup 6 does not ship a Simplified Chinese message file (it lives in the unofficial translations
-; project), so the wizard itself is English. Everything the wizard shows from this script - task names,
-; status messages - is written in Chinese where it matters, and the application is Chinese throughout.
 Name: "english"; MessagesFile: "compiler:Default.isl"
+Name: "chinese"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
+Name: "japanese"; MessagesFile: "compiler:Languages\Japanese.isl"
+Name: "korean"; MessagesFile: "compiler:Languages\Korean.isl"
+
+[CustomMessages]
+english.ViewReadmeFile=Read the quick guide
+chinese.ViewReadmeFile=查看快速上手指南
+japanese.ViewReadmeFile=クイックガイドを読む
+korean.ViewReadmeFile=빠른 시작 가이드 보기
+english.DriverTask=Set up game drivers automatically (administrator approval only if needed)
+chinese.DriverTask=自动准备游戏驱动（仅缺失或无响应时请求管理员授权）
+japanese.DriverTask=ゲーム用ドライバーを自動設定（必要時のみ管理者承認）
+korean.DriverTask=게임 드라이버 자동 설정(필요한 경우에만 관리자 승인)
+english.GameInput=Game input:
+chinese.GameInput=游戏输入：
+japanese.GameInput=ゲーム入力：
+korean.GameInput=게임 입력:
+english.Checking=Checking game drivers…
+chinese.Checking=正在检查游戏驱动…
+japanese.Checking=ドライバーを確認中…
+korean.Checking=게임 드라이버 확인 중…
+english.Preparing=Waiting for Windows approval and driver setup…
+chinese.Preparing=正在准备游戏驱动，请等待 Windows 授权和安装完成…
+japanese.Preparing=Windows の承認とインストールをお待ちください…
+korean.Preparing=Windows 승인과 드라이버 설치를 기다려 주세요…
+english.Verifying=Verifying drivers…
+chinese.Verifying=正在验证游戏驱动…
+japanese.Verifying=ドライバーを検証中…
+korean.Verifying=드라이버 검증 중…
+english.Reboot=Save your work, restart Windows and reopen the app.
+chinese.Reboot=请保存工作并重启电脑，然后打开应用检查驱动。
+japanese.Reboot=保存して再起動後にアプリを開いてください。
+korean.Reboot=저장하고 다시 시작한 후 앱을 여세요.
+english.PenFailed=Retry pen setup in Home. Report the problem if it persists.
+chinese.PenFailed=虚拟笔驱动安装未完成。请在首页重试，若仍失败请提交问题。
+japanese.PenFailed=ホームで仮想ペンの導入を再試行し、失敗が続く場合は報告してください。
+korean.PenFailed=홈에서 가상 펜 설치를 재시도하고 계속 실패하면 신고하세요.
+english.BadCommand=Invalid pen setup command. Report from Home.
+chinese.BadCommand=虚拟笔安装命令无效。请在首页提交问题。
+japanese.BadCommand=ペン導入コマンドが無効です。ホームから報告してください。
+korean.BadCommand=펜 설치 명령 오류. 홈에서 신고하세요.
+english.Conflict=Existing third-party driver preserved. Pen support may be limited.
+chinese.Conflict=已保留现有第三方驱动。部分游戏可能无法使用虚拟笔。
+japanese.Conflict=既存ドライバーを保持しました。一部のゲームでペンが使えない場合があります。
+korean.Conflict=기존 드라이버를 유지했습니다. 일부 게임에서 펜을 쓸 수 없습니다.
+english.Canceled=Approval canceled. Continue later in Home.
+chinese.Canceled=已取消驱动授权。可稍后从首页继续。
+japanese.Canceled=承認を取り消しました。ホームで再開できます。
+korean.Canceled=승인 취소. 홈에서 계속할 수 있습니다.
+english.Incomplete=Drivers not ready. Check your connection and retry in Home.
+chinese.Incomplete=游戏驱动未准备完成。请检查网络，在首页重试。
+japanese.Incomplete=接続を確認しホームで再試行してください。
+korean.Incomplete=연결을 확인하고 홈에서 재시도하세요.
+english.Installed=App installed. %1 (code %2)
+chinese.Installed=应用已安装。%1（代码 %2）
+japanese.Installed=インストール完了。%1（コード %2）
+korean.Installed=설치 완료. %1(코드 %2)
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
-Name: "installdriver"; Description: "自动准备游戏驱动（仅缺失或无响应时请求管理员授权）"; GroupDescription: "游戏输入："
+Name: "installdriver"; Description: "{cm:DriverTask}"; GroupDescription: "{cm:GameInput}"
 
 [Files]
 Source: "{#SourceDir}\Touchpad2Tablet.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#SourceDir}\README.md"; DestDir: "{app}"; Flags: ignoreversion isreadme
+Source: "{#SourceDir}\README.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\README.en.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SourceDir}\README.ja.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SourceDir}\README.ko.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SourceDir}\README.ja.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SourceDir}\README.ko.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\THIRD-PARTY-NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\RELEASE-NOTES.md"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
@@ -93,6 +151,14 @@ Name: "{group}\{cm:UninstallProgram,Touchpad2Tablet}"; Filename: "{uninstallexe}
 Name: "{autodesktop}\Touchpad2Tablet"; Filename: "{app}\Touchpad2Tablet.exe"; Tasks: desktopicon
 
 [Run]
+Filename: "{app}\README.en.md"; Languages: english; Description: "{cm:ViewReadmeFile}"; Flags: shellexec postinstall skipifsilent unchecked
+Filename: "{app}\README.md"; Languages: chinese; Description: "{cm:ViewReadmeFile}"; Flags: shellexec postinstall skipifsilent unchecked
+Filename: "{app}\README.ja.md"; Languages: japanese; Description: "{cm:ViewReadmeFile}"; Flags: shellexec postinstall skipifsilent unchecked
+Filename: "{app}\README.ko.md"; Languages: korean; Description: "{cm:ViewReadmeFile}"; Flags: shellexec postinstall skipifsilent unchecked
+Filename: "{app}\README.en.md"; Languages: english; Description: "{cm:ViewReadmeFile}"; Flags: shellexec postinstall skipifsilent unchecked
+Filename: "{app}\README.md"; Languages: chinese; Description: "{cm:ViewReadmeFile}"; Flags: shellexec postinstall skipifsilent unchecked
+Filename: "{app}\README.ja.md"; Languages: japanese; Description: "{cm:ViewReadmeFile}"; Flags: shellexec postinstall skipifsilent unchecked
+Filename: "{app}\README.ko.md"; Languages: korean; Description: "{cm:ViewReadmeFile}"; Flags: shellexec postinstall skipifsilent unchecked
 Filename: "{app}\Touchpad2Tablet.exe"; Description: "{cm:LaunchProgram,Touchpad 2 Tablet}"; \
   Parameters: "--setup-result={code:SetupResult}"; Flags: nowait postinstall skipifsilent runasoriginaluser
 
@@ -135,12 +201,12 @@ begin
   if (CurStep <> ssPostInstall) or (not WizardIsTaskSelected('installdriver')) then
     Exit;
 
-  WizardForm.StatusLabel.Caption := '正在检查游戏驱动…';
+  WizardForm.StatusLabel.Caption := CustomMessage('Checking');
   Plan := ProbeDrivers;
   DriverResult := Plan;
   if (Plan >= 10) and (Plan <= 12) then
   begin
-    WizardForm.StatusLabel.Caption := '正在准备游戏驱动，请等待 Windows 授权和安装完成…';
+    WizardForm.StatusLabel.Caption := CustomMessage('Preparing');
     if not ShellExec('runas', ExpandConstant('{app}\Touchpad2Tablet.exe'),
         '--install-game-drivers ' + IntToStr(Plan), ExpandConstant('{app}'),
         SW_HIDE, ewWaitUntilTerminated, DriverResult) then
@@ -149,7 +215,7 @@ begin
     end
     else if DriverResult = 0 then
     begin
-      WizardForm.StatusLabel.Caption := '正在验证游戏驱动…';
+      WizardForm.StatusLabel.Caption := CustomMessage('Verifying');
       DriverResult := ProbeDrivers;
       if DriverResult = 11 then DriverResult := 20004
       else if (DriverResult = 10) or (DriverResult = 12) then DriverResult := 3010;
@@ -157,18 +223,18 @@ begin
   end;
   if DriverResult = 0 then Exit;
   if (DriverResult = 3010) or (DriverResult = 20005) or (DriverResult = 20006) then
-    Notice := '请保存工作并重启电脑，然后打开应用检查驱动。'
+    Notice := CustomMessage('Reboot')
   else if (DriverResult = 20004) or (DriverResult = 20007) then
-    Notice := '虚拟笔驱动安装未完成。请在首页重试，若仍失败请提交问题。'
+    Notice := CustomMessage('PenFailed')
   else if DriverResult = 20008 then
-    Notice := '虚拟笔安装命令无效。请在首页提交问题。'
+    Notice := CustomMessage('BadCommand')
   else if DriverResult = 13 then
-    Notice := '已保留现有第三方驱动。部分游戏可能无法使用虚拟笔。'
+    Notice := CustomMessage('Conflict')
   else if DriverResult = 1223 then
-    Notice := '已取消驱动授权。可稍后从首页继续。'
+    Notice := CustomMessage('Canceled')
   else
-    Notice := '游戏驱动未准备完成。请检查网络，在首页重试。';
+    Notice := CustomMessage('Incomplete');
   Log('Game driver setup result ' + IntToStr(DriverResult));
-  SuppressibleMsgBox('应用已安装。' + Notice + '（代码 ' + IntToStr(DriverResult) + '）',
+  SuppressibleMsgBox(FmtMessage(CustomMessage('Installed'), [Notice, IntToStr(DriverResult)]),
                      mbInformation, MB_OK, IDOK);
 end;

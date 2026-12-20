@@ -4,10 +4,10 @@
     <Application.Resources>
         <FontFamily x:Key="InterfaceFont">pack://application:,,,/Assets/#T2T Text, pack://application:,,,/Assets/#T2T Song, Noto Serif SC, SimSun, Georgia</FontFamily>
         <Style TargetType="ToolTip">
-            <Setter Property="FontFamily" Value="{StaticResource InterfaceFont}"/>
+            <Setter Property="FontFamily" Value="{DynamicResource InterfaceFont}"/>
         </Style>
         <Style TargetType="ContextMenu">
-            <Setter Property="FontFamily" Value="{StaticResource InterfaceFont}"/>
+            <Setter Property="FontFamily" Value="{DynamicResource InterfaceFont}"/>
         </Style>
     </Application.Resources>
 </Application>

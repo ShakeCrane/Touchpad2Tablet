@@ -1,6 +1,6 @@
 # Touchpad 2 Tablet · 使用手册
 
-[返回首页与问题反馈](../README.md) · [English](GUIDE.en.md)
+[返回首页与问题反馈](../README.md) · [English](GUIDE.en.md) · [日本語](GUIDE.ja.md) · [한국어](GUIDE.ko.md)
 
 ## 状态
 

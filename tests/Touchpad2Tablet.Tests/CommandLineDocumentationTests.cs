@@ -36,14 +36,17 @@ public class CommandLineDocumentationTests
     }
 
     [Theory]
-    [InlineData("README.md", "GUIDE.md")]
-    [InlineData("README.en.md", "GUIDE.en.md")]
-    public void PlayersCanFindTheGuideAndReportProblemsWithoutLaunchingTheApp(string home, string guide)
+    [InlineData("README.md", "GUIDE.md", "提交问题")]
+    [InlineData("README.en.md", "GUIDE.en.md", "Report issue")]
+    [InlineData("README.ja.md", "GUIDE.ja.md", "問題を報告")]
+    [InlineData("README.ko.md", "GUIDE.ko.md", "문제 신고")]
+    public void PlayersCanFindTheGuideAndReportProblemsWithoutLaunchingTheApp(string home, string guide, string report)
     {
         var text = File.ReadAllText(Path.Combine(Root(), home));
         const string template = "device-compatibility.md";
         Assert.Contains("/docs/" + guide, text);
-        Assert.Contains("提交问题", text);
+        Assert.Contains(report, text);
+        Assert.True(File.Exists(Path.Combine(Root(), "docs", guide)));
         Assert.Contains("/issues/new?template=" + template, text);
         Assert.True(File.Exists(Path.Combine(Root(), ".github", "ISSUE_TEMPLATE", template)));
     }

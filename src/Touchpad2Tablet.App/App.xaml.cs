@@ -44,6 +44,14 @@ public partial class App : System.Windows.Application
             return;
         }
 
+        LanguagePreference.Initialize();
+        if (L10n.Language is "ja" or "ko")
+        {
+            var fallback = L10n.Language == "ja" ? "Yu Gothic UI, Meiryo" : "Malgun Gothic";
+            Resources["InterfaceFont"] = new System.Windows.Media.FontFamily(
+                "pack://application:,,,/Assets/#T2T Text, " + fallback + ", Segoe UI");
+        }
+
         // A tray application must not die because one callback ran on the wrong thread: log what
         // happened and keep the process (and the pen state it is responsible for) alive.
         DispatcherUnhandledException += (_, args) =>
@@ -148,8 +156,8 @@ public partial class App : System.Windows.Application
             try
             {
                 System.Windows.MessageBox.Show(
-                    $"已经有一个旧版本在运行：{running.Version}\n这一次启动的是：{mine}\n\n"
-                    + "请先在托盘图标上右键「退出」，再重新打开这个新版本。",
+                    L10n.F($"已经有一个旧版本在运行：{running.Version}\n这一次启动的是：{mine}\n\n")
+                    + L10n.T("请先在托盘图标上右键「退出」，再重新打开这个新版本。"),
                     "Touchpad2Tablet", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch
@@ -254,6 +262,22 @@ public partial class App : System.Windows.Application
         _instanceMutex?.Dispose();
         _instanceMutex = null;
         base.OnExit(e);
+        if (LanguagePreference.Restart)
+        {
+            try
+            {
+                var start = new ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = false };
+                if (Path.GetFileNameWithoutExtension(start.FileName).Equals("dotnet", StringComparison.OrdinalIgnoreCase))
+                    start.ArgumentList.Add(Environment.GetCommandLineArgs()[0]);
+                if (SettingsStore.ForceSafeMode) start.ArgumentList.Add("--safe");
+                Process.Start(start);
+            }
+            catch (Exception ex)
+            {
+                AppLog.Write("Restart failed: " + Verbose(ex));
+                System.Windows.MessageBox.Show(L10n.T("请手动重新打开应用。"), "Touchpad 2 Tablet");
+            }
+        }
     }
 
     private static void RunDeviceProbe()

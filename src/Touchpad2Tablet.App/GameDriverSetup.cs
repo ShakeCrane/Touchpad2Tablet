@@ -19,7 +19,7 @@ internal static class GameDriverSetup
             using var expected = typeof(GameDriverSetup).Assembly.GetManifestResourceStream("TabletSetupScript");
             if (expected == null || !System.Security.Cryptography.SHA256.HashData(file)
                     .SequenceEqual(System.Security.Cryptography.SHA256.HashData(expected)))
-                throw new InvalidDataException("安装脚本校验失败，请重新下载完整安装包。");
+                throw new InvalidDataException(L10n.T("安装脚本校验失败，请重新下载完整安装包。"));
             return file;
         }
         catch

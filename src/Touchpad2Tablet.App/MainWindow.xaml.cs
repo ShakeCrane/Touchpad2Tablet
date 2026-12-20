@@ -338,6 +338,8 @@ public partial class MainWindow : Window
         if (setup?.Pen == true) _setup.PenFailure = setup;
         else _setup.TabletFailure = setup;
         InitializeComponent();
+        LanguagePicker.SelectedValue = LanguagePreference.Current;
+        LanguagePicker.SelectionChanged += ChangeLanguage;
         InitializeTray();
         LoadSettings();
         RefreshDevices();
@@ -358,25 +360,25 @@ public partial class MainWindow : Window
     private void InitializeTray()
     {
         var menu = new Forms.ContextMenuStrip();
-        menu.Items.Add("打开主界面", null, (_, _) => Dispatcher.BeginInvoke(new Action(ShowFromTray)));
+        menu.Items.Add(L10n.T("打开主界面"), null, (_, _) => Dispatcher.BeginInvoke(new Action(ShowFromTray)));
 
-        var modeMenu = new Forms.ToolStripMenuItem("运行模式");
-        AddTrayMode(modeMenu, ActivationPolicy.AlwaysOn, "总是开启");
-        AddTrayMode(modeMenu, ActivationPolicy.Whitelist, "程序白名单");
-        AddTrayMode(modeMenu, ActivationPolicy.Blacklist, "程序黑名单");
-        AddTrayMode(modeMenu, ActivationPolicy.AlwaysOff, "总是关闭");
+        var modeMenu = new Forms.ToolStripMenuItem(L10n.T("运行模式"));
+        AddTrayMode(modeMenu, ActivationPolicy.AlwaysOn, L10n.T("总是开启"));
+        AddTrayMode(modeMenu, ActivationPolicy.Whitelist, L10n.T("程序白名单"));
+        AddTrayMode(modeMenu, ActivationPolicy.Blacklist, L10n.T("程序黑名单"));
+        AddTrayMode(modeMenu, ActivationPolicy.AlwaysOff, L10n.T("总是关闭"));
         menu.Items.Add(modeMenu);
         menu.Items.Add(new Forms.ToolStripSeparator());
 
         // The hotkey verdict tells the player "pause from the tray menu when Ctrl+Alt+F12 is taken". Until now
         // that menu had no such item, so the advice pointed at nothing.
-        _trayPauseItem = new Forms.ToolStripMenuItem("暂停映射") { CheckOnClick = false };
+        _trayPauseItem = new Forms.ToolStripMenuItem(L10n.T("暂停映射")) { CheckOnClick = false };
         _trayPauseItem.Click += (_, _) => Dispatcher.BeginInvoke(new Action(ToggleEmergencyPause));
         menu.Items.Add(_trayPauseItem);
 
-        menu.Items.Add("检查更新…", null,
+        menu.Items.Add(L10n.T("检查更新…"), null,
             (_, _) => Dispatcher.BeginInvoke(new Action(() => _ = CheckForUpdatesAsync(trayInitiated: true))));
-        menu.Items.Add("退出", null, (_, _) => Dispatcher.BeginInvoke(new Action(ExitApplication)));
+        menu.Items.Add(L10n.T("退出"), null, (_, _) => Dispatcher.BeginInvoke(new Action(ExitApplication)));
 
         _tray = new Forms.NotifyIcon
         {
@@ -513,7 +515,7 @@ public partial class MainWindow : Window
             return;
 
         var paused = !TouchpadControl.Enabled;
-        _trayPauseItem.Text = paused ? "恢复映射" : "暂停映射";
+        _trayPauseItem.Text = paused ? L10n.T("恢复映射") : L10n.T("暂停映射");
         _trayPauseItem.Checked = paused;
         _trayPauseItem.Enabled = _settings.ActivationMode != ActivationPolicy.AlwaysOff;
     }
@@ -661,7 +663,7 @@ public partial class MainWindow : Window
         if (minimized && _settings.StartMinimized)
         {
             Hide();
-            FooterStatus.Text = "Touchpad2Tablet 已在系统托盘运行。";
+            FooterStatus.Text = L10n.T("Touchpad2Tablet 已在系统托盘运行。");
         }
 
         // The constructor already enumerated, but it ran before the window existed and before the
@@ -678,7 +680,7 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             // Event hooks are normally available. Keep a low-frequency fallback on restricted systems.
-            FooterStatus.Text = "Windows 前台事件监听不可用，已启用低频备用检测：" + ex.Message;
+            FooterStatus.Text = L10n.T("Windows 前台事件监听不可用，已启用低频备用检测：") + ex.Message;
             // Watchdog is started below even when the event hook succeeds.
         }
 
@@ -1192,63 +1194,63 @@ public partial class MainWindow : Window
         // fighting the absolute pen, so it must be live exactly while this software is working.
         var mode = ActivationPolicy.Normalize(_settings.ActivationMode) switch
         {
-            ActivationPolicy.AlwaysOn => "总是开启",
-            ActivationPolicy.Whitelist => "程序白名单",
-            ActivationPolicy.Blacklist => "程序黑名单",
-            _ => "总是关闭"
+            ActivationPolicy.AlwaysOn => L10n.T("总是开启"),
+            ActivationPolicy.Whitelist => L10n.T("程序白名单"),
+            ActivationPolicy.Blacklist => L10n.T("程序黑名单"),
+            _ => L10n.T("总是关闭")
         };
 
         CurrentForegroundText.Text = _foregroundIsSelf
             ? _lastExternalForegroundApplication is null
-                ? "Touchpad 2 Tablet 设置窗口（当前不匹配任何应用规则）"
-                : $"Touchpad 2 Tablet 设置窗口 · 上一个程序：{_lastExternalForegroundApplication.DisplayName}"
+                ? L10n.T("Touchpad 2 Tablet 设置窗口（当前不匹配任何应用规则）")
+                : L10n.F($"Touchpad 2 Tablet 设置窗口 · 上一个程序：{_lastExternalForegroundApplication.DisplayName}")
             : _foregroundApplication is null
-                ? (_foregroundIsSelf ? "Touchpad 2 Tablet 窗口（按设计不采集）" : "未识别到前台程序")
-                : $"{_foregroundApplication.DisplayName} · {_foregroundApplication.ExecutablePath ?? "路径不可读"}";
+                ? (_foregroundIsSelf ? L10n.T("Touchpad 2 Tablet 窗口（按设计不采集）") : L10n.T("未识别到前台程序"))
+                : $"{_foregroundApplication.DisplayName} · {_foregroundApplication.ExecutablePath ?? L10n.T("路径不可读")}";
 
         var mappingPaused = !TouchpadControl.Enabled;
         ResumeModeButton.Visibility = mappingPaused ? Visibility.Visible : Visibility.Collapsed;
-        ResumeModeButton.Content = $"恢复{mode}";
+        ResumeModeButton.Content = L10n.F($"恢复{mode}");
         var hasOutput = _tablet is { IsRunning: true } || _vmultiOutput is not null;
         var waiting = !_serviceActive && _settings.ActivationMode == ActivationPolicy.Whitelist
             && _settings.WhitelistApplications.Count > 0 && !_sessionSuspended && !_deviceRemoved && SelectedDevice != null;
-        StatusBadge.Text = mappingPaused ? "临时关闭"
-            : waiting ? "等待游戏" : !_serviceActive ? "已暂停"
-            : hasOutput ? "工作中" : "仅预览";
+        StatusBadge.Text = mappingPaused ? L10n.T("临时关闭")
+            : waiting ? L10n.T("等待游戏") : !_serviceActive ? L10n.T("已暂停")
+            : hasOutput ? L10n.T("工作中") : L10n.T("仅预览");
         StatusDot.Fill = _serviceActive && !mappingPaused && hasOutput ? OkDotBrush : PauseDotBrush;
-        HeaderReasonText.Text = mappingPaused ? "恢复后沿用上次的模式" : waiting
-            ? "仅在名单中的游戏里启用" : DescribeActivationReason();
+        HeaderReasonText.Text = mappingPaused ? L10n.T("恢复后沿用上次的模式") : waiting
+            ? L10n.T("仅在名单中的游戏里启用") : DescribeActivationReason();
         UpdateTrayPauseItem();
         UpdateTrayTooltip();
         ExpireFooterStatus();
 
-        ActivationModeSummary.Text = mappingPaused ? "已临时关闭" : $"当前模式：{mode}";
+        ActivationModeSummary.Text = mappingPaused ? L10n.T("已临时关闭") : L10n.F($"当前模式：{mode}");
         ActivationStateText.Text = mappingPaused ? "" : !_serviceActive
             ? (_foregroundIsSelf
-                ? "设置窗口中暂停采集"
-                : "等待游戏进入前台")
-            : TouchpadControl.Enabled ? "当前状态：允许工作" : "当前状态：紧急暂停";
+                ? L10n.T("设置窗口中暂停采集")
+                : L10n.T("等待游戏进入前台"))
+            : TouchpadControl.Enabled ? L10n.T("当前状态：允许工作") : L10n.T("当前状态：紧急暂停");
         ActivationStateText.Foreground = _serviceActive ? OkTextBrush : PauseTextBrush;
 
         if (mappingPaused)
-            ServiceStatusText.Text = $"已临时关闭。恢复后将继续使用{mode}。";
+            ServiceStatusText.Text = L10n.F($"已临时关闭。恢复后将继续使用{mode}。");
         else if (!_serviceActive)
         {
             ServiceStatusText.Text = IdleServiceHint();
         }
         else if (SelectedDevice is null)
-            ServiceStatusText.Text = "当前模式允许工作，但尚未选择可用的触摸板。";
+            ServiceStatusText.Text = L10n.T("当前模式允许工作，但尚未选择可用的触摸板。");
         else if (_receiver is not null && (_tablet is { IsRunning: true } || _vmultiOutput is not null))
-            ServiceStatusText.Text = (_tablet is { IsRunning: true } ? "虚拟数位板已连上：" : "虚拟笔输出已连接：")
+            ServiceStatusText.Text = (_tablet is { IsRunning: true } ? L10n.T("虚拟数位板已连上：") : L10n.T("虚拟笔输出已连接："))
                 + (_settings.TipDownOnContact
-                    ? "单指触摸=笔尖按下，离开或多指=抬笔。"
-                    : "单指移动=笔尖位置，不按笔尖（仅移动）；需要点击请用键盘或打开“单指接触时按下笔尖”。");
+                    ? L10n.T("单指触摸=笔尖按下，离开或多指=抬笔。")
+                    : L10n.T("单指移动=笔尖位置，不按笔尖（仅移动）；需要点击请用键盘或打开“单指接触时按下笔尖”。"));
         else if (_receiver is not null)
-            ServiceStatusText.Text = "后台监听已启动，但未连接兼容 VMulti；当前仅预览，不输出笔输入。";
+            ServiceStatusText.Text = L10n.T("后台监听已启动，但未连接兼容 VMulti；当前仅预览，不输出笔输入。");
         else if (_receiverStartFailed)
-            ServiceStatusText.Text = "后台输入监听启动失败；请刷新设备或检查兼容性。";
+            ServiceStatusText.Text = L10n.T("后台输入监听启动失败；请刷新设备或检查兼容性。");
         else
-            ServiceStatusText.Text = "正在启动后台输入监听…";
+            ServiceStatusText.Text = L10n.T("正在启动后台输入监听…");
     
         // Keep the device-test page in step with whatever the state machine just decided.
         UpdateChecklist();
@@ -1267,40 +1269,40 @@ public partial class MainWindow : Window
     {
         var mode = ActivationPolicy.Normalize(_settings.ActivationMode);
         if (string.Equals(mode, ActivationPolicy.AlwaysOff, StringComparison.OrdinalIgnoreCase))
-            return "总是关闭";
+            return L10n.T("总是关闭");
         if (string.Equals(mode, ActivationPolicy.AlwaysOn, StringComparison.OrdinalIgnoreCase))
-            return "总是开启";
+            return L10n.T("总是开启");
         if (string.Equals(mode, ActivationPolicy.Blacklist, StringComparison.OrdinalIgnoreCase))
-            return "程序黑名单";
-        return "程序白名单";
+            return L10n.T("程序黑名单");
+        return L10n.T("程序白名单");
     }
 
     private string DescribeActivationReason()
     {
         var mode = _settings.ActivationMode;
         if (string.Equals(mode, ActivationPolicy.AlwaysOff, StringComparison.OrdinalIgnoreCase))
-            return "运行模式：总是关闭";
+            return L10n.T("运行模式：总是关闭");
 
         if (string.Equals(mode, ActivationPolicy.AlwaysOn, StringComparison.OrdinalIgnoreCase))
-            return _serviceActive ? "运行模式：总是开启" : "运行模式：总是开启 · 服务未就绪";
+            return _serviceActive ? L10n.T("运行模式：总是开启") : L10n.T("运行模式：总是开启 · 服务未就绪");
 
         var whitelist = string.Equals(mode, ActivationPolicy.Whitelist, StringComparison.OrdinalIgnoreCase);
         if (_foregroundIsSelf)
-            return whitelist ? "设置窗口在前台 · 白名单模式暂停" : "设置窗口在前台 · 黑名单模式暂停";
+            return whitelist ? L10n.T("设置窗口在前台 · 白名单模式暂停") : L10n.T("设置窗口在前台 · 黑名单模式暂停");
 
         var name = _foregroundApplication?.DisplayName;
         if (string.IsNullOrEmpty(name))
         {
             // Distinguish this window from an unknown foreground process.
             if (_foregroundIsSelf)
-                return whitelist ? "白名单模式 · Touchpad 2 Tablet 窗口在前台" : "黑名单模式 · Touchpad 2 Tablet 窗口在前台";
+                return whitelist ? L10n.T("白名单模式 · Touchpad 2 Tablet 窗口在前台") : L10n.T("黑名单模式 · Touchpad 2 Tablet 窗口在前台");
 
-            return whitelist ? "白名单模式 · 未识别前台程序" : "黑名单模式 · 未识别前台程序";
+            return whitelist ? L10n.T("白名单模式 · 未识别前台程序") : L10n.T("黑名单模式 · 未识别前台程序");
         }
 
         return whitelist
-            ? (_serviceActive ? $"白名单命中：{name}" : $"白名单未命中：{name}")
-            : (_serviceActive ? $"黑名单未命中：{name}" : $"黑名单命中：{name}");
+            ? (_serviceActive ? L10n.F($"白名单命中：{name}") : L10n.F($"白名单未命中：{name}"))
+            : (_serviceActive ? L10n.F($"黑名单未命中：{name}") : L10n.F($"黑名单命中：{name}"));
     }
 
     /// <summary>
@@ -1383,7 +1385,7 @@ public partial class MainWindow : Window
     {
         if (_lastExternalForegroundApplication is null)
         {
-            FooterStatus.Text = "尚未识别上一个前台程序。请先打开目标程序，再切回 Touchpad2Tablet。";
+            FooterStatus.Text = L10n.T("尚未识别上一个前台程序。请先打开目标程序，再切回 Touchpad2Tablet。");
             return;
         }
 
@@ -1406,8 +1408,8 @@ public partial class MainWindow : Window
     {
         var dialog = new Microsoft.Win32.OpenFileDialog
         {
-            Title = "选择要加入规则的程序",
-            Filter = "Windows 程序 (*.exe)|*.exe",
+            Title = L10n.T("选择要加入规则的程序"),
+            Filter = L10n.T("Windows 程序 (*.exe)|*.exe"),
             Multiselect = true,
             CheckFileExists = true
         };
@@ -1431,9 +1433,9 @@ public partial class MainWindow : Window
         }
 
         FooterStatus.Text = entries.Count == 1 && overflow == 0
-            ? added == 0 ? "该程序已经在列表中。" : $"已添加程序：{Path.GetFileName(target[^1])}"
-            : $"已添加 {added} 个程序。" + (duplicates > 0 ? $"跳过 {duplicates} 个重复项。" : "")
-                + (overflow > 0 ? $"列表已满，另有 {overflow} 个未添加。" : "");
+            ? added == 0 ? L10n.T("该程序已经在列表中。") : L10n.F($"已添加程序：{Path.GetFileName(target[^1])}")
+            : L10n.F($"已添加 {added} 个程序。") + (duplicates > 0 ? L10n.F($"跳过 {duplicates} 个重复项。") : "")
+                + (overflow > 0 ? L10n.F($"列表已满，另有 {overflow} 个未添加。") : "");
     }
 
     private void RemoveWhitelist_Click(object sender, RoutedEventArgs e) =>
@@ -1455,10 +1457,10 @@ public partial class MainWindow : Window
 
     private static string DeviceLabel(TouchpadDevice device) => device.Connection switch
     {
-        TouchpadConnection.I2C => "内置触摸板",
-        TouchpadConnection.Receiver => "USB 接收器接口",
-        TouchpadConnection.Usb => "USB 触摸板",
-        TouchpadConnection.Bluetooth => "蓝牙触摸板",
+        TouchpadConnection.I2C => L10n.T("内置触摸板"),
+        TouchpadConnection.Receiver => L10n.T("USB 接收器接口"),
+        TouchpadConnection.Usb => L10n.T("USB 触摸板"),
+        TouchpadConnection.Bluetooth => L10n.T("蓝牙触摸板"),
         _ => device.Name
     };
 
@@ -1502,7 +1504,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            FooterStatus.Text = "设备枚举失败：" + ex.Message;
+            FooterStatus.Text = L10n.T("设备枚举失败：") + ex.Message;
         }
 
         _devicesEnumerated = true;
@@ -1515,9 +1517,9 @@ public partial class MainWindow : Window
         {
             var size = device.Width.HasValue && device.Height.HasValue
                 ? $"{device.Width.Value:F0} × {device.Height.Value:F0} mm"
-                : "尺寸未知";
+                : L10n.T("尺寸未知");
             return device.Connection == TouchpadConnection.Receiver
-                ? $"USB 接收器接口 [{device.Vendor:X4}:{device.Product:X4}]"
+                ? L10n.F($"USB 接收器接口 [{device.Vendor:X4}:{device.Product:X4}]")
                 : $"{DeviceLabel(device)} · {size} [{device.Vendor:X4}:{device.Product:X4}]";
         }).ToArray();
 
@@ -1534,21 +1536,21 @@ public partial class MainWindow : Window
         {
             _settings.SelectedDevicePath = selected.Path;
             _settings.SelectedDeviceSignature = selected.Signature;
-            FooterStatus.Text = $"已识别输入接口：{DeviceLabel(selected)}。";
+            FooterStatus.Text = L10n.F($"已识别输入接口：{DeviceLabel(selected)}。");
             AppLog.Write($"devices: using '{selected.Name}' {selected.Vendor:X4}:{selected.Product:X4}");
         }
         else if (_devices.Count == 0)
         {
-            FooterStatus.Text = "未发现可读取的 Windows Precision Touchpad。可以生成诊断报告帮助定位问题。";
+            FooterStatus.Text = L10n.T("未发现可读取的 Windows Precision Touchpad。可以生成诊断报告帮助定位问题。");
         }
         else
         {
-            FooterStatus.Text = $"发现 {_devices.Count} 个输入接口，请选择要使用的设备。";
+            FooterStatus.Text = L10n.F($"发现 {_devices.Count} 个输入接口，请选择要使用的设备。");
         }
 
         TouchpadHint.Text = _devices.Any(d => d.Connection == TouchpadConnection.Receiver)
-            ? "接收器也会显示输入接口，不代表多了一块触摸板。自动模式按实际触点选择，手动选择可固定设备。"
-            : "每次开始定位时，以第一块收到触点的触摸板为准。手动选择可固定设备。";
+            ? L10n.T("接收器也会显示输入接口，不代表多了一块触摸板。自动模式按实际触点选择，手动选择可固定设备。")
+            : L10n.T("每次开始定位时，以第一块收到触点的触摸板为准。手动选择可固定设备。");
         _selectedDevicePath = SelectedDevice?.Path;
         if (IsLoaded && _preparePenOnLaunch && SelectedDevice is not null)
             RefreshVMultiStatus();
@@ -1649,24 +1651,24 @@ public partial class MainWindow : Window
         if (SelectedDevice is not { } device)
         {
             DeviceSummary.Text = _devices.Count == 0
-                ? "未发现兼容的 Precision Touchpad。设备可能使用了非标准 HID 描述符，或 Windows 未将其暴露为 Raw Input 触摸板。"
-                : $"发现 {_devices.Count} 个设备，但尚未选择。";
+                ? L10n.T("未发现兼容的 Precision Touchpad。设备可能使用了非标准 HID 描述符，或 Windows 未将其暴露为 Raw Input 触摸板。")
+                : L10n.F($"发现 {_devices.Count} 个设备，但尚未选择。");
             return;
         }
 
-        var width = device.Width.HasValue ? $"{device.Width.Value:F1} mm" : "未知";
-        var height = device.Height.HasValue ? $"{device.Height.Value:F1} mm" : "未知";
+        var width = device.Width.HasValue ? $"{device.Width.Value:F1} mm" : L10n.T("未知");
+        var height = device.Height.HasValue ? $"{device.Height.Value:F1} mm" : L10n.T("未知");
         DeviceSummary.Text =
             $"{DeviceLabel(device)}\nVID/PID：{device.Vendor:X4}:{device.Product:X4}\n"
-            + (device.Connection == TouchpadConnection.Receiver ? "接收器声明的接口，不代表连接了另一块实体触摸板。\n" : $"物理尺寸：{width} × {height}\n")
-            + $"输入报告长度：{device.InputLength} bytes · 坐标轴：{device.Axes.Count}"
-            + (device.DescriptorStatus == "ok" ? "\n坐标解码自检通过" : "");
+            + (device.Connection == TouchpadConnection.Receiver ? L10n.T("接收器声明的接口，不代表连接了另一块实体触摸板。\n") : L10n.F($"物理尺寸：{width} × {height}\n"))
+            + L10n.F($"输入报告长度：{device.InputLength} bytes · 坐标轴：{device.Axes.Count}")
+            + (device.DescriptorStatus == "ok" ? L10n.T("\n坐标解码自检通过") : "");
     }
 
     private void UpdateStatusBadge()
     {
         HeaderDeviceText.Text = SelectedDevice is { } device ? DeviceLabel(device)
-            : (_devices.Count == 0 ? "未发现触摸板" : "未选择设备");
+            : (_devices.Count == 0 ? L10n.T("未发现触摸板") : L10n.T("未选择设备"));
     }
 
     private void Range_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -1734,7 +1736,7 @@ public partial class MainWindow : Window
             ? System.Windows.Media.Transform.Identity
             : new System.Windows.Media.RotateTransform(rotation);
 
-        var areaText = $"保留 {width * 100:F0}% × {height * 100:F0}%，起点 {left * 100:F0}% / {top * 100:F0}%";
+        var areaText = L10n.F($"保留 {width * 100:F0}% × {height * 100:F0}%，起点 {left * 100:F0}% / {top * 100:F0}%");
         if (SelectedDevice is { Width: float deviceWidth, Height: float deviceHeight })
             areaText += $"（{deviceWidth * width:F1} × {deviceHeight * height:F1} mm）";
         AreaPreviewLabel.Text = areaText;
@@ -1757,15 +1759,15 @@ public partial class MainWindow : Window
         AreaPreviewXAxis.Text = invertX ? "X ←" : "X →";
         AreaPreviewYAxis.Text = invertY ? "Y ↑" : "Y ↓";
 
-        var parts = new List<string> { SelectedDevice is { } pad ? DeviceLabel(pad) : "触摸板" };
+        var parts = new List<string> { SelectedDevice is { } pad ? DeviceLabel(pad) : L10n.T("触摸板") };
         if (invertX || invertY)
         {
-            var axes = invertX && invertY ? "X 与 Y" : invertX ? "X" : "Y";
-            parts.Add($"反转 {axes} 轴");
+            var axes = invertX && invertY ? L10n.T("X 与 Y") : invertX ? "X" : "Y";
+            parts.Add(L10n.F($"反转 {axes} 轴"));
         }
 
         if (Math.Abs(rotation) >= 0.01)
-            parts.Add($"旋转 {rotation:F0}°");
+            parts.Add(L10n.F($"旋转 {rotation:F0}°"));
 
         AreaPreviewDetail.Text = string.Join(" · ", parts);
     }
@@ -1811,7 +1813,7 @@ public partial class MainWindow : Window
             AreaPreviewSurfaceSize.Text =
                 SelectedDevice is { Width: float w, Height: float h }
                     ? $"{w:F0} × {h:F0} mm"
-                    : "尺寸未知 · 按 16:9 显示";
+                    : L10n.T("尺寸未知 · 按 16:9 显示");
     }
 
     /// <summary>Rotation is part of the mapping, so it travels with the area settings.</summary>
@@ -1905,13 +1907,13 @@ public partial class MainWindow : Window
             + $"{_settings.AreaWidth}x{_settings.AreaHeight}");
     }
 
-    private void AlignFill_Click(object sender, RoutedEventArgs e) => ApplyAspectPreset(null, "已对齐：铺满整块触摸板");
+    private void AlignFill_Click(object sender, RoutedEventArgs e) => ApplyAspectPreset(null, L10n.T("已对齐：铺满整块触摸板"));
 
-    private void Align16By9_Click(object sender, RoutedEventArgs e) => ApplyAspectPreset(16d / 9d, "已对齐：16:9（居中）");
+    private void Align16By9_Click(object sender, RoutedEventArgs e) => ApplyAspectPreset(16d / 9d, L10n.T("已对齐：16:9（居中）"));
 
-    private void Align4By3_Click(object sender, RoutedEventArgs e) => ApplyAspectPreset(4d / 3d, "已对齐：4:3（居中）");
+    private void Align4By3_Click(object sender, RoutedEventArgs e) => ApplyAspectPreset(4d / 3d, L10n.T("已对齐：4:3（居中）"));
 
-    private void Align1By1_Click(object sender, RoutedEventArgs e) => ApplyAspectPreset(1d, "已对齐：1:1（居中）");
+    private void Align1By1_Click(object sender, RoutedEventArgs e) => ApplyAspectPreset(1d, L10n.T("已对齐：1:1（居中）"));
 
     private void AlignGame_Click(object sender, RoutedEventArgs e)
     {
@@ -1922,14 +1924,14 @@ public partial class MainWindow : Window
         {
             if (_lastGameDisplay is not { } screen)
             {
-                FooterStatus.Text = "请先切到游戏一次，以便识别游戏所在的显示器。";
+                FooterStatus.Text = L10n.T("请先切到游戏一次，以便识别游戏所在的显示器。");
                 return;
             }
             width = (int)Math.Round(width * screen.Width);
             height = (int)Math.Round(height * screen.Height);
         }
         ApplyAspectPreset(height > 0 ? width / (double)height : 16d / 9d,
-            $"已对齐：当前输出显示器的宽高比（{width}×{height}）");
+            L10n.F($"已对齐：当前输出显示器的宽高比（{width}×{height}）"));
     }
 
     private void ResetArea_Click(object sender, RoutedEventArgs e)
@@ -1955,7 +1957,7 @@ public partial class MainWindow : Window
         _settings.InvertY = false;
         SaveSettings();
         UpdateRangeLabels();
-        FooterStatus.Text = "已恢复完整触摸板区域。";
+        FooterStatus.Text = L10n.T("已恢复完整触摸板区域。");
     }
 
     /// <summary>Explains what the chosen output backend will actually do on this machine.</summary>
@@ -1982,35 +1984,35 @@ public partial class MainWindow : Window
                 && string.Equals(_settings.ActivationMode, ActivationPolicy.AlwaysOn, StringComparison.OrdinalIgnoreCase);
             BackendWarningBox.Visibility = risky ? Visibility.Visible : Visibility.Collapsed;
             BackendWarningText.Visibility = risky ? Visibility.Visible : Visibility.Collapsed;
-            BackendWarningText.Text = "当前是“虚拟数位板 + 总是开启”：整个桌面由虚拟笔驱动，触摸板会被当成数位板，"
-                + "菜单里移动就会拖拽。日常使用请把运行模式改成“程序白名单”。";
+            BackendWarningText.Text = L10n.T("当前是“虚拟数位板 + 总是开启”：整个桌面由虚拟笔驱动，触摸板会被当成数位板，")
+                + L10n.T("菜单里移动就会拖拽。日常使用请把运行模式改成“程序白名单”。");
         }
 
         // The header must describe what is actually in use, not what the profile asks for: after a temporary
         // fallback those differ, and silently showing the configured backend reads as "it is working".
-        HeaderBackendText.Text = _settings.AutomaticGameOutput && !_serviceActive ? "自动跟随游戏" : _gameUsesPen ? "虚拟笔（自动）" : _effectiveBackendOverride is not null
-            ? "虚拟笔（数位板暂不可用）"
+        HeaderBackendText.Text = _settings.AutomaticGameOutput && !_serviceActive ? L10n.T("自动跟随游戏") : _gameUsesPen ? L10n.T("虚拟笔（自动）") : _effectiveBackendOverride is not null
+            ? L10n.T("虚拟笔（数位板暂不可用）")
             : string.Equals(EffectiveBackend, "tablet", StringComparison.OrdinalIgnoreCase)
-                ? "虚拟数位板"
-                : "VMulti 虚拟笔";
+                ? L10n.T("虚拟数位板")
+                : L10n.T("VMulti 虚拟笔");
 
         if (_settings.AutomaticGameOutput)
         {
-            BackendDetailText.Text = "osu! lazer 和已开启内置数位板的 Estella 自动使用虚拟数位板，其他游戏默认使用虚拟笔。";
+            BackendDetailText.Text = L10n.T("osu! lazer 和已开启内置数位板的 Estella 自动使用虚拟数位板，其他游戏默认使用虚拟笔。");
             return;
         }
 
         if (!string.Equals(_settings.OutputBackend, "tablet", StringComparison.OrdinalIgnoreCase))
         {
-            BackendDetailText.Text = "当前使用 VMulti 虚拟笔：所有游戏都能收到绝对坐标笔输入，延迟最低；"
-                + "lazer 的 Tablet 设置不会出现（它靠内置 OpenTabletDriver 识别设备）。";
+            BackendDetailText.Text = L10n.T("当前使用 VMulti 虚拟笔：所有游戏都能收到绝对坐标笔输入，延迟最低；")
+                + L10n.T("lazer 的 Tablet 设置不会出现（它靠内置 OpenTabletDriver 识别设备）。");
             return;
         }
 
         BackendDetailText.Text = VirtualTabletBackend.ClientInstalled && !VirtualTabletBackend.DriverUnresponsive
-            ? "虚拟数位板：激活时会临时连上一块 8 字节报告的虚拟笔数位板，lazer 可识别并按你的区域/旋转设置工作；"
-              + "停止工作时立即断开，桌面不受影响。"
-            : "虚拟数位板驱动未安装或无响应，请在首页准备驱动。";
+            ? L10n.T("虚拟数位板：激活时会临时连上一块 8 字节报告的虚拟笔数位板，lazer 可识别并按你的区域/旋转设置工作；")
+              + L10n.T("停止工作时立即断开，桌面不受影响。")
+            : L10n.T("虚拟数位板驱动未安装或无响应，请在首页准备驱动。");
     }
 
     /// <summary>Fills the "output range" picker with the desktop and every connected display.</summary>
@@ -2029,19 +2031,19 @@ public partial class MainWindow : Window
 
         var monitors = MonitorLists();
         MonitorCombo.Items.Clear();
-        MonitorCombo.Items.Add(new ComboBoxItem { Content = "跟随游戏所在屏幕（推荐）", Tag = "game" });
-        MonitorCombo.Items.Add(new ComboBoxItem { Content = "整个虚拟桌面（多屏时横跨全部）", Tag = "all" });
+        MonitorCombo.Items.Add(new ComboBoxItem { Content = L10n.T("跟随游戏所在屏幕（推荐）"), Tag = "game" });
+        MonitorCombo.Items.Add(new ComboBoxItem { Content = L10n.T("整个虚拟桌面（多屏时横跨全部）"), Tag = "all" });
 
         var primary = monitors.FirstOrDefault(m => m.IsPrimary);
         if (primary.Width > 0)
-            MonitorCombo.Items.Add(new ComboBoxItem { Content = $"仅主显示器（{primary.Width} × {primary.Height}）", Tag = "primary" });
+            MonitorCombo.Items.Add(new ComboBoxItem { Content = L10n.F($"仅主显示器（{primary.Width} × {primary.Height}）"), Tag = "primary" });
 
         for (var i = 0; i < monitors.Count; i++)
         {
             var monitor = monitors[i];
             MonitorCombo.Items.Add(new ComboBoxItem
             {
-                Content = "仅 " + monitor.Name,
+                Content = L10n.T("仅 ") + monitor.Name,
                 Tag = $"index:{i}"
             });
         }
@@ -2065,13 +2067,13 @@ public partial class MainWindow : Window
     {
         if (MonitorDetailText is null) return;
         MonitorDetailText.Text = _displayPlan.Missing
-            ? "暂时无法确认原显示器，正在使用上方屏幕。识别到原屏幕后会自动恢复。"
+            ? L10n.T("暂时无法确认原显示器，正在使用上方屏幕。识别到原屏幕后会自动恢复。")
             : _settings.OutputMonitorMode switch
             {
-                "game" => "虚拟笔自动跟随游戏窗口。把游戏移到另一块屏幕，定位范围也会跟着移动。",
-                "all" when MonitorLists().Count > 1 => "虚拟笔跨屏定位。并排屏幕按缩放分配宽度，上下排列则分配高度。",
-                "all" => "当前只有一块显示器。接入其他屏幕后，虚拟笔会覆盖整个桌面。",
-                _ => "虚拟笔固定在所选屏幕。要跟随游戏窗口，请选择「跟随游戏所在屏幕」。"
+                "game" => L10n.T("虚拟笔自动跟随游戏窗口。把游戏移到另一块屏幕，定位范围也会跟着移动。"),
+                "all" when MonitorLists().Count > 1 => L10n.T("虚拟笔跨屏定位。并排屏幕按缩放分配宽度，上下排列则分配高度。"),
+                "all" => L10n.T("当前只有一块显示器。接入其他屏幕后，虚拟笔会覆盖整个桌面。"),
+                _ => L10n.T("虚拟笔固定在所选屏幕。要跟随游戏窗口，请选择「跟随游戏所在屏幕」。")
             };
     }
 
@@ -2115,7 +2117,7 @@ public partial class MainWindow : Window
         SaveSettings();
         AppLog.Write($"output monitor: mode={_settings.OutputMonitorMode} index={_settings.OutputMonitorIndex} "
             + $"display={(string.IsNullOrEmpty(_settings.OutputMonitorIdentity) ? "<none>" : _settings.OutputMonitorIdentity)}");
-        FooterStatus.Text = "输出范围已更新；触摸板的落点会按新的范围重新计算。";
+        FooterStatus.Text = L10n.T("输出范围已更新；触摸板的落点会按新的范围重新计算。");
         UpdateAreaPreview();
     }
 
@@ -2197,14 +2199,14 @@ public partial class MainWindow : Window
             StartupManager.SetEnabled(enabled);
             _settings.StartWithWindows = enabled;
             SaveSettings();
-            FooterStatus.Text = enabled ? "已启用 Windows 开机自启动。" : "已关闭 Windows 开机自启动。";
+            FooterStatus.Text = enabled ? L10n.T("已启用 Windows 开机自启动。") : L10n.T("已关闭 Windows 开机自启动。");
         }
         catch (Exception ex)
         {
             _loading = true;
             StartupCheckBox.IsChecked = !enabled;
             _loading = false;
-            FooterStatus.Text = "修改开机自启动失败：" + ex.Message;
+            FooterStatus.Text = L10n.T("修改开机自启动失败：") + ex.Message;
         }
     }
 
@@ -2264,7 +2266,7 @@ public partial class MainWindow : Window
             // trace. Schedule the retry explicitly, and use a long interval so a permanently failing disk is not
             // hammered three times a second.
             _settingsDirty = true;
-            FooterStatus.Text = "设置没能保存（" + ex.Message + "）。已写好，会自动重试；退出前请留意这句。";
+            FooterStatus.Text = L10n.T("设置没能保存（") + ex.Message + L10n.T("）。已写好，会自动重试；退出前请留意这句。");
             AppLog.Write("settings save failed, retrying in 5s: " + LogSafeException.Describe(ex));
 
             if (_saveDebounce is not null)
@@ -2420,11 +2422,11 @@ public partial class MainWindow : Window
 
         try
         {
-            var outputMessage = "上一轮虚拟笔输出连接失败，点「高级设置」里的「刷新并重连」重试。";
+            var outputMessage = L10n.T("上一轮虚拟笔输出连接失败，点「高级设置」里的「刷新并重连」重试。");
             var useTablet = _serviceActive
                 && string.Equals(EffectiveBackend, "tablet", StringComparison.OrdinalIgnoreCase);
             if (!_serviceActive)
-                outputMessage = "触点测试：只读取触摸板并显示触点，不输出笔输入。";
+                outputMessage = L10n.T("触点测试：只读取触摸板并显示触点，不输出笔输入。");
             // The tablet backend is started asynchronously (see StartBackgroundCapture), so by the
             // time we get here it is either already running or the attempt failed and was recorded.
             if (useTablet && _tablet is { IsRunning: true } runningTablet)
@@ -2463,7 +2465,7 @@ public partial class MainWindow : Window
                     {
                         _vmultiReconnectRequired = true;
                         _receiverRetryAfterMs = MonotonicClock.Deadline(1000 << _vmultiAutoRetries);
-                        FooterStatus.Text = "正在等待虚拟笔就绪，将自动重连。";
+                        FooterStatus.Text = L10n.T("正在等待虚拟笔就绪，将自动重连。");
                         _statsTimer.Stop();
                         return;
                     }
@@ -2517,7 +2519,7 @@ public partial class MainWindow : Window
                     ? "mouse gate unavailable: " + gateError
                     : "mouse gate installed");
                 if (_mouseGate is null)
-                    FooterStatus.Text = FilterAdvice.Name + "不可用：" + FilterAdvice.Missing + gateError;
+                    FooterStatus.Text = FilterAdvice.Name + L10n.T("不可用：") + FilterAdvice.Missing + gateError;
             }
 
             // The window owns the shortcut so a paused player can resume even after leaving the game.
@@ -2569,12 +2571,12 @@ public partial class MainWindow : Window
             if (outputEnabled)
             {
                 var tabletLive = _tablet is { IsRunning: true };
-                VMultiStatusText.Text = tabletLive ? "虚拟数位板已连上" : "兼容 VMulti 已连接";
-                VMultiDetailText.Text = outputMessage + " 触摸板单指接触将作为绝对坐标笔输入。当前触摸板不提供真实压感，按下时使用数字笔尖状态。";
-                InputPreviewText.Text = "虚拟笔输出已连接。单指移动控制笔尖，抬手时释放。";
+                VMultiStatusText.Text = tabletLive ? L10n.T("虚拟数位板已连上") : L10n.T("兼容 VMulti 已连接");
+                VMultiDetailText.Text = outputMessage + L10n.T(" 触摸板单指接触将作为绝对坐标笔输入。当前触摸板不提供真实压感，按下时使用数字笔尖状态。");
+                InputPreviewText.Text = L10n.T("虚拟笔输出已连接。单指移动控制笔尖，抬手时释放。");
                 FooterStatus.Text = tabletLive
-                    ? "虚拟数位板输出已启动（仅在当前激活状态存在）。"
-                    : "绝对坐标虚拟笔输出已启动。";
+                    ? L10n.T("虚拟数位板输出已启动（仅在当前激活状态存在）。")
+                    : L10n.T("绝对坐标虚拟笔输出已启动。");
             }
             else
             {
@@ -2582,12 +2584,12 @@ public partial class MainWindow : Window
                 {
                     if (_outputFault == OutputFault.None) _outputFault = OutputFault.PenOpen;
                     _penProbeAtMs = MonotonicClock.Deadline(15_000);
-                    VMultiStatusText.Text = "正在等待输出设备";
-                    VMultiDetailText.Text = "已保留原生触摸板操作。检测到虚拟笔就绪后将自动重连。";
+                    VMultiStatusText.Text = L10n.T("正在等待输出设备");
+                    VMultiDetailText.Text = L10n.T("已保留原生触摸板操作。检测到虚拟笔就绪后将自动重连。");
                     RefreshVMultiStatus();
                 }
-                InputPreviewText.Text = "触点预览已启动，当前不输出定位。";
-                FooterStatus.Text = _serviceActive ? "正在等待输出设备就绪。" : "触点测试中。";
+                InputPreviewText.Text = L10n.T("触点预览已启动，当前不输出定位。");
+                FooterStatus.Text = _serviceActive ? L10n.T("正在等待输出设备就绪。") : L10n.T("触点测试中。");
             }
         }
         catch (Exception ex)
@@ -2621,7 +2623,7 @@ public partial class MainWindow : Window
             }
 
             _receiverRetryAfterMs = MonotonicClock.Deadline(5_000);
-            FooterStatus.Text = "无法启动后台输入监听：" + ex.Message;
+            FooterStatus.Text = L10n.T("无法启动后台输入监听：") + ex.Message;
         }
 
         UpdateActivationStatus();
@@ -3094,7 +3096,7 @@ public partial class MainWindow : Window
             // while the tablet stayed mounted and the pen kept writing.
             _testListening = false;
             AppLog.Write("touch test: refused while the real session is active");
-            FooterStatus.Text = "现在正在为游戏输出，触点测试只在没有输出时可用；要单独测试就先切到别的程序。";
+            FooterStatus.Text = L10n.T("现在正在为游戏输出，触点测试只在没有输出时可用；要单独测试就先切到别的程序。");
             UpdateTouchTestButton();
             return;
         }
@@ -3125,7 +3127,7 @@ public partial class MainWindow : Window
         if (TouchTestButton is null)
             return;
 
-        TouchTestButton.Content = _testListening ? "停止触点测试" : "开始触点测试";
+        TouchTestButton.Content = _testListening ? L10n.T("停止触点测试") : L10n.T("开始触点测试");
         TouchTestButton.Style = (Style)FindResource(_testListening ? "PrimaryButton" : "BaseButton");
     }
 
@@ -3187,8 +3189,8 @@ public partial class MainWindow : Window
 
         if (TouchScaleText is not null)
             TouchScaleText.Text = hasSize
-                ? $"按触摸板真实比例显示：{SelectedDevice!.Width:F0} × {SelectedDevice.Height:F0} mm（{aspect:F2}:1）。把手指放上去移动，圆点应跟随手指位置。"
-                : "触摸板尺寸未知，画布按 16:9 显示。把手指放上去移动，圆点应跟随手指位置。";
+                ? L10n.F($"按触摸板真实比例显示：{SelectedDevice!.Width:F0} × {SelectedDevice.Height:F0} mm（{aspect:F2}:1）。把手指放上去移动，圆点应跟随手指位置。")
+                : L10n.T("触摸板尺寸未知，画布按 16:9 显示。把手指放上去移动，圆点应跟随手指位置。");
     }
 
     /// <summary>
@@ -3547,9 +3549,9 @@ public partial class MainWindow : Window
         _receiverStartFailed = true;
         StopCapture();
         AppLog.Write("output failure: " + LogSafeException.Describe(exception));
-        VMultiStatusText.Text = "虚拟笔输出发生错误";
-        VMultiDetailText.Text = "已释放笔状态，正在自动重连。";
-        FooterStatus.Text = "虚拟笔输出失败，已停止监听并恢复原生触摸板行为。";
+        VMultiStatusText.Text = L10n.T("虚拟笔输出发生错误");
+        VMultiDetailText.Text = L10n.T("已释放笔状态，正在自动重连。");
+        FooterStatus.Text = L10n.T("虚拟笔输出失败，已停止监听并恢复原生触摸板行为。");
         UpdateActivationStatus();
     }
 
@@ -3565,8 +3567,8 @@ public partial class MainWindow : Window
         if (points.Count == 0)
         {
             InputPreviewText.Text = contactCount > 0
-                ? $"检测到 {contactCount} 个触点，但当前帧没有活动触点。"
-                : "当前无触点。";
+                ? L10n.F($"检测到 {contactCount} 个触点，但当前帧没有活动触点。")
+                : L10n.T("当前无触点。");
             return;
         }
 
@@ -3602,12 +3604,12 @@ public partial class MainWindow : Window
         if (single is { } value && contactCount <= 1)
         {
             InputPreviewText.Text =
-                $"原始：{value.Point.X}, {value.Point.Y}    映射：{value.X * 100:F1}%, {value.Y * 100:F1}%";
+                L10n.F($"原始：{value.Point.X}, {value.Point.Y}    映射：{value.X * 100:F1}%, {value.Y * 100:F1}%");
         }
         else
         {
             InputPreviewText.Text =
-                $"活动触点：{points.Count} / {contactCount}    " + string.Join("  ·  ", details);
+                L10n.F($"活动触点：{points.Count} / {contactCount}    ") + string.Join("  ·  ", details);
         }
     }
 
@@ -3761,12 +3763,12 @@ public partial class MainWindow : Window
     {
         TouchTestHint.Visibility = _diagnoseUntil is null ? Visibility.Visible : Visibility.Collapsed;
         TouchTestHint.Text = _recentCapture is { } capture && Environment.TickCount64 - capture.Time < 120_000
-            ? "测试会清除上次游戏的诊断信息。如需反馈，请先点「提交问题」。"
-            : "想检查触摸板？点下方按钮，用单指画圈 30 秒。";
+            ? L10n.T("测试会清除上次游戏的诊断信息。如需反馈，请先点「提交问题」。")
+            : L10n.T("想检查触摸板？点下方按钮，用单指画圈 30 秒。");
     }
 
     private static string HintText(DiagnosticFinding finding) =>
-        finding.Severity == DiagnosticAnalyzer.High ? "需要处理：" + finding.Message : "注意：" + finding.Message;
+        finding.Severity == DiagnosticAnalyzer.High ? L10n.T("需要处理：") + finding.Message : L10n.T("注意：") + finding.Message;
 
 
     /// <summary>
@@ -3800,7 +3802,7 @@ public partial class MainWindow : Window
     {
         var text = !prefixNeeded
             ? message
-            : severity == DiagnosticAnalyzer.High ? "需要处理：" + message : "注意：" + message;
+            : severity == DiagnosticAnalyzer.High ? L10n.T("需要处理：") + message : L10n.T("注意：") + message;
         GameShortcutHint.Visibility = text == WaitingForGame && _pauseShortcut != false
             ? Visibility.Visible : Visibility.Collapsed;
         if (LiveHintText.Text != text)
@@ -3839,13 +3841,13 @@ public partial class MainWindow : Window
         Actions.Label(action, !(VirtualTabletBackend.ClientPath is null || VirtualTabletBackend.DriverUnresponsive))
         ?? action switch
         {
-            FirstStep.InstallDriver => "安装驱动",
-            BrowseGame => "添加游戏",
-            PreparePen => "安装虚拟笔驱动",
-            FirstStep.OpenAdvanced => "打开高级设置",
-            FirstStep.PickDevice => "重新扫描",
-            FirstStep.RestoreOsu => "添加 osu!",
-            FirstStep.AddYourGame => "添加上一个前台程序",
+            FirstStep.InstallDriver => L10n.T("安装驱动"),
+            BrowseGame => L10n.T("添加游戏"),
+            PreparePen => L10n.T("安装虚拟笔驱动"),
+            FirstStep.OpenAdvanced => L10n.T("打开高级设置"),
+            FirstStep.PickDevice => L10n.T("重新扫描"),
+            FirstStep.RestoreOsu => L10n.T("添加 osu!"),
+            FirstStep.AddYourGame => L10n.T("添加上一个前台程序"),
             _ => null
         };
 
@@ -3864,7 +3866,7 @@ public partial class MainWindow : Window
 
             case Actions.AutoTouchpad:
                 AutoTouchpadCheck.IsChecked = true;
-                FooterStatus.Text = "已开启自动识别，请在需要使用的触摸板上单指滑动。";
+                FooterStatus.Text = L10n.T("已开启自动识别，请在需要使用的触摸板上单指滑动。");
                 break;
 
             case Actions.RescanDevices:
@@ -3971,15 +3973,15 @@ public partial class MainWindow : Window
 
         if (SettingsStore.ProfileCorrupt)
         {
-            FirstRunText.Text = "配置无法读取，已使用默认值；原文件保留为 settings.json.bak。"
-                + "需要的话在「诊断」页重新选一次触摸板。";
+            FirstRunText.Text = L10n.T("配置无法读取，已使用默认值；原文件保留为 settings.json.bak。")
+                + L10n.T("需要的话在「诊断」页重新选一次触摸板。");
             FirstRunText.Visibility = Visibility.Visible;
             return;
         }
 
         if (SettingsStore.ForceSafeMode)
         {
-            FirstRunText.Text = "安全模式：忽略了已保存的映射与点击设置，其余设置照常。";
+            FirstRunText.Text = L10n.T("安全模式：忽略了已保存的映射与点击设置，其余设置照常。");
             FirstRunText.Visibility = Visibility.Visible;
             return;
         }
@@ -4019,7 +4021,7 @@ public partial class MainWindow : Window
     {
         if (_diagnoseUntil is not null)
         {
-            CompleteDiagnoseWindow("（提前结束）");
+            CompleteDiagnoseWindow(L10n.T("（提前结束）"));
             return;
         }
 
@@ -4051,8 +4053,8 @@ public partial class MainWindow : Window
         UpdateTouchTestHint();
 
         DiagnoseResultText.Text = _receiver is null
-            ? "暂时无法读取触摸板，请先查看「开始」顶部的提示。"
-            : "请用单指在触摸板上连续画圈，30 秒后在这里查看结果。";
+            ? L10n.T("暂时无法读取触摸板，请先查看「开始」顶部的提示。")
+            : L10n.T("请用单指在触摸板上连续画圈，30 秒后在这里查看结果。");
         DiagnoseResultText.Visibility = Visibility.Visible;
         AppLog.Write($"diagnose window started (30s), listening={_receiver is not null}");
     }
@@ -4094,9 +4096,9 @@ public partial class MainWindow : Window
 
         var (text, brushKey) = status switch
         {
-            "problem" => ("● 有问题", "Accent"),
-            "attention" => ("● 需注意", "PauseInk"),
-            _ => ("● 正常", "StatusOkDot")
+            "problem" => (L10n.T("● 有问题"), "Accent"),
+            "attention" => (L10n.T("● 需注意"), "PauseInk"),
+            _ => (L10n.T("● 正常"), "StatusOkDot")
         };
 
         if (HeaderStatusText.Text == text)
@@ -4141,7 +4143,7 @@ public partial class MainWindow : Window
             ? new DiagnosticFinding(verdictSeverity, verdictCode, verdict)
             : new DiagnosticFinding(verdictSeverity, verdictCode, verdict, Actions.CopyDiagnoseSummary);
         DiagnoseCopyButton.Visibility = Visibility.Visible;
-        DiagnoseCopyButton.Content = "复制这段结论";
+        DiagnoseCopyButton.Content = L10n.T("复制这段结论");
         AppLog.Write($"diagnose window result: frames={frames} framesWithContact={withContact} "
             + $"empty={outcome.Empty} single={outcome.Single} multi={outcome.Multi} "
             + $"reportLength={reportLength?.ToString() ?? "n/a"}");
@@ -4196,7 +4198,7 @@ public partial class MainWindow : Window
         {
             System.Windows.Clipboard.SetText(_diagnoseSummary);
             if (DiagnoseCopyButton is not null)
-                DiagnoseCopyButton.Content = "已复制";
+                DiagnoseCopyButton.Content = L10n.T("已复制");
 
             AppLog.Write("diagnose window summary copied to the clipboard");
         }
@@ -4204,7 +4206,7 @@ public partial class MainWindow : Window
         {
             // The clipboard can be locked by another process; say so instead of pretending it worked.
             if (DiagnoseCopyButton is not null)
-                DiagnoseCopyButton.Content = "复制失败，请稍后再试";
+                DiagnoseCopyButton.Content = L10n.T("复制失败，请稍后再试");
 
             AppLog.Write("diagnose window summary copy failed: " + LogSafeException.Describe(ex));
         }
@@ -4219,7 +4221,7 @@ public partial class MainWindow : Window
 
         _lastInputError = $"{exception.GetType().Name}: {exception.Message}";
         AppLog.Write($"input reading failed: {_lastInputError}");
-        Dispatcher.BeginInvoke(new Action(() => FooterStatus.Text = "输入读取异常：" + exception.Message));
+        Dispatcher.BeginInvoke(new Action(() => FooterStatus.Text = L10n.T("输入读取异常：") + exception.Message));
     }
 
     private void Receiver_Removed() => Receiver_Removed(Volatile.Read(ref _frameGeneration));
@@ -4240,8 +4242,8 @@ public partial class MainWindow : Window
             AppLog.Write("touchpad removed: capture stopped, waiting for the device to reappear");
             StopCapture();
             _receiverStartFailed = true;
-            InputPreviewText.Text = "触摸板已断开，正在自动重连；插回后再等几秒，或点「手感」页的「刷新设备」立即重试。";
-            FooterStatus.Text = "输入设备已断开，后台监听已暂停。";
+            InputPreviewText.Text = L10n.T("触摸板已断开，正在自动重连；插回后再等几秒，或点「手感」页的「刷新设备」立即重试。");
+            FooterStatus.Text = L10n.T("输入设备已断开，后台监听已暂停。");
             UpdateActivationStatus();
         }));
     }
@@ -4255,7 +4257,7 @@ public partial class MainWindow : Window
         {
             _diagnoseUntil = null;
             _diagnoseStartedSession = false;
-            DiagnoseResultText.Text = "采集已切换，请重新开始触点自检。";
+            DiagnoseResultText.Text = L10n.T("采集已切换，请重新开始触点自检。");
             DiagnoseCopyButton.Visibility = Visibility.Collapsed;
         }
         _tabletHasPosition = false;
@@ -4366,7 +4368,7 @@ public partial class MainWindow : Window
         if (wasCapturing)
             AppLog.Write(sessionSummary);
         if (wasCapturing && InputPreviewText is not null)
-            InputPreviewText.Text = "后台输入监听已停止。";
+            InputPreviewText.Text = L10n.T("后台输入监听已停止。");
         if (ServiceStatusText is not null && !_serviceActive)
             ServiceStatusText.Text = IdleServiceHint();
 
@@ -4420,9 +4422,9 @@ public partial class MainWindow : Window
         {
             InstallVMultiButton.IsEnabled = false;
             RefreshVMultiButton.IsEnabled = false;
-            VMultiStatusText.Text = "正在准备 VMulti 驱动…";
-            VMultiDetailText.Text = "正在下载官方驱动包、校验 SHA-256 和 Microsoft 驱动目录签名。";
-            FooterStatus.Text = "正在准备 VMulti 驱动安装。";
+            VMultiStatusText.Text = L10n.T("正在准备 VMulti 驱动…");
+            VMultiDetailText.Text = L10n.T("正在下载官方驱动包、校验 SHA-256 和 Microsoft 驱动目录签名。");
+            FooterStatus.Text = L10n.T("正在准备 VMulti 驱动安装。");
 
             try
             {
@@ -4431,18 +4433,18 @@ public partial class MainWindow : Window
                 _setup.PenFailure = result.Failure;
                 if (result.Failure is { Problem: not SetupProblem.Reboot })
                 {
-                    VMultiStatusText.Text = "虚拟笔安装未完成";
+                    VMultiStatusText.Text = L10n.T("虚拟笔安装未完成");
                     VMultiDetailText.Text = FooterStatus.Text = result.Message;
                     return;
                 }
                 if (result.IsReady) _vmultiReconnectRequired = false;
                 UpdateLiveHint();
-                VMultiStatusText.Text = result.IsReady ? "兼容 VMulti 已就绪" : "驱动已安装，等待 Windows 重新枚举";
+                VMultiStatusText.Text = result.IsReady ? L10n.T("兼容 VMulti 已就绪") : L10n.T("驱动已安装，等待 Windows 重新枚举");
                 VMultiDetailText.Text = result.Message;
 
                 if (result.Failure?.Problem == SetupProblem.Reboot)
                 {
-                    System.Windows.MessageBox.Show(this, result.Message, "VMulti 驱动安装", MessageBoxButton.OK, MessageBoxImage.Information);
+                    System.Windows.MessageBox.Show(this, result.Message, L10n.T("VMulti 驱动安装"), MessageBoxButton.OK, MessageBoxImage.Information);
                 }
                 else if (_serviceActive)
                 {
@@ -4455,14 +4457,14 @@ public partial class MainWindow : Window
             }
             catch (OperationCanceledException ex) when (ex.InnerException is System.ComponentModel.Win32Exception { NativeErrorCode: 1223 })
             {
-                VMultiStatusText.Text = "已取消驱动安装";
+                VMultiStatusText.Text = L10n.T("已取消驱动安装");
                 VMultiDetailText.Text = ex.Message;
                 FooterStatus.Text = ex.Message;
             }
             catch (Exception ex)
             {
                 _setup.PenFailure = DriverSetup.FromException(true, ex);
-                VMultiStatusText.Text = "虚拟笔安装未完成";
+                VMultiStatusText.Text = L10n.T("虚拟笔安装未完成");
                 VMultiDetailText.Text = FooterStatus.Text = _setup.PenFailure.Advice;
             }
             finally
@@ -4477,7 +4479,7 @@ public partial class MainWindow : Window
             // async void means there is no caller to observe the fault: an unhandled exception here would
             // take the whole process down mid-install. Report it instead.
             AppLog.Write("InstallVMulti_Click failed: " + LogSafeException.Describe(ex));
-            FooterStatus.Text = $"安装出错：{ex.GetType().Name}: {ex.Message}";
+            FooterStatus.Text = L10n.F($"安装出错：{ex.GetType().Name}: {ex.Message}");
         }
         finally
         {
@@ -4571,16 +4573,16 @@ public partial class MainWindow : Window
         // this panel to know what is actually mounted.
         if (_tablet is { IsRunning: true } tablet)
         {
-            VMultiStatusText.Text = "虚拟数位板已连上";
-            VMultiDetailText.Text = tablet.Detail + " VMulti 作为备用输出方式保留，切回后此处会显示它的状态。";
+            VMultiStatusText.Text = L10n.T("虚拟数位板已连上");
+            VMultiDetailText.Text = tablet.Detail + L10n.T(" VMulti 作为备用输出方式保留，切回后此处会显示它的状态。");
             InstallVMultiButton.IsEnabled = false;
             return;
         }
 
         if (_vmultiOutput is not null)
         {
-            VMultiStatusText.Text = "兼容 VMulti 已连接";
-            VMultiDetailText.Text = "虚拟笔控制通道已打开。触摸板单指接触会发送绝对坐标笔输入；当前不模拟真实压感。";
+            VMultiStatusText.Text = L10n.T("兼容 VMulti 已连接");
+            VMultiDetailText.Text = L10n.T("虚拟笔控制通道已打开。触摸板单指接触会发送绝对坐标笔输入；当前不模拟真实压感。");
             InstallVMultiButton.IsEnabled = false;
             return;
         }
@@ -4588,7 +4590,7 @@ public partial class MainWindow : Window
         if (PenRetryBlocked && !_penConflict)
         {
             VMultiStatusText.Text = _setup.PenFailure!.Problem == SetupProblem.Reboot
-                ? "驱动已安装，等待 Windows 重新枚举" : "虚拟笔安装未完成";
+                ? L10n.T("驱动已安装，等待 Windows 重新枚举") : L10n.T("虚拟笔安装未完成");
             VMultiDetailText.Text = _setup.PenFailure.Advice;
             InstallVMultiButton.IsEnabled = false;
             return;
@@ -4596,8 +4598,8 @@ public partial class MainWindow : Window
 
         if (_vmultiReconnectRequired)
         {
-            VMultiStatusText.Text = "虚拟笔输出需要重新连接";
-            VMultiDetailText.Text = "上一次输出发生错误。请检查驱动后点击“刷新并重连”。";
+            VMultiStatusText.Text = L10n.T("虚拟笔输出需要重新连接");
+            VMultiDetailText.Text = L10n.T("上一次输出发生错误。请检查驱动后点击“刷新并重连”。");
         }
         else
         {
@@ -4690,7 +4692,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            FooterStatus.Text = "生成诊断报告失败：" + ex.Message;
+            FooterStatus.Text = L10n.T("生成诊断报告失败：") + ex.Message;
         }
     }
 
@@ -4704,12 +4706,12 @@ public partial class MainWindow : Window
             try
             {
                 System.Windows.Clipboard.SetText(_reportJson);
-                FooterStatus.Text = "诊断报告已复制到剪贴板。";
+                FooterStatus.Text = L10n.T("诊断报告已复制到剪贴板。");
             }
             catch (Exception ex)
             {
                 // Another process can hold the clipboard open; that must not take the app down.
-                FooterStatus.Text = "剪贴板被占用，复制失败：" + ex.Message;
+                FooterStatus.Text = L10n.T("剪贴板被占用，复制失败：") + ex.Message;
             }
         }
     }
@@ -4756,16 +4758,16 @@ public partial class MainWindow : Window
                 ? RecommendedSettings.GameKey(Path.GetFileName(key), key, _editions) : key;
             GameHelpText.Text = game switch
             {
-                "estella" when !_estellaTablet => "在 Estella 里开启内置数位板，再切回游戏。原始鼠标输入可以保留。",
-                "estella" => "已检测到 Estella 的内置数位板。建议使用虚拟数位板。若显示继承，请同时检查 Estella 的通用设置。",
-                "osu-lazer" => "切回 osu! lazer，在游戏设置的「输入 → Tablet」确认设备是否出现。",
-                "osu-stable" or "inari" => "推荐用虚拟笔。进入游戏后用手指瞄准，用键盘击打。",
-                _ => "切回游戏验证定位。若光标不跟手，请点右下角「提交问题」。"
+                "estella" when !_estellaTablet => L10n.T("在 Estella 里开启内置数位板，再切回游戏。原始鼠标输入可以保留。"),
+                "estella" => L10n.T("已检测到 Estella 的内置数位板。建议使用虚拟数位板。若显示继承，请同时检查 Estella 的通用设置。"),
+                "osu-lazer" => L10n.T("切回 osu! lazer，在游戏设置的「输入 → Tablet」确认设备是否出现。"),
+                "osu-stable" or "inari" => L10n.T("推荐用虚拟笔。进入游戏后用手指瞄准，用键盘击打。"),
+                _ => L10n.T("切回游戏验证定位。若光标不跟手，请点右下角「提交问题」。")
             };
             GameHelpText.Visibility = Visibility.Visible;
             var parent = game == key ? null : RecommendedSettings.ResolveOverride(game, null, _settings.GameOutputs);
             var pen = RecommendedSettings.UsesPen(game, parent, _estellaTablet);
-            GameAuto.Content = (parent == null ? "推荐 · " : "继承 · ") + (pen ? "虚拟笔" : "虚拟数位板");
+            GameAuto.Content = (parent == null ? L10n.T("推荐 · ") : L10n.T("继承 · ")) + (pen ? L10n.T("虚拟笔") : L10n.T("虚拟数位板"));
             GameOutput.SelectedValue = _settings.GameOutputs.TryGetValue(key, out var value)
                 && value is "tablet" or "vmulti" ? value : "auto";
         }
@@ -4787,7 +4789,7 @@ public partial class MainWindow : Window
         BackendCombo.SelectedValue = "auto";
         SaveSettings();
         EvaluateActivationState();
-        FooterStatus.Text = $"已保存 {choice.Label} 的输出方式，切回游戏时自动应用。";
+        FooterStatus.Text = L10n.F($"已保存 {choice.Label} 的输出方式，切回游戏时自动应用。");
     }
 
     private void Modes_SizeChanged(object sender, SizeChangedEventArgs e)
@@ -4841,17 +4843,17 @@ public partial class MainWindow : Window
                 var draft = failure.IssueUrl(typeof(MainWindow).Assembly.GetName().Version ?? new Version(0, 0),
                     Environment.OSVersion.Version.Build);
                 Process.Start(new ProcessStartInfo(draft) { UseShellExecute = true });
-                FooterStatus.Text = "已打开驱动问题草稿。请补充操作和现象，核对后提交。";
+                FooterStatus.Text = L10n.T("已打开驱动问题草稿。请补充操作和现象，核对后提交。");
                 return;
             }
             var code = IssueDraft.Diagnosis(facts, previous ? null : RecentDiagnoseFinding());
             var url = ReportSubmissionService.BuildIssueUrl(SelectedDevice, facts, previous, repair, code);
             Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
-            FooterStatus.Text = "已打开 GitHub 草稿。请补充游戏、操作和现象，核对后提交。";
+            FooterStatus.Text = L10n.T("已打开 GitHub 草稿。请补充游戏、操作和现象，核对后提交。");
         }
         catch (Exception ex)
         {
-            FooterStatus.Text = "无法打开 GitHub 草稿：" + LogSafeException.Describe(ex);
+            FooterStatus.Text = L10n.T("无法打开 GitHub 草稿：") + LogSafeException.Describe(ex);
         }
     }
 
@@ -4870,7 +4872,7 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             AppLog.Write("open log folder failed: " + LogSafeException.Describe(ex));
-            FooterStatus.Text = "打不开日志目录：" + LogSafeException.Describe(ex);
+            FooterStatus.Text = L10n.T("打不开日志目录：") + LogSafeException.Describe(ex);
         }
     }
 
@@ -4888,7 +4890,7 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             // Explorer can refuse; the folder is still reachable by hand, so say where it is.
-            FooterStatus.Text = $"无法打开报告目录（{ex.Message}）。路径：{folder}";
+            FooterStatus.Text = L10n.F($"无法打开报告目录（{ex.Message}）。路径：{folder}");
         }
     }
 
@@ -4913,7 +4915,7 @@ public partial class MainWindow : Window
     private bool ConfirmQuitWhileCapturing() =>
         System.Windows.MessageBox.Show(
             this,
-            "现在正在输出笔输入。退出后触摸板会恢复系统原生行为，游戏中会立刻失去笔。\n\n确定退出？",
+            L10n.T("现在正在输出笔输入。退出后触摸板会恢复系统原生行为，游戏中会立刻失去笔。\n\n确定退出？"),
             "Touchpad2Tablet",
             MessageBoxButton.YesNo,
             MessageBoxImage.Warning,
@@ -4937,37 +4939,37 @@ public partial class MainWindow : Window
             if (!trayInitiated && CheckUpdatesButton is not null)
             {
                 CheckUpdatesButton.IsEnabled = false;
-                CheckUpdatesButton.Content = "正在检查…";
+                CheckUpdatesButton.Content = L10n.T("正在检查…");
             }
 
-            FooterStatus.Text = "正在检查更新…";
+            FooterStatus.Text = L10n.T("正在检查更新…");
             var result = await UpdateChecker.CheckAsync(CancellationToken.None);
 
             if (result.Error is not null)
             {
-                FooterStatus.Text = "检查更新失败：" + result.Error;
+                FooterStatus.Text = L10n.T("检查更新失败：") + result.Error;
                 AppLog.Write("update check failed: " + result.Error);
                 if (trayInitiated)
-                    ShowTrayMessage("检查更新失败", result.Error);
+                    ShowTrayMessage(L10n.T("检查更新失败"), result.Error);
 
                 return;
             }
 
             if (!result.HasNewer)
             {
-                FooterStatus.Text = $"已是最新版本（{UpdateChecker.CurrentVersionString}）。";
+                FooterStatus.Text = L10n.F($"已是最新版本（{UpdateChecker.CurrentVersionString}）。");
                 if (trayInitiated)
-                    ShowTrayMessage("已是最新版本", $"当前 {UpdateChecker.CurrentVersionString}。");
+                    ShowTrayMessage(L10n.T("已是最新版本"), L10n.F($"当前 {UpdateChecker.CurrentVersionString}。"));
 
                 return;
             }
 
-            FooterStatus.Text = $"发现新版本 {result.Tag}（当前 {UpdateChecker.CurrentVersionString}）。";
+            FooterStatus.Text = L10n.F($"发现新版本 {result.Tag}（当前 {UpdateChecker.CurrentVersionString}）。");
             AppLog.Write($"update available: {result.Tag} (running {UpdateChecker.CurrentVersionString})");
 
             var answer = System.Windows.MessageBox.Show(
-                $"发现新版本 {result.Tag}（当前 {UpdateChecker.CurrentVersionString}）。要打开下载页吗？",
-                "检查更新",
+                L10n.F($"发现新版本 {result.Tag}（当前 {UpdateChecker.CurrentVersionString}）。要打开下载页吗？"),
+                L10n.T("检查更新"),
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Information);
 
@@ -4976,7 +4978,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            FooterStatus.Text = "检查更新失败：" + ex.Message;
+            FooterStatus.Text = L10n.T("检查更新失败：") + ex.Message;
             AppLog.Write("update check threw: " + LogSafeException.Describe(ex));
         }
         finally
@@ -4985,7 +4987,7 @@ public partial class MainWindow : Window
             if (CheckUpdatesButton is not null)
             {
                 CheckUpdatesButton.IsEnabled = true;
-                CheckUpdatesButton.Content = "检查更新";
+                CheckUpdatesButton.Content = L10n.T("检查更新");
             }
         }
     }
@@ -5004,26 +5006,26 @@ public partial class MainWindow : Window
 
     private string IdleServiceHint() => _settings.ActivationMode switch
     {
-        ActivationPolicy.AlwaysOff => "已选择总是关闭。要在游戏里定位，请到「开始」选择程序白名单。",
-        ActivationPolicy.Whitelist when _settings.WhitelistApplications.Count == 0 => "请先到「开始」点「添加游戏」。",
-        ActivationPolicy.Whitelist when _foregroundIsSelf => "你正看着这个窗口，所以按设计暂停了。切到名单中的游戏即可定位。",
-        ActivationPolicy.Whitelist => "没有读到前台程序，或前台不在白名单里。请切到游戏或到「开始」点「添加游戏」。",
-        ActivationPolicy.Blacklist => "黑名单中的程序会暂停定位。请到「游戏名单」核对黑名单。",
-        _ => "当前未采集。请回到「开始」查看状态。"
+        ActivationPolicy.AlwaysOff => L10n.T("已选择总是关闭。要在游戏里定位，请到「开始」选择程序白名单。"),
+        ActivationPolicy.Whitelist when _settings.WhitelistApplications.Count == 0 => L10n.T("请先到「开始」点「添加游戏」。"),
+        ActivationPolicy.Whitelist when _foregroundIsSelf => L10n.T("你正看着这个窗口，所以按设计暂停了。切到名单中的游戏即可定位。"),
+        ActivationPolicy.Whitelist => L10n.T("没有读到前台程序，或前台不在白名单里。请切到游戏或到「开始」点「添加游戏」。"),
+        ActivationPolicy.Blacklist => L10n.T("黑名单中的程序会暂停定位。请到「游戏名单」核对黑名单。"),
+        _ => L10n.T("当前未采集。请回到「开始」查看状态。")
     };
 
-    private const string WaitingForGame = "进入游戏，手指点在触摸板哪里，光标就移到屏幕对应的位置。";
+    private static readonly string WaitingForGame = L10n.T("进入游戏，手指点在触摸板哪里，光标就移到屏幕对应的位置。");
 
     private FirstStepAdvice CurrentFirstStep()
     {
         if (!TouchpadControl.Enabled)
-            return new FirstStepAdvice("已临时关闭定位，恢复后将沿用之前的模式。", Actions.ResumeInput, "恢复定位", true);
+            return new FirstStepAdvice(L10n.T("已临时关闭定位，恢复后将沿用之前的模式。"), Actions.ResumeInput, L10n.T("恢复定位"), true);
         var step = ChooseFirstStep();
         if (_settings.ActivationMode == ActivationPolicy.Whitelist && _settings.WhitelistApplications.Count == 0
             && (!step.Blocking || step.ActionId == FirstStep.RestoreOsu))
-            return new FirstStepAdvice("游戏名单为空。选择要使用触摸板定位的游戏。", BrowseGame, "添加游戏", true);
+            return new FirstStepAdvice(L10n.T("游戏名单为空。选择要使用触摸板定位的游戏。"), BrowseGame, L10n.T("添加游戏"), true);
         if (step.ActionId == FirstStep.RestoreOsu && _settings.WhitelistApplications.Count > 0)
-            step = new FirstStepAdvice("打开名单中的游戏即可定位。", null, null, false);
+            step = new FirstStepAdvice(L10n.T("打开名单中的游戏即可定位。"), null, null, false);
         if (!step.Blocking && !_serviceActive && !_testListening && TouchpadControl.Enabled
             && _settings.ActivationMode == ActivationPolicy.Whitelist && _settings.WhitelistApplications.Count > 0)
             step = new FirstStepAdvice(WaitingForGame, null, null, false);
@@ -5039,17 +5041,17 @@ public partial class MainWindow : Window
             && step.ActionId != FirstStep.InstallDriver)
         {
             if (_preparingPen)
-                return new FirstStepAdvice("正在准备游戏所需的虚拟笔，请等待 Windows 授权提示。", null, null, true);
+                return new FirstStepAdvice(L10n.T("正在准备游戏所需的虚拟笔，请等待 Windows 授权提示。"), null, null, true);
             if (_penConflict)
-                return new FirstStepAdvice("检测到其他数位板驱动，已保留原驱动。虚拟笔不可用，可在下方提交问题。", null, null, true);
+                return new FirstStepAdvice(L10n.T("检测到其他数位板驱动，已保留原驱动。虚拟笔不可用，可在下方提交问题。"), null, null, true);
             if (PenRetryBlocked)
                 return new FirstStepAdvice(_setup.PenFailure!.Advice, null, null, true);
             if (_penInstalled)
-                return new FirstStepAdvice("虚拟笔尚未就绪。请保存工作并重启电脑，仍有问题可在下方提交。", null, null, true);
+                return new FirstStepAdvice(L10n.T("虚拟笔尚未就绪。请保存工作并重启电脑，仍有问题可在下方提交。"), null, null, true);
             if (_setup.PenFailure is { } failure)
-                return new FirstStepAdvice(failure.Advice, PreparePen, "重试安装虚拟笔", true);
-            return new FirstStepAdvice("名单中有游戏使用虚拟笔。安装虚拟笔驱动需要 Windows 管理员授权。",
-                PreparePen, "安装虚拟笔驱动", true);
+                return new FirstStepAdvice(failure.Advice, PreparePen, L10n.T("重试安装虚拟笔"), true);
+            return new FirstStepAdvice(L10n.T("名单中有游戏使用虚拟笔。安装虚拟笔驱动需要 Windows 管理员授权。"),
+                PreparePen, L10n.T("安装虚拟笔驱动"), true);
         }
         return step;
     }
@@ -5093,19 +5095,19 @@ public partial class MainWindow : Window
             bool repair = VirtualTabletBackend.DriverUnresponsive;
             var both = AlsoPreparePen;
             var failure = _setup.TabletFailure;
-            DriverPromptTitle.Text = _preparingTablet ? "正在准备虚拟数位板" : _preparingPen ? "正在准备虚拟笔"
-                : both ? "为名单中的游戏准备驱动" : repair ? "虚拟数位板驱动无响应" : "准备虚拟数位板";
-            DriverPromptDetail.Text = failure?.Advice ?? (_preparingTablet || _preparingPen ? "请等待 Windows 授权提示和驱动检查完成。"
-                : both ? "将依次准备虚拟数位板和虚拟笔。Windows 可能会请求两次管理员授权。"
-                : "需要 Windows 管理员授权。完成后将自动检查驱动是否响应。");
+            DriverPromptTitle.Text = _preparingTablet ? L10n.T("正在准备虚拟数位板") : _preparingPen ? L10n.T("正在准备虚拟笔")
+                : both ? L10n.T("为名单中的游戏准备驱动") : repair ? L10n.T("虚拟数位板驱动无响应") : L10n.T("准备虚拟数位板");
+            DriverPromptDetail.Text = failure?.Advice ?? (_preparingTablet || _preparingPen ? L10n.T("请等待 Windows 授权提示和驱动检查完成。")
+                : both ? L10n.T("将依次准备虚拟数位板和虚拟笔。Windows 可能会请求两次管理员授权。")
+                : L10n.T("需要 Windows 管理员授权。完成后将自动检查驱动是否响应。"));
             if (_tabletInstallPending)
             {
-                DriverPromptTitle.Text = "正在等待安装程序退出";
-                DriverPromptDetail.Text = "安装时间较长。可以重新检查驱动，当前安装结束前不会重复请求授权。";
+                DriverPromptTitle.Text = L10n.T("正在等待安装程序退出");
+                DriverPromptDetail.Text = L10n.T("安装时间较长。可以重新检查驱动，当前安装结束前不会重复请求授权。");
             }
             InstallDriverButton.IsEnabled = !_preparingTablet && !_preparingPen && !_recheckingTablet && failure?.Problem != SetupProblem.Reboot;
-            InstallDriverButton.Content = _recheckingTablet ? "检查中…" : _tabletInstallPending ? "重新检查"
-                : _preparingTablet || _preparingPen ? "准备中…" : repair && !both ? "修复驱动" : "安装驱动";
+            InstallDriverButton.Content = _recheckingTablet ? L10n.T("检查中…") : _tabletInstallPending ? L10n.T("重新检查")
+                : _preparingTablet || _preparingPen ? L10n.T("准备中…") : repair && !both ? L10n.T("修复驱动") : L10n.T("安装驱动");
         }
         DriverPromptBox.Visibility = promptShown ? Visibility.Visible : Visibility.Collapsed;
 
@@ -5144,7 +5146,7 @@ public partial class MainWindow : Window
                         NotifyBackendOverrideChanged();
                         UpdateActivationStatus();
                     }
-                    FooterStatus.Text = ready ? "虚拟数位板已响应。" : "驱动仍未响应，请等待安装结束。";
+                    FooterStatus.Text = ready ? L10n.T("虚拟数位板已响应。") : L10n.T("驱动仍未响应，请等待安装结束。");
                 }
                 finally
                 {
@@ -5161,14 +5163,14 @@ public partial class MainWindow : Window
             {
                 _setup.TabletFailure = new(false, SetupProblem.Package);
                 UpdateDriverPrompt();
-                FooterStatus.Text = @"找不到驱动安装脚本（tools\install-virtual-tablet.ps1），请重新解压发布包。";
+                FooterStatus.Text = L10n.T("找不到安装脚本。请完整解压发布包后重试。");
                 return;
             }
 
             _preparingTablet = true;
             UpdateDriverPrompt();
             InstallDriverButton.IsEnabled = false;
-            InstallDriverButton.Content = "正在安装…";
+            InstallDriverButton.Content = L10n.T("正在安装…");
             try
             {
                 // RunAs is what makes Windows show the UAC prompt: driver installation always needs an
@@ -5216,8 +5218,8 @@ public partial class MainWindow : Window
                     VirtualTabletBackend.MarkInstallIncomplete();
                     _setup.TabletFailure = DriverSetup.FromTabletExit(process.ExitCode);
                     FooterStatus.Text = process.ExitCode == 3010
-                        ? "请保存工作并重启电脑，随后重新打开应用检查驱动。"
-                        : $"未能确认驱动可用（安装返回 {process.ExitCode}）。请重试或提交问题。";
+                        ? L10n.T("请保存工作并重启电脑，随后重新打开应用检查驱动。")
+                        : L10n.F($"未能确认驱动可用（安装返回 {process.ExitCode}）。请重试或提交问题。");
                     AppLog.Write($"driver install not verified: exit={process.ExitCode}");
                     return;
                 }
@@ -5231,7 +5233,7 @@ public partial class MainWindow : Window
                 VirtualTabletBackend.ClearDriverVerdict();
                 _effectiveBackendOverride = null;
                 NotifyBackendOverrideChanged();
-                FooterStatus.Text = "虚拟数位板已就绪。切回游戏，用单指试试定位。";
+                FooterStatus.Text = L10n.T("虚拟数位板已就绪。切回游戏，用单指试试定位。");
                 AppLog.Write("driver install finished: driver responded");
 
                 UpdateDriverPrompt();
@@ -5249,8 +5251,8 @@ public partial class MainWindow : Window
                     _setup.TabletFailure = DriverSetup.FromException(false, ex);
                 // 1223 is the user pressing "No" on the UAC prompt: not an error worth shouting about.
                 FooterStatus.Text = ex is System.ComponentModel.Win32Exception { NativeErrorCode: 1223 }
-                    ? "已取消安装（需要管理员授权才能装驱动）。"
-                    : "安装驱动失败：" + ex.Message;
+                    ? L10n.T("已取消安装（需要管理员授权才能装驱动）。")
+                    : L10n.T("安装驱动失败：") + ex.Message;
                 AppLog.Write("driver install failed: " + LogSafeException.Describe(ex));
             }
             finally
@@ -5267,18 +5269,18 @@ public partial class MainWindow : Window
             // async void means there is no caller to observe the fault: an unhandled exception here would
             // take the whole process down mid-install. Report it instead.
             AppLog.Write("InstallDriver_Click failed: " + LogSafeException.Describe(ex));
-            FooterStatus.Text = $"安装出错：{ex.GetType().Name}: {ex.Message}";
+            FooterStatus.Text = L10n.F($"安装出错：{ex.GetType().Name}: {ex.Message}");
         }
     }
 
     /// <summary>Chinese name of an activation mode, for sentences that would otherwise show the raw enum.</summary>
     private static string ActivationModeLabel(string? mode) => ActivationPolicy.Normalize(mode) switch
     {
-        ActivationPolicy.AlwaysOn => "总是开启",
-        ActivationPolicy.Whitelist => "白名单",
-        ActivationPolicy.Blacklist => "黑名单",
-        ActivationPolicy.AlwaysOff => "总是关闭",
-        _ => "未知模式"
+        ActivationPolicy.AlwaysOn => L10n.T("总是开启"),
+        ActivationPolicy.Whitelist => L10n.T("白名单"),
+        ActivationPolicy.Blacklist => L10n.T("黑名单"),
+        ActivationPolicy.AlwaysOff => L10n.T("总是关闭"),
+        _ => L10n.T("未知模式")
     };
 
     /// <summary>
@@ -5293,7 +5295,7 @@ public partial class MainWindow : Window
         if (!ActivationPolicy.Normalize(_settings.ActivationMode).Equals(RecommendedSettings.ActivationMode))
         {
             _settings.ActivationMode = RecommendedSettings.ActivationMode;
-            changes.Add("只在白名单程序里生效");
+            changes.Add(L10n.T("只在白名单程序里生效"));
         }
 
         foreach (var entry in RecommendedSettings.Whitelist)
@@ -5302,7 +5304,7 @@ public partial class MainWindow : Window
                     string.Equals(existing, entry, StringComparison.OrdinalIgnoreCase)))
             {
                 _settings.WhitelistApplications.Add(entry);
-                changes.Add($"白名单加入 {entry}");
+                changes.Add(L10n.F($"白名单加入 {entry}"));
             }
         }
 
@@ -5310,7 +5312,7 @@ public partial class MainWindow : Window
         // A missing tablet driver does not imply that VMulti is installed.
         const string backend = "tablet";
         if (!_settings.AutomaticGameOutput)
-            changes.Add("按游戏自动选择输出");
+            changes.Add(L10n.T("按游戏自动选择输出"));
         _tabletRetryAtMs = 0;
         _tabletRetryAttempts = 0;
         _settings.AutomaticGameOutput = true;
@@ -5323,7 +5325,7 @@ public partial class MainWindow : Window
             _settings.OutputMonitorKey = string.Empty;
             FollowGameDisplay(_serviceActive);
             RefreshMonitorChoices();
-            changes.Add("虚拟笔跟随游戏所在屏幕");
+            changes.Add(L10n.T("虚拟笔跟随游戏所在屏幕"));
         }
         _gameUsesPen = _serviceActive && GameNeedsPen();
         _effectiveBackendOverride = null;
@@ -5331,7 +5333,7 @@ public partial class MainWindow : Window
         if (!string.Equals(_settings.OutputBackend, backend, StringComparison.OrdinalIgnoreCase))
         {
             _settings.OutputBackend = backend;
-            changes.Add("默认输出恢复为虚拟数位板");
+            changes.Add(L10n.T("默认输出恢复为虚拟数位板"));
         }
 
         if (_settings.AreaLeft != RecommendedSettings.AreaLeft
@@ -5343,7 +5345,7 @@ public partial class MainWindow : Window
             _settings.AreaTop = RecommendedSettings.AreaTop;
             _settings.AreaWidth = RecommendedSettings.AreaWidth;
             _settings.AreaHeight = RecommendedSettings.AreaHeight;
-            changes.Add("映射区域恢复为整块触摸板");
+            changes.Add(L10n.T("映射区域恢复为整块触摸板"));
         }
 
         if (_settings.RotationDegrees != RecommendedSettings.RotationDegrees
@@ -5353,13 +5355,13 @@ public partial class MainWindow : Window
             _settings.RotationDegrees = RecommendedSettings.RotationDegrees;
             _settings.InvertX = RecommendedSettings.InvertX;
             _settings.InvertY = RecommendedSettings.InvertY;
-            changes.Add("清除旋转与反转");
+            changes.Add(L10n.T("清除旋转与反转"));
         }
 
         if (_settings.SuppressNativeMouseMove != RecommendedSettings.SuppressNativeMouseMove)
         {
             _settings.SuppressNativeMouseMove = RecommendedSettings.SuppressNativeMouseMove;
-            changes.Add("过滤触摸板自身的相对移动");
+            changes.Add(L10n.T("过滤触摸板自身的相对移动"));
         }
 
         // Re-enter the running session so the new backend/area take effect immediately.
@@ -5374,8 +5376,8 @@ public partial class MainWindow : Window
         }
 
         FooterStatus.Text = changes.Count == 0
-            ? "已经就是推荐配置，无需改动。"
-            : "已按 osu! 玩法配置好：" + string.Join("；", changes) + "。";
+            ? L10n.T("已经就是推荐配置，无需改动。")
+            : L10n.T("已按 osu! 玩法配置好：") + string.Join(L10n.T("；"), changes) + L10n.T("。");
 
         AppLog.Write("quick setup: " + (changes.Count == 0 ? "already configured" : string.Join("; ", changes)));
         UpdateChecklist(force: true);
@@ -5622,7 +5624,7 @@ public partial class MainWindow : Window
         {
             e.Cancel = true;
             Hide();
-            FooterStatus.Text = "程序仍在系统托盘运行。可从托盘菜单切换模式或完全退出。";
+            FooterStatus.Text = L10n.T("程序仍在系统托盘运行。可从托盘菜单切换模式或完全退出。");
             return;
         }
 

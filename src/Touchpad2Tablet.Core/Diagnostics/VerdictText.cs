@@ -12,15 +12,15 @@ public static class VerdictText
 {
     public static string Format(IReadOnlyList<DiagnosticFinding> findings)
     {
-        var lines = new List<string> { "结论：" };
+        var lines = new List<string> { L10n.T("结论：") };
 
         foreach (var finding in findings)
         {
             var mark = finding.Severity switch
             {
-                DiagnosticAnalyzer.High => "[需处理]",
-                DiagnosticAnalyzer.Medium => "[注意]",
-                _ => "[信息]"
+                DiagnosticAnalyzer.High => L10n.T("[需处理]"),
+                DiagnosticAnalyzer.Medium => L10n.T("[注意]"),
+                _ => L10n.T("[信息]")
             };
 
             lines.Add($"  {mark} {finding.Message}");

@@ -1,4 +1,3 @@
-
 using System.Diagnostics;
 using System.IO;
 using System.Text.RegularExpressions;
@@ -33,7 +32,7 @@ internal sealed class VirtualTabletBackend : IDisposable
     private bool _disposed;
 
     /// <summary>Human readable state for the window and the log.</summary>
-    public string Detail { get; private set; } = "未启动";
+    public string Detail { get; private set; } = L10n.T("未启动");
 
     /// <summary>
     /// True while the server is running, the device is attached and the USB/IP client still holds
@@ -132,7 +131,7 @@ internal sealed class VirtualTabletBackend : IDisposable
         var client = ClientPath;
         if (client is null)
         {
-            detail = "未安装虚拟数位板驱动（usbip-win2）。安装后可让 osu!lazer 的 Tablet 设置识别设备。";
+            detail = L10n.T("未安装虚拟数位板驱动（usbip-win2）。安装后可让 osu!lazer 的 Tablet 设置识别设备。");
             return false;
         }
 
@@ -142,16 +141,16 @@ internal sealed class VirtualTabletBackend : IDisposable
             var (exitCode, output) = RunClient(client, "port", TimeSpan.FromSeconds(8));
             if (exitCode != 0)
             {
-                detail = "虚拟数位板驱动未运行：" + output.Trim();
+                detail = L10n.T("虚拟数位板驱动未运行：") + output.Trim();
                 return false;
             }
 
-            detail = "虚拟数位板驱动可用。";
+            detail = L10n.T("虚拟数位板驱动可用。");
             return true;
         }
         catch (Exception ex)
         {
-            detail = "无法检查虚拟数位板驱动：" + LogSafeException.Describe(ex);
+            detail = L10n.T("无法检查虚拟数位板驱动：") + LogSafeException.Describe(ex);
             return false;
         }
     }
@@ -171,7 +170,7 @@ internal sealed class VirtualTabletBackend : IDisposable
         // call Start(), so waiting here can never freeze the window.
         if (!StartGate.Wait(TimeSpan.FromSeconds(20)))
         {
-            Detail = "上一次虚拟数位板连上还没结束，本次跳过。";
+            Detail = L10n.T("上一次虚拟数位板连上还没结束，本次跳过。");
             return false;
         }
 
@@ -192,7 +191,7 @@ internal sealed class VirtualTabletBackend : IDisposable
         // because the port number gets reused.
         if (!WaitForShutdown(TimeSpan.FromSeconds(8)))
         {
-            Detail = "上一次卸载还没完成，本次不连上虚拟数位板（避免端口号复用把新设备拆掉）。";
+            Detail = L10n.T("上一次卸载还没完成，本次不连上虚拟数位板（避免端口号复用把新设备拆掉）。");
             return false;
         }
 
@@ -203,7 +202,7 @@ internal sealed class VirtualTabletBackend : IDisposable
         var client = ClientPath;
         if (client is null)
         {
-            Detail = "未安装 usbip-win2，无法使用虚拟数位板。";
+            Detail = L10n.T("未安装 usbip-win2，无法使用虚拟数位板。");
             return false;
         }
 
@@ -253,7 +252,7 @@ internal sealed class VirtualTabletBackend : IDisposable
                 // port) the mounted device belongs to that instance, not to us.
                 if (serverBound)
                     TryDetachOurDevice(client);
-                Detail = "attach 失败：" + (output.Trim() is { Length: > 0 } text ? text : $"exit {exitCode}");
+                Detail = L10n.T("attach 失败：") + (output.Trim() is { Length: > 0 } text ? text : $"exit {exitCode}");
                 Stop();
                 return false;
             }
@@ -261,19 +260,19 @@ internal sealed class VirtualTabletBackend : IDisposable
             _port = port;
             if (!WaitForDevice())
             {
-                Detail = "设备已 attach，但 Windows 未在超时前出现该 HID 集合。";
+                Detail = L10n.T("设备已 attach，但 Windows 未在超时前出现该 HID 集合。");
                 Stop();
                 return false;
             }
 
-            Detail = $"已连接虚拟数位板（端口 {_port}，{TabletDescriptors.VendorId:X4}:{TabletDescriptors.ProductId:X4}）。";
+            Detail = L10n.F($"已连接虚拟数位板（端口 {_port}，{TabletDescriptors.VendorId:X4}:{TabletDescriptors.ProductId:X4}）。");
             return true;
         }
         catch (Exception ex)
         {
             // The message alone is not enough to fix anything: keep the type, and put the whole trace in the log
             // where a maintainer can actually see which call went wrong.
-            Detail = $"启动虚拟数位板失败：{ex.GetType().Name}: {LogSafeException.Describe(ex)}";
+            Detail = L10n.F($"启动虚拟数位板失败：{ex.GetType().Name}: {LogSafeException.Describe(ex)}");
             AppLog.Write("virtual tablet start failed: " + LogSafeException.Describe(ex));
             Stop();
             return false;

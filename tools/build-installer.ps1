@@ -1,4 +1,4 @@
-﻿# Builds the installer locally: stages the six required files, then calls ISCC.
+# Builds the installer locally: stages the required files, then calls ISCC.
 # CI did this inline; nobody could reproduce a setup.exe from a clean checkout without copying that YAML by hand.
 param(
     [string] $Version,
@@ -25,7 +25,7 @@ if (-not (Test-Path (Join-Path $publish 'Touchpad2Tablet.exe')))
 if (-not $InnoSetup)
 {
     $found = Get-ChildItem 'C:\Program Files*\Inno Setup*\ISCC.exe' -ErrorAction SilentlyContinue |
-        Select-Object -First 1
+        Sort-Object FullName -Descending | Select-Object -First 1
     if ($found) { $InnoSetup = $found.FullName }
 }
 
@@ -34,7 +34,7 @@ if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
 New-Item -ItemType Directory -Force -Path (Join-Path $stage 'tools') | Out-Null
 
 # required by the .iss (no skipifsourcedoesntexist on these)
-foreach ($file in @('README.md', 'README.en.md', 'LICENSE', 'THIRD-PARTY-NOTICES.md'))
+foreach ($file in @('README.md', 'README.en.md', 'README.ja.md', 'README.ko.md', 'LICENSE', 'THIRD-PARTY-NOTICES.md'))
 {
     Copy-Item (Join-Path $root $file) $stage
 }
@@ -62,7 +62,7 @@ if (Test-Path $notes) { Copy-Item $notes (Join-Path $stage 'RELEASE-NOTES.md') }
 if (-not $InnoSetup -or -not (Test-Path $InnoSetup))
 {
     Write-Host "stage is ready at $stage"
-    Write-Host 'ISCC.exe was not found. Install Inno Setup 6 (choco install innosetup) or pass -InnoSetup <path>.'
+    Write-Host 'ISCC.exe was not found. Install Inno Setup 7.1.1 or newer or pass -InnoSetup <path>.'
     exit 3
 }
 

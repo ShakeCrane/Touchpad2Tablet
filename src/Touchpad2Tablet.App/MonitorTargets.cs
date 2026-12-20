@@ -54,8 +54,8 @@ internal static class MonitorTargets
                     return true;
 
                 var bounds = info.Monitor;
-                var name = $"显示器 {targets.Count + 1}（{bounds.Right - bounds.Left} × {bounds.Bottom - bounds.Top}"
-                    + ((info.Flags & MonitorInfoPrimary) != 0 ? "，主屏" : string.Empty) + "）";
+                var name = L10n.F($"显示器 {targets.Count + 1}（{bounds.Right - bounds.Left} × {bounds.Bottom - bounds.Top}")
+                    + ((info.Flags & MonitorInfoPrimary) != 0 ? L10n.T("，主屏") : string.Empty) + L10n.T("）");
                 targets.Add(new MonitorTarget(
                     bounds.Left,
                     bounds.Top,
@@ -75,7 +75,7 @@ internal static class MonitorTargets
         if (targets.Count == 0)
         {
             var (x, y, width, height) = PointerInterop.VirtualScreen();
-            targets.Add(new MonitorTarget(x, y, width, height, true, "主显示器", 1d));
+            targets.Add(new MonitorTarget(x, y, width, height, true, L10n.T("主显示器"), 1d));
         }
 
         // Primary first, then left-to-right by position.

@@ -10,11 +10,11 @@ namespace Touchpad2Tablet.Core.Diagnostics;
 public static class DriverAdvice
 {
     /// <summary>What the player has to do. One sentence, one button name, one permission note.</summary>
-    public const string Install = "点「安装驱动」装一次（需要一次管理员授权）。";
+    public static readonly string Install = L10n.T("点「安装驱动」装一次（需要一次管理员授权）。");
 
     /// <summary>What it costs to skip it.</summary>
-    public const string Consequence = "现在不会有任何笔输出。";
+    public static readonly string Consequence = L10n.T("现在不会有任何笔输出。");
 
     /// <summary>The alternative backend, named once so it is spelled the same everywhere.</summary>
-    public const string Alternative = "或改用 VMulti 虚拟笔（同样要装一次驱动）。";
+    public static readonly string Alternative = L10n.T("或改用 VMulti 虚拟笔（同样要装一次驱动）。");
 }

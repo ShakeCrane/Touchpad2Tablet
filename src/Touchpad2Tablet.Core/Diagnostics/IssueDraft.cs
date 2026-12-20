@@ -74,7 +74,7 @@ public static class IssueDraft
             null => $"{output}->{effective} | connected={facts.OutputConnected}"
         };
         var title = $"[Input] {game} / {code} ({device})";
-        var body = "游戏及版本（如 osu! stable / lazer、Estella）：\n操作与实际现象：\n预期结果：\n\n"
+        var body = L10n.T("游戏及版本（如 osu! stable / lazer、Estella）：\n操作与实际现象：\n预期结果：\n\n")
             + $"T2T {version} | Windows build {build} | PTP {device} ({facts.DevicesAccepted})\n"
             + $"{(previous ? "Last capture" : "Current")} | {mode} | {route} | paused={facts.EmergencyPaused} | {routing}\n";
         if (facts.OutputFailure != Input.OutputFault.None && Enum.IsDefined(facts.OutputFailure))

@@ -10,7 +10,7 @@ $ErrorActionPreference = 'Continue'
 $root = Split-Path -Parent $PSScriptRoot
 $utf8 = [System.Text.UTF8Encoding]::new($false)
 
-$documents = @('README.md', 'README.en.md') +
+$documents = @('README.md', 'README.en.md', 'README.ja.md', 'README.ko.md') +
     (Get-ChildItem (Join-Path $root 'docs') -Filter '*.md' -File | ForEach-Object { 'docs\' + $_.Name })
 
 $checked = 0

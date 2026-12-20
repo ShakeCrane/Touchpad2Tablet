@@ -1,12 +1,13 @@
 <Window x:ClassModifier="internal" x:Class="Touchpad2Tablet.App.GameIndicator"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:loc="clr-namespace:Touchpad2Tablet.App"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Touchpad 2 Tablet · 游戏状态" Width="132" Height="24"
+        Title="{loc:Tr 'Touchpad 2 Tablet · 游戏状态'}" Width="132" Height="24"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         ShowActivated="False" Topmost="True" ShowInTaskbar="False"
         ResizeMode="NoResize" Focusable="False" WindowStartupLocation="Manual">
     <Border CornerRadius="12" Background="#E61A1926" BorderBrush="#55FFFFFF"
-            BorderThickness="1" Cursor="Hand" ToolTip="单击打开主页 · 拖动调整位置"
+            BorderThickness="1" Cursor="Hand" ToolTip="{loc:Tr '单击打开主页 · 拖动调整位置'}"
             ToolTipService.InitialShowDelay="800">
         <Border.Style>
             <Style TargetType="Border">
@@ -18,12 +19,14 @@
                 </Style.Triggers>
             </Style>
         </Border.Style>
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-            <Ellipse x:Name="Dot" Width="7" Height="7" VerticalAlignment="Center"/>
-            <TextBlock x:Name="StateLabel" Foreground="White" FontFamily="{StaticResource InterfaceFont}"
-                       FontSize="11.5" Margin="4,0,6,0" VerticalAlignment="Center"/>
-            <TextBlock x:Name="KeyLabel" Foreground="#E2DEEF" FontFamily="{StaticResource InterfaceFont}"
-                       FontSize="10.5" VerticalAlignment="Center"/>
-        </StackPanel>
+        <Viewbox Stretch="Uniform" StretchDirection="DownOnly" Margin="4,0">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Ellipse x:Name="Dot" Width="7" Height="7" VerticalAlignment="Center"/>
+                <TextBlock x:Name="StateLabel" Foreground="White" FontFamily="{StaticResource InterfaceFont}"
+                           FontSize="11.5" Margin="4,0,6,0" VerticalAlignment="Center"/>
+                <TextBlock x:Name="KeyLabel" Foreground="#E2DEEF" FontFamily="{StaticResource InterfaceFont}"
+                           FontSize="10.5" VerticalAlignment="Center"/>
+            </StackPanel>
+        </Viewbox>
     </Border>
 </Window>

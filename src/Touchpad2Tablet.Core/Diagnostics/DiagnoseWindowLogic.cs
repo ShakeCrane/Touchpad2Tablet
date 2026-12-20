@@ -25,8 +25,8 @@ public static class DiagnoseWindowLogic
         {
             // "No frames" only means something if the user actually touched the pad; the button says they did, but
             // the window is 30 seconds and people click and then wait.
-            return ("30 秒内没有收到任何帧。如果你刚才确实摸了触摸板，说明它没有在上报触点（不是游戏侧的问题）；"
-                    + "如果没摸，请再点一次，并在 30 秒内一直用手指在板上画圈。",
+            return (L10n.T("30 秒内没有收到任何帧。如果你刚才确实摸了触摸板，说明它没有在上报触点（不是游戏侧的问题）；")
+                    + L10n.T("如果没摸，请再点一次，并在 30 秒内一直用手指在板上画圈。"),
                 "diagnose-no-frames",
                 DiagnosticAnalyzer.High);
         }
@@ -34,14 +34,14 @@ public static class DiagnoseWindowLogic
         if (outcome.WithContact == 0)
         {
             var length = outcome.ReportLength?.ToString() ?? "?";
-            return ($"30 秒内收到 {outcome.Frames} 帧（报告 {length} 字节），"
-                    + "但没有任何一帧带着触点：设备在报，只是 Tip/Confidence 位与预期不符。",
+            return (L10n.F($"30 秒内收到 {outcome.Frames} 帧（报告 {length} 字节），")
+                    + L10n.T("但没有任何一帧带着触点：设备在报，只是 Tip/Confidence 位与预期不符。"),
                 "diagnose-no-contact",
                 DiagnosticAnalyzer.High);
         }
 
-        return ($"30 秒内收到 {outcome.Frames} 帧，其中 {outcome.WithContact} 帧带触点："
-                + "输入链路正常，问题应在游戏侧（输出方式 / 映射 / 过滤）。",
+        return (L10n.F($"30 秒内收到 {outcome.Frames} 帧，其中 {outcome.WithContact} 帧带触点：")
+                + L10n.T("输入链路正常，问题应在游戏侧（输出方式 / 映射 / 过滤）。"),
             "diagnose-link-ok",
             DiagnosticAnalyzer.Info);
     }

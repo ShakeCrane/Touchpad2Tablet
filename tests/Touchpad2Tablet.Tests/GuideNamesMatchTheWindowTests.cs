@@ -62,7 +62,7 @@ public class GuideNamesMatchTheWindowTests
         var caption = Actions.Label(Actions.StartTouchTest, driverInstalled: true);
 
         // the static button and the verdict button must be the same words
-        Assert.Contains($"Content=\"{caption}\"", xaml, StringComparison.Ordinal);
+        Assert.Contains($"Content=\"{{loc:Tr '{caption}'}}\"", xaml, StringComparison.Ordinal);
     }
 
     [Fact]
