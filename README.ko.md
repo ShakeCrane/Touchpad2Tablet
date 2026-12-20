@@ -2,13 +2,13 @@
 
 [简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-**v1.28.2** LTS · Windows 10 / 11 x64 · Windows Precision Touchpad
+**v1.28.3** LTS · Windows 10 / 11 x64 · Windows Precision Touchpad
 
 **노트북 터치패드로 리듬 게임을 즐기세요.** 손가락을 놓은 위치에 맞춰 화면의 커서가 이동합니다. 바탕 화면에서는 평소처럼 터치패드를 쓸 수 있습니다.
 
-[설치 파일](https://github.com/ShakeCrane/Touchpad2Tablet/releases/download/v1.28.2/Touchpad2Tablet-v1.28.2-setup.exe) · [ZIP 및 체크섬](https://github.com/ShakeCrane/Touchpad2Tablet/releases/tag/v1.28.2) · [사용 안내](https://github.com/ShakeCrane/Touchpad2Tablet/blob/release/1.28-lts/docs/GUIDE.ko.md) · [문제 신고](https://github.com/ShakeCrane/Touchpad2Tablet/issues/new?template=device-compatibility.md)
+[설치 파일](https://github.com/ShakeCrane/Touchpad2Tablet/releases/download/v1.28.3/Touchpad2Tablet-v1.28.3-setup.exe) · [ZIP 및 체크섬](https://github.com/ShakeCrane/Touchpad2Tablet/releases/tag/v1.28.3) · [사용 안내](https://github.com/ShakeCrane/Touchpad2Tablet/blob/release/1.28-lts/docs/GUIDE.ko.md) · [문제 신고](https://github.com/ShakeCrane/Touchpad2Tablet/issues/new?template=device-compatibility.md)
 
-개발 버전은 Windows 표시 언어를 따릅니다. 상단에서 언어를 바꾸고 다시 시작할 수 있습니다. 배포된 v1.28.2의 화면은 중국어입니다.
+기본적으로 Windows 표시 언어를 따릅니다. 상단에서 언어를 바꾸고 다시 시작할 수 있습니다.
 
 ## 첫 플레이
 
@@ -27,6 +27,6 @@
 
 ## 문제가 생겼나요?
 
-게임에서 나온 뒤 **2분 안에** 터치 테스트를 실행하기 전에 오른쪽 아래 ‘문제 신고’를 누르세요. 초안에 게임 이름과 버전, 조작과 실제 결과를 추가하고 확인 후 제출하세요. v1.28.2에서는 ‘开始’ 아래의 ‘提交问题’를 누르세요.
+게임에서 나온 뒤 **2분 안에** 터치 테스트를 실행하기 전에 오른쪽 아래 ‘문제 신고’를 누르세요. 초안에 게임 이름과 버전, 조작과 실제 결과를 추가하고 확인 후 제출하세요.
 
 설치 실패나 가끔 발생하는 문제도 [한국어로 신고하세요](https://github.com/ShakeCrane/Touchpad2Tablet/issues/new?template=device-compatibility.md). 공개되므로 전체 로그, 설정 파일, 개인 경로와 일련번호는 올리지 마세요.

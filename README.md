@@ -2,11 +2,11 @@
 
 **把笔记本触摸板变成音游数位板。** 手指点在哪里，光标就到屏幕对应的位置。切回桌面，触摸板恢复日常操作。
 
-**v1.28.2** LTS · Windows 10 / 11 x64 · Windows 精密触摸板 · [简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
+**v1.28.3** LTS · Windows 10 / 11 x64 · Windows 精密触摸板 · [简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-开发版默认跟随 Windows 显示语言。可在顶部选择语言，确认后应用会重启。已发布的 v1.28.2 仍为中文界面。
+默认跟随 Windows 显示语言。可在顶部选择语言，确认后应用会重启。
 
-[**下载安装程序**](https://github.com/ShakeCrane/Touchpad2Tablet/releases/download/v1.28.2/Touchpad2Tablet-v1.28.2-setup.exe)　[便携版与校验值](https://github.com/ShakeCrane/Touchpad2Tablet/releases/tag/v1.28.2)　[使用手册](https://github.com/ShakeCrane/Touchpad2Tablet/blob/release/1.28-lts/docs/GUIDE.md)　[反馈问题](https://github.com/ShakeCrane/Touchpad2Tablet/issues/new?template=device-compatibility.md)
+[**下载安装程序**](https://github.com/ShakeCrane/Touchpad2Tablet/releases/download/v1.28.3/Touchpad2Tablet-v1.28.3-setup.exe)　[便携版与校验值](https://github.com/ShakeCrane/Touchpad2Tablet/releases/tag/v1.28.3)　[使用手册](https://github.com/ShakeCrane/Touchpad2Tablet/blob/release/1.28-lts/docs/GUIDE.md)　[反馈问题](https://github.com/ShakeCrane/Touchpad2Tablet/issues/new?template=device-compatibility.md)
 
 ## 第一次用，先试一次定位
 
@@ -27,7 +27,7 @@
 
 **偶发问题也欢迎提交，不用先找出原因。** 装不上、打不开，或希望适配新游戏和设备，都可以[直接新建 Issue](https://github.com/ShakeCrane/Touchpad2Tablet/issues/new?template=device-compatibility.md)。看到[相同问题](https://github.com/ShakeCrane/Touchpad2Tablet/issues)也可以直接补充。
 
-游戏里出问题时，请在切出后 **2 分钟内**点「提交问题」。v1.28.2 在「开始」页下方，带「使用引导」的版本在窗口右下角。先打开草稿，再做触摸测试。补充游戏版本和现象，核对后提交。
+游戏里出问题时，请在切出后 **2 分钟内**点「提交问题」。入口固定在窗口右下角。先打开草稿，再做触摸测试。补充游戏版本和现象，核对后提交。
 
 > 例如「Estella 里能看到触点，但准星仍跟着鼠标走。完全不碰鼠标也会发生。」
 

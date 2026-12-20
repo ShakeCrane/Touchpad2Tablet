@@ -11,6 +11,9 @@ if ((Test-Path $profilePath) -or (Get-Process Touchpad2Tablet -ErrorAction Silen
 $dest = Join-Path $env:RUNNER_TEMP 'T2T clean install'
 $setup = Start-Process -FilePath $Installer -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/MERGETASKS="!installdriver"',("/DIR=""$dest""") -PassThru -Wait -WindowStyle Hidden
 if ($setup.ExitCode -ne 0) { throw "Setup failed: $($setup.ExitCode)" }
+foreach ($guide in 'README.md','README.en.md','README.ja.md','README.ko.md') {
+    if (!(Test-Path -LiteralPath (Join-Path $dest $guide))) { throw "Missing localized guide: $guide" }
+}
 $probe = Join-Path $dest 'tools\install-virtual-tablet.ps1'
 if (!(Test-Path $probe)) { throw 'Missing driver probe.' }
 & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $probe -Check
