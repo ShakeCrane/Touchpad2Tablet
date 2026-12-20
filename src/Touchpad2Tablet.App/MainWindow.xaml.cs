@@ -1232,10 +1232,7 @@ public partial class MainWindow : Window
             ServiceStatusText.Text = $"已临时关闭。恢复后将继续使用{mode}。";
         else if (!_serviceActive)
         {
-            // Only say "you are looking at this window" when that is actually what the detector reported.
-            ServiceStatusText.Text = _foregroundIsSelf
-                ? "后台驻留正常。你正看着这个窗口，所以按设计暂停了；切到 osu! 就会自动开始。"
-                : "后台驻留正常。当前没有在采集（没有读到前台程序，或前台不在白名单里）；切到 osu! 就会开始。";
+            ServiceStatusText.Text = IdleServiceHint();
         }
         else if (SelectedDevice is null)
             ServiceStatusText.Text = "当前模式允许工作，但尚未选择可用的触摸板。";
@@ -1292,7 +1289,7 @@ public partial class MainWindow : Window
         var name = _foregroundApplication?.DisplayName;
         if (string.IsNullOrEmpty(name))
         {
-            // "未识别" next to a body that says "你正看着这个窗口" reads like two different problems.
+            // Distinguish this window from an unknown foreground process.
             if (_foregroundIsSelf)
                 return whitelist ? "白名单模式 · Touchpad 2 Tablet 窗口在前台" : "黑名单模式 · Touchpad 2 Tablet 窗口在前台";
 
@@ -3725,6 +3722,7 @@ public partial class MainWindow : Window
         if (LiveHintText is null)
             return;
 
+        UpdateTouchTestHint();
         var findings = WithDiagnoseFinding(DiagnosticAnalyzer.Analyze(BuildLiveFacts()));
         UpdateHeaderStatus(DiagnosticAnalyzer.OverallStatus(findings));
 
@@ -3755,6 +3753,14 @@ public partial class MainWindow : Window
         }
 
         ShowLiveHint(step.Sentence, DiagnosticAnalyzer.Info, step.ActionId, prefixNeeded: false);
+    }
+
+    private void UpdateTouchTestHint()
+    {
+        TouchTestHint.Visibility = _diagnoseUntil is null ? Visibility.Visible : Visibility.Collapsed;
+        TouchTestHint.Text = _recentCapture is { } capture && Environment.TickCount64 - capture.Time < 120_000
+            ? "测试会清除上次游戏的诊断信息。如需反馈，请先点「提交问题」。"
+            : "想检查触摸板？点下方按钮，用单指画圈 30 秒。";
     }
 
     private static string HintText(DiagnosticFinding finding) =>
@@ -4040,10 +4046,11 @@ public partial class MainWindow : Window
         Interlocked.Exchange(ref _diagSingleFrames, 0);
         Interlocked.Exchange(ref _diagMultiFrames, 0);
         _diagnoseUntil = DateTimeOffset.UtcNow.AddSeconds(30);
+        UpdateTouchTestHint();
 
         DiagnoseResultText.Text = _receiver is null
-            ? "30 秒观察窗无法启动：采集没有起来（见上方提示）。"
-            : "正在观察 30 秒：请用手指在触摸板上画几圈，别抬起。";
+            ? "暂时无法读取触摸板，请先查看「开始」顶部的提示。"
+            : "请用单指在触摸板上连续画圈，30 秒后在这里查看结果。";
         DiagnoseResultText.Visibility = Visibility.Visible;
         AppLog.Write($"diagnose window started (30s), listening={_receiver is not null}");
     }
@@ -4101,6 +4108,7 @@ public partial class MainWindow : Window
     private void CompleteDiagnoseWindow(string prefix = "")
     {
         _diagnoseUntil = null;
+        UpdateTouchTestHint();
 
         var frames = Interlocked.Read(ref _frameCount) - _diagnoseFrameBase;
         var empty = Interlocked.Read(ref _emptyFrames) - _diagnoseEmptyBase;
@@ -4358,7 +4366,7 @@ public partial class MainWindow : Window
         if (wasCapturing && InputPreviewText is not null)
             InputPreviewText.Text = "后台输入监听已停止。";
         if (ServiceStatusText is not null && !_serviceActive)
-            ServiceStatusText.Text = "后台驻留正常。你正看着这个窗口，所以按设计暂停了；切到 osu! 就会自动开始。";
+            ServiceStatusText.Text = IdleServiceHint();
 
         // The card describes the mounted device, so it must follow the capture state; before this it
         // only refreshed at startup and on the manual refresh button.
@@ -4744,6 +4752,15 @@ public partial class MainWindow : Window
             var key = choice.Key;
             var game = ActivationPolicy.LooksLikePath(key)
                 ? RecommendedSettings.GameKey(Path.GetFileName(key), key, _editions) : key;
+            GameHelpText.Text = game switch
+            {
+                "estella" when !_estellaTablet => "在 Estella 里开启内置数位板，再切回游戏。原始鼠标输入可以保留。",
+                "estella" => "已检测到 Estella 的内置数位板。建议使用虚拟数位板。若显示继承，请同时检查 Estella 的通用设置。",
+                "osu-lazer" => "切回 osu! lazer，在游戏设置的「输入 → Tablet」确认设备是否出现。",
+                "osu-stable" or "inari" => "推荐用虚拟笔。进入游戏后用手指瞄准，用键盘击打。",
+                _ => "切回游戏验证定位。若光标不跟手，请回到「开始」点「提交问题」。"
+            };
+            GameHelpText.Visibility = Visibility.Visible;
             var parent = game == key ? null : RecommendedSettings.ResolveOverride(game, null, _settings.GameOutputs);
             var pen = RecommendedSettings.UsesPen(game, parent, _estellaTablet);
             GameAuto.Content = (parent == null ? "推荐 · " : "继承 · ") + (pen ? "虚拟笔" : "虚拟数位板");
@@ -4983,7 +5000,17 @@ public partial class MainWindow : Window
     private const string BrowseGame = "browse-game";
     private const string PreparePen = "prepare-pen";
 
-    private const string WaitingForGame = "打开名单中的游戏，单指移动即可定位。";
+    private string IdleServiceHint() => _settings.ActivationMode switch
+    {
+        ActivationPolicy.AlwaysOff => "已选择总是关闭。要在游戏里定位，请到「开始」选择程序白名单。",
+        ActivationPolicy.Whitelist when _settings.WhitelistApplications.Count == 0 => "请先到「开始」点「添加游戏」。",
+        ActivationPolicy.Whitelist when _foregroundIsSelf => "你正看着这个窗口，所以按设计暂停了。切到名单中的游戏即可定位。",
+        ActivationPolicy.Whitelist => "没有读到前台程序，或前台不在白名单里。请切到游戏或到「开始」点「添加游戏」。",
+        ActivationPolicy.Blacklist => "黑名单中的程序会暂停定位。请到「游戏名单」核对黑名单。",
+        _ => "当前未采集。请回到「开始」查看状态。"
+    };
+
+    private const string WaitingForGame = "进入游戏，单指先后轻触左侧和右侧，光标应跟着跳转。新游戏点下方「添加游戏」。";
 
     private FirstStepAdvice CurrentFirstStep()
     {
@@ -5002,12 +5029,7 @@ public partial class MainWindow : Window
             && recent.Device == SelectedDevice && recent.Facts.ActivationMode == _settings.ActivationMode
             && Environment.TickCount64 - recent.Time < 120_000 && TouchpadControl.Enabled)
         {
-            var summary = recent.Facts;
-            var hint = !summary.OutputConnected ? "上次没有连上输出设备。可在下方提交问题。"
-                : summary.PenWrites > 0 && !summary.HotkeyAvailable ? "上次已输出定位，但快捷键不可用。可从托盘暂停或恢复，回到游戏后会自动重试。"
-                : summary.PenWrites > 0 ? "上次已收到触点并输出定位。Ctrl+Alt+F12 暂停或恢复。"
-                : summary.RawReports == 0 ? "上次没有收到触点。若你已触摸，请点下方「我摸了，但没反应」。"
-                : "上次收到触摸板数据，但没有输出定位。请用单指再试一次。";
+            var hint = FirstStep.LastGameHint(recent.Facts, _estellaTablet);
             step = new FirstStepAdvice(hint, null, null, false);
         }
         if (SelectedDevice is not null && !_deviceRemoved && _penReady == false && _vmultiOutput is null
@@ -5207,7 +5229,7 @@ public partial class MainWindow : Window
                 VirtualTabletBackend.ClearDriverVerdict();
                 _effectiveBackendOverride = null;
                 NotifyBackendOverrideChanged();
-                FooterStatus.Text = "虚拟数位板已就绪。切到 osu! 试一次。";
+                FooterStatus.Text = "虚拟数位板已就绪。切回游戏，用单指试试定位。";
                 AppLog.Write("driver install finished: driver responded");
 
                 UpdateDriverPrompt();

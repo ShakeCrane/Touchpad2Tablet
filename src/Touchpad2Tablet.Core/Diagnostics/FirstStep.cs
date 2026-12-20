@@ -13,6 +13,28 @@ public sealed record FirstStepAdvice(string Sentence, string? ActionId, string? 
 /// </summary>
 public static class FirstStep
 {
+    public static string LastGameHint(DiagnosticFacts last, bool estellaTablet)
+    {
+        if (!last.OutputConnected || last.OutputFailure != Input.OutputFault.None)
+            return "上次游戏的输出连接异常。请点下方「提交问题」，保留这次诊断信息。";
+        if (last.PenWrites == 0)
+            return last.RawReports == 0
+                ? "上次没收到触摸板数据。点「我摸了，但没反应」检查触摸板。"
+                : "收到触摸板数据，但未输出定位。请回到游戏，用单指再试一次。";
+        if (!last.HotkeyAvailable)
+            return "快捷键暂不可用。请从托盘暂停或恢复，回到游戏后会自动重试。";
+        if (last.Game == "estella" && last.EffectiveBackend == "vmulti")
+        {
+            if (!estellaTablet)
+                return "Estella 有触点但瞄不准？在游戏里开启内置数位板，再切回游戏。";
+            if (last.Route == "fixed")
+                return "Estella 已开启内置数位板。请到「高级设置」选择自动跟随游戏。";
+            if (last.Route == "override")
+                return "Estella 正在用虚拟笔。请到「游戏名单」选择 Estella，改回推荐的虚拟数位板。";
+        }
+        return "上次已发送定位数据。若游戏里的光标仍不跟手，请点下方「提交问题」。";
+    }
+
     public const string InstallDriver = "install-driver";
     public const string OpenAdvanced = "open-advanced";
     
