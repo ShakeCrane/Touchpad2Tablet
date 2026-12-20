@@ -25,19 +25,22 @@ Play rhythm games with your laptop touchpad. Touch a spot on the pad to aim at t
 
 **Please report even intermittent problems.** You can skip troubleshooting and [open an issue](https://github.com/ShakeCrane/Touchpad2Tablet/issues/new?template=device-compatibility.md) if installation fails, the app won't open or you need support for a new device or game.
 
-For a game problem, return to **开始 → 提交问题** within two minutes, before starting the touch test. Review the GitHub draft, add the game version and what happened, then submit. If someone [already reported it](https://github.com/ShakeCrane/Touchpad2Tablet/issues), add your experience there.
+For a game problem, click **提交问题** within two minutes of switching out, before starting the touch test. In v1.28.2, scroll down on 开始. In builds with 使用引导, look in the bottom right corner. Review the GitHub draft, add the game version and what happened, then submit. If someone [already reported it](https://github.com/ShakeCrane/Touchpad2Tablet/issues), add your experience there.
 
 > “Estella shows a touch marker but the crosshair follows the mouse, even when I leave the mouse still.”
 
 Issues are public. Skip full logs, JSON and settings files. Hide usernames, paths and serial numbers in screenshots. [Privacy](https://github.com/ShakeCrane/Touchpad2Tablet/blob/release/1.28-lts/docs/PRIVACY.md)
 
-### Quick checks
+<details>
+<summary>Quick checks for input and aiming problems</summary>
 
 | What you see | Try this |
 | --- | --- |
 | No response at all | Return to 开始. Follow any driver prompt first. Select 我摸了，但没反应 and move one finger for 30 seconds. |
 | Touch feedback but the aim is wrong | Check the game row above. In your report, mention whether the pointer drifts, jumps back or stops moving. |
 | Mapping on the desktop | Under 开始 → 工作时机, select 程序白名单 to limit mapping to listed games. |
+
+</details>
 
 ## 1.28 LTS scope
 

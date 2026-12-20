@@ -24,6 +24,19 @@ public class FirstTimePlayerCopyTests
         System.IO.File.ReadAllText(System.IO.Path.Combine(Root(), "src", "Touchpad2Tablet.App",
             "MainWindow.xaml.cs"));
 
+    [Fact]
+    public void HelpAndReportingStayReachableOutsideScrollingPages()
+    {
+        var view = System.Xml.Linq.XDocument.Load(System.IO.Path.Combine(Root(), "src",
+            "Touchpad2Tablet.App", "MainWindow.xaml"));
+        foreach (var handler in new[] { "Guide_Click", "SubmitReport_Click" })
+        {
+            var button = Assert.Single(view.Descendants(), node => (string?)node.Attribute("Click") == handler);
+            Assert.DoesNotContain(button.Ancestors(), node =>
+                node.Name.LocalName is "ScrollViewer" or "TabItem" or "TabControl");
+        }
+    }
+
     [Theory]
     [InlineData("estella", false, "auto", "vmulti", "开启内置数位板")]
     [InlineData("estella", true, "override", "vmulti", "游戏名单")]

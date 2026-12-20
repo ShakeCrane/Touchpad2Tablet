@@ -150,6 +150,8 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 
 ## Quick start
 
+In builds with the guided tour, the first launch highlights one control at a time. Press Esc to skip or click 使用引导 at the bottom to replay. 提交问题 is always in the bottom right. On v1.28.2, scroll down on 开始 instead.
+
 1. Switch to the game. In its menu, touch the left side of the pad, lift and touch the right. The pointer should jump between the two positions. Use the keyboard to hit notes.
 2. For another game, select 开始 → 添加游戏 and choose the actual game executable. Keep the default whitelist to use the touchpad normally on the desktop.
 3. Press **Ctrl + Alt + F12** to pause or resume. A grey dot means paused. If fullscreen hides the indicator, use the tray menu.
@@ -214,7 +216,7 @@ Example: `"C:\...\Touchpad2Tablet.exe" --safe`
 
 ## Troubleshooting
 
-For a problem in a game, open **开始 → 提交问题** within two minutes of switching out, before running the touch test. The test replaces the previous capture. Add what you saw to the draft before submitting. [Report a startup or installation issue](https://github.com/ShakeCrane/Touchpad2Tablet/issues/new?template=device-compatibility.md) even if the app cannot open.
+For a problem in a game, open **提交问题** within two minutes of switching out, before running the touch test. The test replaces the previous capture. Add what you saw to the draft before submitting. [Report a startup or installation issue](https://github.com/ShakeCrane/Touchpad2Tablet/issues/new?template=device-compatibility.md) even if the app cannot open.
 
 | Symptom | First check |
 | --- | --- |
