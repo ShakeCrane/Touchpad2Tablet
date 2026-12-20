@@ -31,7 +31,7 @@ internal sealed class ForegroundApplicationMonitor : IDisposable
             WinEventOutOfContext);
 
         if (_hook == IntPtr.Zero)
-            throw new Win32Exception(Marshal.GetLastWin32Error(), "无法注册 Windows 前台窗口事件监听。");
+            throw new Win32Exception(Marshal.GetLastWin32Error(), L10n.T("无法注册 Windows 前台窗口事件监听。"));
 
         PublishCurrent();
     }

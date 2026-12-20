@@ -14,12 +14,12 @@ public readonly record struct SessionStats(long Frames, long PenWrites, long Slo
     public string Summarize()
     {
         if (Frames == 0 && PenWrites == 0)
-            return "本次会话还没有记录到帧。";
+            return L10n.T("本次会话还没有记录到帧。");
 
-        var text = $"本次 {Frames} 帧、写笔 {PenWrites} 次、最长间隔 {LongestGapMs} ms";
+        var text = L10n.F($"本次 {Frames} 帧、写笔 {PenWrites} 次、最长间隔 {LongestGapMs} ms");
 
         return SlowWrites > 0
-            ? text + $"；其中 {SlowWrites} 次写笔超过 4 ms（笔会跟不上手指）"
-            : text + "；没有出现慢写笔。";
+            ? text + L10n.F($"；其中 {SlowWrites} 次写笔超过 4 ms（笔会跟不上手指）")
+            : text + L10n.T("；没有出现慢写笔。");
     }
 }

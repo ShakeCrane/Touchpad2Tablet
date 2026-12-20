@@ -115,7 +115,7 @@ public sealed class VMultiPenOutput : IDisposable
         var channels = FindChannels();
         if (channels.Count == 0)
         {
-            detail = "未找到可用的 VMulti 虚拟笔通道（需要已安装的签名 VMulti 驱动）。";
+            detail = L10n.T("未找到可用的 VMulti 虚拟笔通道（需要已安装的签名 VMulti 驱动）。");
             return false;
         }
 
@@ -125,7 +125,7 @@ public sealed class VMultiPenOutput : IDisposable
             var connection = HidDeviceConnection.TryOpen(channel.DevicePath, writable: true);
             if (connection is null)
             {
-                failures.Add($"{channel.DeviceGroupKey}: 无法打开控制通道");
+                failures.Add(L10n.F($"{channel.DeviceGroupKey}: 无法打开控制通道"));
                 continue;
             }
 
@@ -136,17 +136,17 @@ public sealed class VMultiPenOutput : IDisposable
             if (connection.TryWriteReport(probe, out _, out var writeError))
             {
                 output = candidate;
-                detail = $"已连接虚拟笔通道 {channel.ProductName} "
-                    + $"({channel.VendorId:X4}:{channel.ProductId:X4}，报告 ID {channel.DigitizerReportId}，"
-                    + $"坐标 0-{channel.MaxCoordinate})。";
+                detail = L10n.F($"已连接虚拟笔通道 {channel.ProductName} ")
+                    + L10n.F($"({channel.VendorId:X4}:{channel.ProductId:X4}，报告 ID {channel.DigitizerReportId}，")
+                    + L10n.F($"坐标 0-{channel.MaxCoordinate})。");
                 return true;
             }
 
-            failures.Add($"{channel.DeviceGroupKey}: 写入失败 {writeError}");
+            failures.Add(L10n.F($"{channel.DeviceGroupKey}: 写入失败 {writeError}"));
             candidate.Dispose();
         }
 
-        detail = "检测到 VMulti 设备，但控制通道不可写：" + string.Join("；", failures);
+        detail = L10n.T("检测到 VMulti 设备，但控制通道不可写：") + string.Join(L10n.T("；"), failures);
         return false;
     }
 
@@ -166,7 +166,7 @@ public sealed class VMultiPenOutput : IDisposable
         lock (_sync)
         {
             ThrowIfDisposed();
-            var connection = _connection ?? throw new InvalidOperationException("虚拟笔通道已关闭。");
+            var connection = _connection ?? throw new InvalidOperationException(L10n.T("虚拟笔通道已关闭。"));
 
             if (!tipDown) pressure = 0;
             if (_inRange && _penDown == tipDown && _lastX == x && _lastY == y &&
@@ -176,7 +176,7 @@ public sealed class VMultiPenOutput : IDisposable
             VMultiProtocol.FillPenReport(_report, x, y, true, tipDown, pressure, tiltX, tiltY, channel.DigitizerReportId);
 
             if (!connection.TryWriteReport(_report, out _, out var error))
-                throw new IOException("虚拟笔写入失败：" + error);
+                throw new IOException(L10n.T("虚拟笔写入失败：") + error);
 
             _lastPressure = pressure;
             _lastTiltX = tiltX;

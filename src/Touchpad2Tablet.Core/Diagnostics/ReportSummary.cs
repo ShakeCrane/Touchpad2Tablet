@@ -21,29 +21,29 @@ public static class ReportSummary
         string status)
     {
         var backend = string.Equals(outputBackend, "tablet", StringComparison.OrdinalIgnoreCase)
-            ? "虚拟数位板"
-            : "虚拟笔";
+            ? L10n.T("虚拟数位板")
+            : L10n.T("虚拟笔");
 
-        var capture = capturing ? "正在采集" : "未在采集";
+        var capture = capturing ? L10n.T("正在采集") : L10n.T("未在采集");
 
         var foreground = string.IsNullOrWhiteSpace(foregroundApplication)
-            ? "前台未知"
-            : "前台 " + foregroundApplication;
+            ? L10n.T("前台未知")
+            : L10n.T("前台 ") + foregroundApplication;
 
         var states = new List<string>
         {
             status switch
             {
-                "ok" => "没有发现问题",
-                "attention" => "有需要注意的地方",
-                _ => "存在明确问题"
+                "ok" => L10n.T("没有发现问题"),
+                "attention" => L10n.T("有需要注意的地方"),
+                _ => L10n.T("存在明确问题")
             },
             capture,
             foreground,
-            "输出=" + backend,
-            $"本次 {frames} 帧"
+            L10n.T("输出=") + backend,
+            L10n.F($"本次 {frames} 帧")
         };
 
-        return string.Join("；", states);
+        return string.Join(L10n.T("；"), states);
     }
 }

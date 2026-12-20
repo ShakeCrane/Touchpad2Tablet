@@ -32,6 +32,8 @@ jobs:
         run: |
           Copy-Item README.md publish/win-x64/
           Copy-Item README.en.md publish/win-x64/
+          Copy-Item README.ja.md publish/win-x64/
+          Copy-Item README.ko.md publish/win-x64/
           Copy-Item LICENSE publish/win-x64/
           Copy-Item THIRD-PARTY-NOTICES.md publish/win-x64/
           New-Item -ItemType Directory -Force -Path publish/win-x64/tools | Out-Null

@@ -9,7 +9,7 @@ namespace Touchpad2Tablet.App;
 /// <summary>What the report step produced, ready to show.</summary>
 internal sealed record ReportAssembly(string Json, string FilePath, string Preview)
 {
-    public string StatusLine => "诊断报告已生成并保存在本地：" + FilePath;
+    public string StatusLine => L10n.T("诊断报告已生成并保存在本地：") + FilePath;
 }
 
 /// <summary>

@@ -165,7 +165,7 @@ Get-RunningApp | ForEach-Object {
 }
 
 New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
-$payload = @('Touchpad2Tablet.exe', 'README.md', 'README.en.md', 'LICENSE', 'THIRD-PARTY-NOTICES.md')
+$payload = @('Touchpad2Tablet.exe', 'README.md', 'README.en.md', 'README.ja.md', 'README.ko.md', 'LICENSE', 'THIRD-PARTY-NOTICES.md')
 foreach ($file in $payload) {
     $from = Join-Path $SourceDir $file
     if (Test-Path $from) {

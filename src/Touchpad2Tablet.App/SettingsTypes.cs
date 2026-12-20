@@ -419,7 +419,7 @@ internal static class StartupManager
     public static void SetEnabled(bool enabled)
     {
         using var key = Registry.CurrentUser.CreateSubKey(RunKey, writable: true)
-            ?? throw new InvalidOperationException("无法打开当前用户的 Windows 启动项。");
+            ?? throw new InvalidOperationException(L10n.T("无法打开当前用户的 Windows 启动项。"));
 
         if (!enabled)
         {
@@ -429,7 +429,7 @@ internal static class StartupManager
 
         var exe = Environment.ProcessPath ?? Process.GetCurrentProcess().MainModule?.FileName;
         if (string.IsNullOrWhiteSpace(exe))
-            throw new InvalidOperationException("无法确定程序路径。");
+            throw new InvalidOperationException(L10n.T("无法确定程序路径。"));
 
         key.SetValue(ValueName, $"\"{exe}\" --minimized");
     }

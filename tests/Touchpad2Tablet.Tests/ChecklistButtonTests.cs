@@ -42,7 +42,7 @@ public class ChecklistButtonTests
 
         var labels = Regex.Matches(combined, "\"([^\"]{2,12})\"")
             .Select(match => match.Groups[1].Value)
-            .Concat(Regex.Matches(xaml, "Content=\"([^\"]{2,12})\"")
+            .Concat(Regex.Matches(xaml, "Content=\"[{]loc:Tr '([^']{2,12})'[}]\"")
                 .Select(match => match.Groups[1].Value))
             .ToHashSet();
 

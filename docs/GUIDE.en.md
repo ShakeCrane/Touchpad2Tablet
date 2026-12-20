@@ -1,6 +1,6 @@
 # Touchpad 2 Tablet · User guide
 
-[Home and issue reporting](../README.en.md) · [中文](GUIDE.md)
+[Home and issue reporting](../README.en.md) · [简体中文](GUIDE.md) · [English](GUIDE.en.md) · [日本語](GUIDE.ja.md) · [한국어](GUIDE.ko.md)
 
 ## Status
 
@@ -104,7 +104,7 @@ More in [docs/ui/README.md](ui/README.md).
 
 1. [Download the latest release](https://github.com/ShakeCrane/Touchpad2Tablet/releases/latest) and run the file ending in **-setup.exe**. Quit the old version from the tray before upgrading.
 2. Leave automatic driver preparation selected. Approve the Windows prompt if a driver is missing. Restart only if prompted.
-3. Open Touchpad 2 Tablet from Start if it did not launch. Follow any prompt on the first card. “等待游戏” means you can switch to a game.
+3. Open Touchpad 2 Tablet from Start if it did not launch. Follow any prompt on the first card. “Waiting for game” means you can switch to a game.
 
 ### Portable ZIP
 
@@ -150,15 +150,15 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 
 ## Quick start
 
-In builds with the guided tour, the first launch highlights one control at a time. Press Esc to skip or click 使用引导 at the bottom to replay. 提交问题 is always in the bottom right. On v1.28.2, scroll down on 开始 instead.
+In builds with the guided tour, the first launch highlights one control at a time. Press Esc to skip or click Quick tour at the bottom to replay. Report issue is always in the bottom right. On v1.28.2, scroll down on Home instead.
 
 1. Switch to the game. In its menu, touch the left side of the pad, lift and touch the right. The pointer should jump between the two positions. Use the keyboard to hit notes.
-2. For another game, select 开始 → 添加游戏 and choose the actual game executable. Keep the default whitelist to use the touchpad normally on the desktop.
+2. For another game, select Home → Add game and choose the actual game executable. Keep the default whitelist to use the touchpad normally on the desktop.
 3. Press **Ctrl + Alt + F12** to pause or resume. A grey dot means paused. If fullscreen hides the indicator, use the tray menu.
 
 ### Estella
 
-Enable the built-in tablet in Estella. Switch back to the game to refresh detection. Raw mouse input can stay enabled. If a saved override forces the virtual pen, open 游戏名单, select the matching Estella installation and choose 推荐. If it says 继承, check the parent Estella entry too.
+Enable the built-in tablet in Estella. Switch back to the game to refresh detection. Raw mouse input can stay enabled. If a saved override forces the virtual pen, open Games, select the matching Estella installation and choose Recommended. If it says Inherited, check the parent Estella entry too.
 
 ## Recommendations for osu!
 
@@ -216,14 +216,14 @@ Example: `"C:\...\Touchpad2Tablet.exe" --safe`
 
 ## Troubleshooting
 
-For a problem in a game, open **提交问题** within two minutes of switching out, before running the touch test. The test replaces the previous capture. Add what you saw to the draft before submitting. [Report a startup or installation issue](https://github.com/ShakeCrane/Touchpad2Tablet/issues/new?template=device-compatibility.md) even if the app cannot open.
+For a problem in a game, open **Report issue** within two minutes of switching out, before running the touch test. The test replaces the previous capture. Add what you saw to the draft before submitting. [Report a startup or installation issue](https://github.com/ShakeCrane/Touchpad2Tablet/issues/new?template=device-compatibility.md) even if the app cannot open.
 
 | Symptom | First check |
 | --- | --- |
-| No response | Follow any driver prompt on 开始. Select 我摸了，但没反应 and draw circles with one finger for 30 seconds. |
-| Touch detected but aim is wrong | Check the selected game and output under 游戏名单. For Estella see [the game instructions](#estella). |
+| No response | Follow any driver prompt on Home. Select No response to touch and draw circles with one finger for 30 seconds. |
+| Touch detected but aim is wrong | Check the selected game and output under Games. For Estella see [the game instructions](#estella). |
 | No device in lazer | Switch to the game, then check Settings → Input → Tablet. If missing, check the driver prompt in T2T. |
-| Mapping stays on at the desktop | Select 开始 → 工作时机 → 程序白名单. Closing the window keeps T2T in the tray. |
+| Mapping stays on at the desktop | Select Home → When to run → Allowlist. Closing the window keeps T2T in the tray. |
 | Need to stop now | Press Ctrl + Alt + F12, or pause from the tray. |
 
 A full JSON report is optional. Keep it local and see [Privacy](PRIVACY.md) before sharing details.

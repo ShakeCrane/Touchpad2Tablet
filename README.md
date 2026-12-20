@@ -2,7 +2,9 @@
 
 **把笔记本触摸板变成音游数位板。** 手指点在哪里，光标就到屏幕对应的位置。切回桌面，触摸板恢复日常操作。
 
-**v1.28.2** LTS · Windows 10 / 11 x64 · Windows 精密触摸板 · [English](README.en.md)
+**v1.28.2** LTS · Windows 10 / 11 x64 · Windows 精密触摸板 · [简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
+
+开发版默认跟随 Windows 显示语言。可在顶部选择语言，确认后应用会重启。已发布的 v1.28.2 仍为中文界面。
 
 [**下载安装程序**](https://github.com/ShakeCrane/Touchpad2Tablet/releases/download/v1.28.2/Touchpad2Tablet-v1.28.2-setup.exe)　[便携版与校验值](https://github.com/ShakeCrane/Touchpad2Tablet/releases/tag/v1.28.2)　[使用手册](https://github.com/ShakeCrane/Touchpad2Tablet/blob/release/1.28-lts/docs/GUIDE.md)　[反馈问题](https://github.com/ShakeCrane/Touchpad2Tablet/issues/new?template=device-compatibility.md)
 

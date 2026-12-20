@@ -33,7 +33,7 @@ public class DocumentationVersionTests
     public void ReadmeVersionMatchesTheProject()
     {
         var expected = "**v" + ProjectVersion() + "**";
-        foreach (var name in new[] { "README.md", "README.en.md" })
+        foreach (var name in new[] { "README.md", "README.en.md", "README.ja.md", "README.ko.md" })
         {
             var readme = File.ReadAllText(Path.Combine(RepositoryRoot(), name));
             Assert.Contains(expected, readme);

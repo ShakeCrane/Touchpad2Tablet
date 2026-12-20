@@ -90,7 +90,7 @@ public partial class MainWindow
         TourNumber.Text = $"{step + 1} / 3";
         TourSkip.Visibility = step == 2 ? Visibility.Hidden : Visibility.Visible;
         TourBack.Visibility = step == 0 ? Visibility.Hidden : Visibility.Visible;
-        TourNext.Content = step == 2 ? "完成" : "下一步";
+        TourNext.Content = step == 2 ? L10n.T("完成") : L10n.T("下一步");
         if (step == 0) HomeScroll.ScrollToTop();
         if (step == 1) AddGameButton.BringIntoView();
         TourNext.Focus();
@@ -124,12 +124,12 @@ public partial class MainWindow
             _tourHint = hint;
             (TourTitle.Text, TourBody.Text) = _tourStep switch
             {
-                1 => ("添加其他游戏", "默认支持 osu!、INARI 和 Estella。玩其他游戏时，点这里选择游戏程序。"),
-                2 => ("遇到问题，点这里", "切出游戏后两分钟内点「提交问题」。补充现象，核对 GitHub 草稿后再公开提交。"),
-                _ when target == DriverPromptBox => ("先准备游戏驱动", "点击高亮区域内的按钮，按 Windows 提示授权。"),
+                1 => (L10n.T("添加其他游戏"), L10n.T("默认支持 osu!、INARI 和 Estella。玩其他游戏时，点这里选择游戏程序。")),
+                2 => (L10n.T("遇到问题，点这里"), L10n.T("切出游戏后两分钟内点「提交问题」。补充现象，核对 GitHub 草稿后再公开提交。")),
+                _ when target == DriverPromptBox => (L10n.T("先准备游戏驱动"), L10n.T("点击高亮区域内的按钮，按 Windows 提示授权。")),
                 _ when target == NextStepCard && hint != WaitingForGame && CurrentFirstStep().Blocking =>
-                    ("先完成这一步", "请按提示操作。仍然无法使用时，可点「提交问题」。"),
-                _ => ("用触摸板瞄准", "在游戏菜单里，先触摸左侧，抬手再触右侧。光标会直接跳到对应位置。")
+                    (L10n.T("先完成这一步"), L10n.T("请按提示操作。仍然无法使用时，可点「提交问题」。")),
+                _ => (L10n.T("用触摸板瞄准"), L10n.T("在游戏菜单里，先触摸左侧，抬手再触右侧。光标会直接跳到对应位置。"))
             };
         }
         _tourTarget = target;

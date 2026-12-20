@@ -43,7 +43,7 @@ public class UserFacingWordingTests
         var xaml = Source("src", "Touchpad2Tablet.App", "MainWindow.xaml");
         var code = Source("src", "Touchpad2Tablet.App", "MainWindow.xaml.cs");
 
-        var tabs = Regex.Matches(xaml, "<TabItem[^>]*Header=\"([^\"{}]+)\"")
+        var tabs = Regex.Matches(xaml, "<TabItem[^>]*Header=\"[{]loc:Tr '([^']+)'[}]\"")
             .Select(match => match.Groups[1].Value.Trim())
             .ToHashSet(StringComparer.Ordinal);
         Assert.NotEmpty(tabs);

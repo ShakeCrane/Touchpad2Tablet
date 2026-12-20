@@ -81,15 +81,15 @@ public sealed record DriverSetup(bool Pen, SetupProblem Problem, int? Exit = nul
 
     public string Advice => Problem switch
     {
-        SetupProblem.Installer when Pen && Exit == 3 => "虚拟笔安装命令无效。请在首页提交问题，草稿已包含返回码。",
-        SetupProblem.Conflict => "已保留其他数位板驱动，无法准备虚拟笔。",
-        SetupProblem.Download => "驱动包下载失败。请检查网络后重试。",
-        SetupProblem.Timeout => "等待超时。若安装窗口仍在运行，请等它结束后重新打开应用。",
-        SetupProblem.Verification => "安装包校验失败，已停止安装。请重试，若仍失败请提交问题。",
-        SetupProblem.Reboot => "请保存工作并重启电脑，随后重新打开应用。",
-        SetupProblem.Package => "找不到安装脚本。请完整解压发布包后重试。",
-        SetupProblem.Unresponsive => "已安装，但驱动没有响应。请尝试修复驱动。",
-        _ => "安装未完成。请重试，若仍失败请提交问题。"
+        SetupProblem.Installer when Pen && Exit == 3 => L10n.T("虚拟笔安装命令无效。请在首页提交问题，草稿已包含返回码。"),
+        SetupProblem.Conflict => L10n.T("已保留其他数位板驱动，无法准备虚拟笔。"),
+        SetupProblem.Download => L10n.T("驱动包下载失败。请检查网络后重试。"),
+        SetupProblem.Timeout => L10n.T("等待超时。若安装窗口仍在运行，请等它结束后重新打开应用。"),
+        SetupProblem.Verification => L10n.T("安装包校验失败，已停止安装。请重试，若仍失败请提交问题。"),
+        SetupProblem.Reboot => L10n.T("请保存工作并重启电脑，随后重新打开应用。"),
+        SetupProblem.Package => L10n.T("找不到安装脚本。请完整解压发布包后重试。"),
+        SetupProblem.Unresponsive => L10n.T("已安装，但驱动没有响应。请尝试修复驱动。"),
+        _ => L10n.T("安装未完成。请重试，若仍失败请提交问题。")
     };
 
     public bool AppliesTo(DiagnosticFacts facts)
@@ -112,7 +112,7 @@ public sealed record DriverSetup(bool Pen, SetupProblem Problem, int? Exit = nul
     {
         var driver = Pen ? "VMulti" : "USB-IP";
         var title = $"[Setup] {driver} / {Problem}";
-        var body = $"操作与实际现象：\n\nT2T {version} | Windows build {build} | {driver} | {Problem}"
+        var body = L10n.F($"操作与实际现象：\n\nT2T {version} | Windows build {build} | {driver} | {Problem}")
             + (Exit is int code ? $" | exit={code}" : "");
         return "https://github.com/ShakeCrane/Touchpad2Tablet/issues/new?title="
             + Uri.EscapeDataString(title) + "&body=" + Uri.EscapeDataString(body);

@@ -220,7 +220,7 @@ $codes = [regex]::Matches($analyzer, 'new\((?:High|Medium|Info),\s*"([a-z0-9\-]+
     ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique
 
 $docsText = ''
-foreach ($doc in (@('README.md', 'README.en.md') + (Get-ChildItem (Join-Path $root 'docs') -Filter '*.md' -File | ForEach-Object { 'docs\' + $_.Name })))
+foreach ($doc in (@('README.md', 'README.en.md', 'README.ja.md', 'README.ko.md') + (Get-ChildItem (Join-Path $root 'docs') -Filter '*.md' -File | ForEach-Object { 'docs\' + $_.Name })))
 {
     $path = Join-Path $root $doc
     if (Test-Path $path) { $docsText += [System.IO.File]::ReadAllText($path, $utf8) }

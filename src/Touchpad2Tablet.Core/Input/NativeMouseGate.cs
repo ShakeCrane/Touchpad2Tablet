@@ -115,14 +115,14 @@ public sealed class NativeMouseGate : IDisposable
 
         if (!gate._ready.Wait(TimeSpan.FromSeconds(5)))
         {
-            error = "过滤器线程启动超时。";
+            error = L10n.T("过滤器线程启动超时。");
             gate.Dispose();
             return null;
         }
 
         if (gate._hook == IntPtr.Zero)
         {
-            error = gate.LastError ?? "无法安装鼠标监听。";
+            error = gate.LastError ?? L10n.T("无法安装鼠标监听。");
             gate.Dispose();
             return null;
         }
@@ -180,11 +180,11 @@ public sealed class NativeMouseGate : IDisposable
             _threadId = GetCurrentThreadId();
             _hook = SetWindowsHookEx(WhMouseLl, _hookProc, IntPtr.Zero, 0);
             if (_hook == IntPtr.Zero)
-                LastError = "SetWindowsHookEx(WH_MOUSE_LL) 失败：" + new Win32Exception(Marshal.GetLastWin32Error()).Message;
+                LastError = L10n.T("SetWindowsHookEx(WH_MOUSE_LL) 失败：") + new Win32Exception(Marshal.GetLastWin32Error()).Message;
         }
         catch (Exception ex)
         {
-            LastError = "过滤器异常：" + ex.Message;
+            LastError = L10n.T("过滤器异常：") + ex.Message;
         }
 
         try { _ready.Set(); } catch (ObjectDisposedException) { }
