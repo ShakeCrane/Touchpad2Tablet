@@ -24,6 +24,22 @@ public class FirstTimePlayerCopyTests
         System.IO.File.ReadAllText(System.IO.Path.Combine(Root(), "src", "Touchpad2Tablet.App",
             "MainWindow.xaml.cs"));
 
+    [Theory]
+    [InlineData("estella", false, "auto", "vmulti", "开启内置数位板")]
+    [InlineData("estella", true, "override", "vmulti", "游戏名单")]
+    [InlineData("estella", true, "fixed", "vmulti", "高级设置")]
+    [InlineData("estella", true, "auto", "tablet", "提交问题")]
+    [InlineData("inari", false, "auto", "vmulti", "提交问题")]
+    public void RecentGameGuidanceRespectsTheActualOutput(string game, bool enabled, string route, string backend, string next)
+    {
+        var last = new DiagnosticFacts { Game = game, Route = route, EffectiveBackend = backend,
+            OutputConnected = true, PenWrites = 1 };
+        Assert.Contains(next, FirstStep.LastGameHint(last, enabled));
+        Assert.Contains("连接异常", FirstStep.LastGameHint(last with { OutputConnected = false }, enabled));
+        Assert.Contains("检查触摸板", FirstStep.LastGameHint(last with { PenWrites = 0 }, enabled));
+        Assert.Contains("托盘", FirstStep.LastGameHint(last with { HotkeyAvailable = false }, enabled));
+    }
+
     [Fact]
     public void NeitherTheWindowNorTheDocsSayPausedWithoutSayingWhy()
     {
@@ -31,8 +47,9 @@ public class FirstTimePlayerCopyTests
 
         // "暂停" on its own reads as "it is broken"; the design reason has to be in the same sentence
         Assert.DoesNotContain("当前状态：暂停工作", window);
-        Assert.Contains("按设计暂停", window, System.StringComparison.Ordinal);
-        Assert.Contains("切到 osu! 就会自动开始", window, System.StringComparison.Ordinal);
+        Assert.Contains("已选择总是关闭", window, System.StringComparison.Ordinal);
+        Assert.DoesNotContain("切到 osu! 就会自动开始", window);
+        Assert.Contains("切到名单中的游戏即可定位", window);
     }
 
     [Fact]
@@ -41,7 +58,7 @@ public class FirstTimePlayerCopyTests
         var window = Window();
 
         Assert.DoesNotContain("插拔一次游戏窗口", window);
-        Assert.Contains("切到 osu! 试一次", window, System.StringComparison.Ordinal);
+        Assert.Contains("切回游戏，用单指试试定位", window, System.StringComparison.Ordinal);
     }
 
     [Fact]
