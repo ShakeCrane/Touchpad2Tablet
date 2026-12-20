@@ -100,10 +100,15 @@ More in [docs/ui/README.md](ui/README.md).
 
 ## Install
 
-### Portable (recommended)
+### Installer (recommended)
 
-1. Download `Touchpad2Tablet-<version>-win-x64.zip` (or the `-setup.exe`) and extract it anywhere (not under `Program Files`).
-2. Run `Touchpad2Tablet.exe`. The VMulti backend works as soon as a compatible VMulti is present.
+1. [Download the latest release](https://github.com/ShakeCrane/Touchpad2Tablet/releases/latest) and run the file ending in **-setup.exe**. Quit the old version from the tray before upgrading.
+2. Leave automatic driver preparation selected. Approve the Windows prompt if a driver is missing. Restart only if prompted.
+3. Open Touchpad 2 Tablet from Start if it did not launch. Follow any prompt on the first card. “等待游戏” means you can switch to a game.
+
+### Portable ZIP
+
+Extract the ZIP to a writable folder and run Touchpad2Tablet.exe. If prompted, prepare the drivers on the Start page.
 
 ### Installed mode (optional, no administrator rights)
 
@@ -145,27 +150,28 @@ dotnet publish src\Touchpad2Tablet.App\Touchpad2Tablet.App.csproj -c Release -r 
 
 ## Quick start
 
-1. Open **Mapping area** and confirm your touchpad is selected (VID/PID and physical size are shown).
-2. Move the four sliders (or press *restore full area*) to pick the active region; the preview follows live.
-3. Keep **application whitelist** and leave `osu!.exe` in the list (both stable and lazer use that name).
-4. Pick a backend and a click behaviour on the output page.
-5. Play: move with the touchpad, click with the keyboard, or enable *click on contact*.
+1. Switch to the game. In its menu, touch the left side of the pad, lift and touch the right. The pointer should jump between the two positions. Use the keyboard to hit notes.
+2. For another game, select 开始 → 添加游戏 and choose the actual game executable. Keep the default whitelist to use the touchpad normally on the desktop.
+3. Press **Ctrl + Alt + F12** to pause or resume. A grey dot means paused. If fullscreen hides the indicator, use the tray menu.
+
+### Estella
+
+Enable the built-in tablet in Estella. Switch back to the game to refresh detection. Raw mouse input can stay enabled. If a saved override forces the virtual pen, open 游戏名单, select the matching Estella installation and choose 推荐. If it says 继承, check the parent Estella entry too.
 
 ## Recommendations for osu!
 
 **osu!lazer**
 
-- For in-game tablet area/rotation/pressure threshold: choose the virtual tablet backend, then
-  `Settings → Input → Tablet` lists the device.
+- For in-game tablet area/rotation/pressure threshold: automatic mode selects the virtual tablet. Open
+  `Settings → Input → Tablet` to check for the device.
 - For absolute aiming without dragging: keep *move only* and tap with the keyboard.
-- lazer's pen path (no driver) also works since v0.3.0, but without area/rotation.
+- The virtual pen requires the VMulti driver and does not expose tablet area or rotation controls in lazer.
 
 **osu!stable**
 
 - Keep the defaults: `RawInput = 0`, `MouseSpeed = 1`, `AbsoluteToOsuWindow = 0`, `Tablet = 0`,
   `SkipTablet = 0`.
-- stable uses the promoted-mouse path, so either backend works; the pen position was measured landing
-  exactly on its UI elements (see the acceptance table).
+- Use the recommended virtual pen for stable. Its promoted mouse events place the pointer on the game UI.
 - Do not enable RawInput just to make the cursor move: that bypasses absolute positioning.
 
 ## Files
@@ -208,16 +214,17 @@ Example: `"C:\...\Touchpad2Tablet.exe" --safe`
 
 ## Troubleshooting
 
-| Symptom | Check |
-|---|---|
-| Cursor barely moves, still feels like a touchpad | Is the app in its working state (header card)? Keep *filter the touchpad's own relative motion* on |
-| No pen input in game | Does the header show the backend as mounted? Try the other backend; check the `capture start` log line |
-| No device in lazer's Tablet settings | Backend is the virtual tablet? Driver installed (`usbip.exe port` runs)? `%APPDATA%\osu\logs\*.input.log` should contain `Found tablet` |
-| The desktop cursor is being driven by the virtual pen | You are in *always on* (or *virtual tablet + always on*); switch to the whitelist |
-| Need to stop now | `Ctrl+Alt+F12`, or tray → always off / quit |
+For a problem in a game, open **开始 → 提交问题** within two minutes of switching out, before running the touch test. The test replaces the previous capture. Add what you saw to the draft before submitting. [Report a startup or installation issue](https://github.com/ShakeCrane/Touchpad2Tablet/issues/new?template=device-compatibility.md) even if the app cannot open.
 
-Diagnostic report: **Device test → generate report**. It contains model, VID/PID, axis ranges and
-current settings only — no paths, serial numbers, user names or touch traces.
+| Symptom | First check |
+| --- | --- |
+| No response | Follow any driver prompt on 开始. Select 我摸了，但没反应 and draw circles with one finger for 30 seconds. |
+| Touch detected but aim is wrong | Check the selected game and output under 游戏名单. For Estella see [the game instructions](#estella). |
+| No device in lazer | Switch to the game, then check Settings → Input → Tablet. If missing, check the driver prompt in T2T. |
+| Mapping stays on at the desktop | Select 开始 → 工作时机 → 程序白名单. Closing the window keeps T2T in the tray. |
+| Need to stop now | Press Ctrl + Alt + F12, or pause from the tray. |
+
+A full JSON report is optional. Keep it local and see [Privacy](PRIVACY.md) before sharing details.
 
 ## Known limits
 
