@@ -50,7 +50,7 @@
                             <Path Canvas.Left="515" Data="{StaticResource WordmarkTablet}" Fill="#FFF7F3"/>
                         </Canvas>
                     </Viewbox>
-                    <TextBlock Text="触摸板 · 绝对定位" Margin="3,3,0,0" FontSize="12.5"
+                    <TextBlock Text="把触摸板变成游戏用的数位板" Margin="3,3,0,0" FontSize="12.5"
                                Foreground="{StaticResource OnDarkMuted}"/>
                 </StackPanel>
 
@@ -85,10 +85,10 @@
             </Grid>
         </Border>
 
-        <TabControl Grid.Row="1" MaxWidth="1240">
+        <TabControl x:Name="Pages" Grid.Row="1" MaxWidth="1240">
             <!-- ==================================================== 开始 -->
             <TabItem x:Name="HomeTab" Header="开始">
-                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                <ScrollViewer x:Name="HomeScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                               Padding="24,18,24,12">
                     <StackPanel>
                         <!-- One sentence, one button: what to do next. A player who never read the README reads
@@ -167,7 +167,7 @@
                                 <DockPanel LastChildFill="False">
                                     <TextBlock DockPanel.Dock="Left" Text="工作时机"
                                                Style="{StaticResource PageTitle}"/>
-                                    <Button DockPanel.Dock="Right" Content="添加游戏" Click="BrowseWhitelist_Click"
+                                    <Button x:Name="AddGameButton" DockPanel.Dock="Right" Content="添加游戏" Click="BrowseWhitelist_Click"
                                             Margin="8,0,0,0" Style="{StaticResource BaseButton}"/>
                                     <Button DockPanel.Dock="Right" Content="管理游戏名单  ›" Click="ManageGames_Click" Style="{StaticResource BaseButton}"/>
                                 </DockPanel>
@@ -231,15 +231,7 @@
 
                         <Border Style="{StaticResource Card}" Margin="0,14,0,0">
                             <StackPanel>
-                                <DockPanel>
-                                    <Button DockPanel.Dock="Right" Content="提交问题" Click="SubmitReport_Click"
-                                            Style="{StaticResource PrimaryButton}"/>
-                                    <StackPanel>
-                                        <TextBlock Text="游戏里遇到问题？" Style="{StaticResource PageTitle}"/>
-                                        <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,6,12,0"
-                                                   Text="偶发问题也欢迎反馈。在 GitHub 草稿中补充游戏和现象，核对后再公开提交。"/>
-                                    </StackPanel>
-                                </DockPanel>
+                                <TextBlock Text="检查触摸板" Style="{StaticResource PageTitle}"/>
                                 <TextBlock x:Name="TouchTestHint" TextWrapping="Wrap" Style="{StaticResource Hint}"
                                            Margin="0,10,0,0" Text="想检查触摸板？点下方按钮，用单指画圈 30 秒。"/>
                                         <Button x:Name="DiagnoseNoInputButton" Margin="0,10,0,0" Visibility="Visible"
@@ -871,13 +863,11 @@
                                 <StackPanel>
                                     <TextBlock Text="诊断报告" Style="{StaticResource Title}"/>
                                     <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,14"
-                                               Text="设备未被识别、读不到坐标或表现异常时生成一份报告。报告先保存在本地，不会在后台自动上传。"/>
+                                               Text="报告仅保存在本机。反馈问题请直接点右下角「提交问题」，无需附完整报告。"/>
                                     <WrapPanel>
                                         <Button Content="生成诊断报告" Click="GenerateReport_Click"
                                                 Style="{StaticResource PrimaryButton}" Margin="0,0,8,6"/>
                                         <Button Content="复制报告" Click="CopyReport_Click"
-                                                Style="{StaticResource BaseButton}" Margin="0,0,8,6"/>
-                                        <Button Content="打开 GitHub 提交页" Click="SubmitReport_Click"
                                                 Style="{StaticResource BaseButton}" Margin="0,0,8,6"/>
                                         <Button Content="打开报告目录" Click="OpenReportFolder_Click"
                                                 Style="{StaticResource BaseButton}" Margin="0,0,8,6"/>
@@ -893,7 +883,7 @@
                                     </Border>
 
                                     <TextBlock Style="{StaticResource Hint}" Margin="0,10,0,0"
-                                               Text="隐私：报告包含应用版本、Windows 版本、触摸板型号/VID/PID、HID 轴范围、当前映射设置、白名单条数、以及一批计数与耗时；含最近一个坐标样本（不是轨迹历史）与首帧报告的指纹（不是字节本身）。不含设备完整路径、白名单里的程序名、序列号、用户名、计算机名、原始报告内容或网络信息。想更稳妥就先把文件打开看一遍再贴。"/>
+                                               Text="隐私：报告包含应用版本、Windows 版本、触摸板型号/VID/PID、HID 轴范围、当前映射设置、白名单条数、以及一批计数与耗时；含最近一个坐标样本（不是轨迹历史）与首帧报告的指纹（不是字节本身）。不含设备完整路径、白名单里的程序名、序列号、用户名、计算机名、原始报告内容或网络信息。分享前请检查内容。"/>
                                 </StackPanel>
                             </Border>
                         </StackPanel>
@@ -905,9 +895,46 @@
         </TabControl>
 
         <Border Grid.Row="2" Background="#181824" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0"
-                Padding="24,9">
-            <TextBlock x:Name="FooterStatus" TextWrapping="Wrap" Foreground="#A5A1B8" FontSize="11.5"
-                       Text="设置自动保存在本机。"/>
+                Padding="24,6">
+            <DockPanel>
+                <Button x:Name="ReportButton" DockPanel.Dock="Right" Content="提交问题" Click="SubmitReport_Click"
+                        Style="{StaticResource BaseButton}" Height="28" Padding="12,0" Foreground="#FFB8D7"
+                        ToolTip="打开 GitHub 草稿，补充游戏和现象，核对后再公开提交。"/>
+                <Button x:Name="GuideButton" DockPanel.Dock="Right" Content="使用引导" Click="Guide_Click"
+                        Style="{StaticResource BaseButton}" Height="28" Margin="8,0" Padding="8,0"
+                        Background="Transparent" BorderBrush="Transparent" Foreground="{StaticResource OnDarkMuted}"/>
+                <TextBlock x:Name="FooterStatus" VerticalAlignment="Center" TextWrapping="Wrap"
+                           Foreground="#A5A1B8" FontSize="11.5" Text="设置自动保存在本机。"/>
+            </DockPanel>
         </Border>
+
+        <Canvas x:Name="Tour" Grid.RowSpan="3" Visibility="Collapsed" ClipToBounds="True"
+                KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.ControlTabNavigation="Cycle"
+                PreviewKeyDown="Tour_KeyDown">
+            <Path x:Name="TourShade" Fill="#DA090912"/>
+            <Border x:Name="TourRing" BorderBrush="{StaticResource Accent}" BorderThickness="2"
+                    CornerRadius="13" IsHitTestVisible="False"/>
+            <Border x:Name="TourCard" Width="376" CornerRadius="16" Padding="20,15"
+                    Background="#242332" BorderBrush="#615068" BorderThickness="1">
+                <StackPanel>
+                    <DockPanel>
+                        <TextBlock x:Name="TourNumber" DockPanel.Dock="Right" Foreground="#FF9FCA"
+                                   VerticalAlignment="Center" FontSize="14"/>
+                        <TextBlock x:Name="TourTitle" FontSize="19" FontWeight="SemiBold" Foreground="#FFF7F3"/>
+                    </DockPanel>
+                    <TextBlock x:Name="TourBody" Margin="0,7,0,13" TextWrapping="Wrap" LineHeight="21"
+                               Foreground="#DED9E8" FontSize="13"/>
+                    <DockPanel LastChildFill="False">
+                        <Button x:Name="TourSkip" DockPanel.Dock="Left" Style="{StaticResource BaseButton}"
+                                Background="Transparent" BorderBrush="Transparent" Foreground="#C5BED0"
+                                Content="跳过" Height="30" Click="TourSkip_Click" ToolTip="Esc"/>
+                        <Button x:Name="TourNext" DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}"
+                                Height="30" MinWidth="88" Click="TourNext_Click"/>
+                        <Button x:Name="TourBack" DockPanel.Dock="Right" Style="{StaticResource BaseButton}"
+                                Height="30" Margin="0,0,8,0" Content="上一步" Click="TourBack_Click"/>
+                    </DockPanel>
+                </StackPanel>
+            </Border>
+        </Canvas>
     </Grid>
 </Window>

@@ -688,6 +688,8 @@ public partial class MainWindow : Window
         _ = RefreshEstellaAsync();
         _activationTimer.Start();
         ActivationTimer_Tick(this, EventArgs.Empty);
+        if (_settings.WasCreated && !SettingsStore.ProfileCorrupt && !SettingsStore.ForceSafeMode)
+            OfferTour();
     }
 
     /// <summary>Makes the non-client area follow the dark window chrome instead of staying light.</summary>
@@ -4758,7 +4760,7 @@ public partial class MainWindow : Window
                 "estella" => "已检测到 Estella 的内置数位板。建议使用虚拟数位板。若显示继承，请同时检查 Estella 的通用设置。",
                 "osu-lazer" => "切回 osu! lazer，在游戏设置的「输入 → Tablet」确认设备是否出现。",
                 "osu-stable" or "inari" => "推荐用虚拟笔。进入游戏后用手指瞄准，用键盘击打。",
-                _ => "切回游戏验证定位。若光标不跟手，请回到「开始」点「提交问题」。"
+                _ => "切回游戏验证定位。若光标不跟手，请点右下角「提交问题」。"
             };
             GameHelpText.Visibility = Visibility.Visible;
             var parent = game == key ? null : RecommendedSettings.ResolveOverride(game, null, _settings.GameOutputs);
@@ -5010,7 +5012,7 @@ public partial class MainWindow : Window
         _ => "当前未采集。请回到「开始」查看状态。"
     };
 
-    private const string WaitingForGame = "进入游戏，单指先后轻触左侧和右侧，光标应跟着跳转。新游戏点下方「添加游戏」。";
+    private const string WaitingForGame = "进入游戏，手指点在触摸板哪里，光标就移到屏幕对应的位置。";
 
     private FirstStepAdvice CurrentFirstStep()
     {
